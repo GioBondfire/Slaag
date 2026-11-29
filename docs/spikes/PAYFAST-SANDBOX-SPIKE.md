@@ -47,7 +47,7 @@ The sandbox is unlikely to simulate **failed recurring collections, the retry sc
 |---|---|---|
 | Sandbox account | A dedicated sandbox login (not the shared public test merchant) so the dashboard, passphrase and transaction history are ours | Product owner registers; shares the merchant ID, key and passphrase through the environment's secret store, never in chat or the repo |
 | Public HTTPS endpoint for ITNs | PayFast must reach our `notify_url`. Options: **(a)** a tiny receiver deployed on the staging VPS (preferred: same network path as production); **(b)** a tunnel (e.g. Cloudflare Tunnel) to a developer's machine | Developer |
-| Spike harness | Throwaway code in `spikes/payfast/` (not in `packages/`): signed form/onsite builder, ITN receiver that **stores every raw request** (headers, body, source IP) and verifies it, a small Subscriptions API client with header signatures, a script per experiment | Developer (Claude can write it) |
+| Spike harness | **Written:** [spikes/payfast/](../../spikes/payfast/README.md) (not in `packages/`): signed form/onsite builder, ITN receiver that **stores every raw request** (headers, body, source IP) and verifies it, a small Subscriptions API client with header signatures, a script per experiment | Developer (Claude can write it) |
 | Test page | One HTTPS page with PayFast's onsite script, to run Onsite Payments in a browser | Developer |
 | Evidence folder | `spikes/payfast/evidence/` with one file per experiment: request sent, redirects, ITNs received, API responses, screenshots. Remove personal data before committing | Developer |
 
@@ -88,7 +88,7 @@ Running from this cloud session: Claude can write the harness and API scripts he
 
 ## 5. Questions to send PayFast (day 1)
 
-Send from the merchant's registered email, mentioning onsite subscriptions with ITN:
+Ready-to-send draft: [spikes/payfast/support-email.md](../../spikes/payfast/support-email.md). Questions:
 1. For a monthly subscription, how many times is a failed collection retried, over how many days, and is an **ITN sent for each failed attempt**? Please share an example payload.
 2. After the final failed retry, what status does the subscription get (paused, cancelled, other), and **is an ITN sent**?
 3. Is there any notification or API field for a **card about to expire**?

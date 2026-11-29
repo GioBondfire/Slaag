@@ -1,0 +1,44 @@
+# PayFast sandbox spike harness
+
+Throwaway code for [docs/spikes/PAYFAST-SANDBOX-SPIKE.md](../../docs/spikes/PAYFAST-SANDBOX-SPIKE.md). Not production code: it lives outside `packages/` and is deleted (or kept as fixtures only) after the spike.
+
+**Unverified:** the signature rules, field order, API paths and source hosts follow PayFast's public developer docs as we understand them. Confirming them is question Q12 of the spike.
+
+## Where to run it
+On a machine that can reach `sandbox.payfast.co.za` and `api.payfast.co.za` **and** that PayFast can reach over HTTPS for ITNs: the staging VPS (preferred), or a developer machine behind a tunnel. Node 22, no dependencies.
+
+## Credentials
+Environment variables only, never in files committed to the repo:
+
+| Variable | Value |
+|---|---|
+| `PAYFAST_MERCHANT_ID` | Sandbox merchant ID |
+| `PAYFAST_MERCHANT_KEY` | Sandbox merchant key |
+| `PAYFAST_PASSPHRASE` | Sandbox salt passphrase (regenerate it after the spike) |
+| `PAYFAST_MODE` | `sandbox` (default) or `live` (only for the optional live test E14) |
+| `SPIKE_PUBLIC_BASE_URL` | HTTPS base where `itn-receiver.mjs` is reachable, e.g. `https://spike.staging.example` |
+
+A local `.env` file is git-ignored if you prefer one (`set -a; . ./.env; set +a`).
+
+## Running
+```bash
+# 1. Receiver (keep running; behind HTTPS on SPIKE_PUBLIC_BASE_URL)
+PORT=8787 node scripts/itn-receiver.mjs              # FAIL_FIRST=1 to answer 500 once (E1 retries)
+
+# 2. Checkouts: prints a test page URL; open it in a browser and pay with the sandbox wallet/card
+node scripts/onsite.mjs --experiment E1 --once-off --amount 10.00
+node scripts/onsite.mjs --experiment E2 --amount 87.50 --recurring 149.00 --billing-date 2027-01-02
+node scripts/onsite.mjs --experiment E3 --amount 0.00 --recurring 149.00   # then 1.00, 2.00, 5.00
+
+# 3. Subscriptions API with the token from the E2 ITN
+node scripts/api.mjs ping
+node scripts/api.mjs fetch  <token> --experiment E6
+node scripts/api.mjs update <token> --amount 16900 --experiment E7
+node scripts/api.mjs pause  <token> --experiment E9   # then unpause
+node scripts/api.mjs cancel <token> --experiment E10
+node scripts/api.mjs adhoc  <token> --amount 4500 --experiment E12
+```
+Card update (E8): open `https://sandbox.payfast.co.za/eng/recurring/update/<token>?return=<SPIKE_PUBLIC_BASE_URL>/return` in a browser.
+
+## Evidence
+Every request, response and ITN is saved in `evidence/raw/` (git-ignored, may hold personal data). After the spike, copy anonymised files to `evidence/fixtures/` for the translator and `PaymentGateway` contract tests.
