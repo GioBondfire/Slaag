@@ -23,16 +23,19 @@ const { values: a } = parseArgs({
 
 const c = config();
 const ref = `spike-${a.experiment}-${randomUUID().slice(0, 8)}`;
-const base = c.publicBaseUrl;
-if (!base) throw new Error('Set SPIKE_PUBLIC_BASE_URL to the HTTPS address of the ITN receiver');
+const base = c.publicBaseUrl; // optional: without it no ITN, return or cancel URLs are sent (signature and parameter checks only)
 
 // Field order matters for the signature: PayFast's documented order.
 const fields = [
   ['merchant_id', c.merchantId],
   ['merchant_key', c.merchantKey],
-  ['return_url', `${base}/return?ref=${ref}`],
-  ['cancel_url', `${base}/cancel?ref=${ref}`],
-  ['notify_url', `${base}/itn`],
+  ...(base
+    ? [
+        ['return_url', `${base}/return?ref=${ref}`],
+        ['cancel_url', `${base}/cancel?ref=${ref}`],
+        ['notify_url', `${base}/itn`],
+      ]
+    : []),
   ['email_address', a.email],
   ['m_payment_id', ref],
   ['amount', a.amount],
@@ -66,7 +69,7 @@ console.log(`HTTP ${res.status}: ${text}\nSaved ${evidence}`);
 
 let uuid;
 try { uuid = JSON.parse(text).uuid; } catch { /* not JSON: an error page */ }
-if (uuid) {
+if (uuid && base) {
   mkdirSync('public', { recursive: true });
   const engine = `${c.processHost}/onsite/engine.js`;
   writeFileSync(`public/${ref}.html`, `<!doctype html><meta charset="utf-8"><title>${ref}</title>

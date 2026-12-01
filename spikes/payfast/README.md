@@ -42,3 +42,5 @@ Card update (E8): open `https://sandbox.payfast.co.za/eng/recurring/update/<toke
 
 ## Evidence
 Every request, response and ITN is saved in `evidence/raw/` (git-ignored, may hold personal data). After the spike, copy anonymised files to `evidence/fixtures/` for the translator and `PaymentGateway` contract tests.
+
+**Behind an HTTPS proxy** (e.g. a Claude Code cloud session): Node's built-in `fetch` ignores `HTTPS_PROXY` unless you run with `NODE_USE_ENV_PROXY=1` (Node ≥ 22.21), plus `NODE_EXTRA_CA_CERTS` if the proxy uses its own certificate authority.

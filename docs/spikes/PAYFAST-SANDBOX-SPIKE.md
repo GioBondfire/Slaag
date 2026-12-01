@@ -107,3 +107,24 @@ Ready-to-send draft: [spikes/payfast/support-email.md](../../spikes/payfast/supp
 2. **Fixtures:** raw ITNs and API responses, anonymised, under `spikes/payfast/evidence/`, ready for contract tests.
 3. **Design updates:** `BILLING-CONTEXT.md` open points closed or changed; provider facts (section 4.4) adjusted to what PayFast actually sends; `TECH-STACK.md` › Payments updated.
 4. **Go / adjust decision** with the product owner. Blockers would be: no amount change by API (Q10), and no way at all to detect the final failure (Q5/Q6 with no ITN and no `fetch` status).
+
+---
+
+## 7. Findings
+
+### 2026-12-01: from this cloud session (sandbox, no browser, no ITN receiver)
+Run with `spikes/payfast/` against our own sandbox merchant. These are **creation-time** checks only: PayFast's `onsite/process` validated each request and returned a checkout identifier, but no payment was completed and no ITN was received.
+
+| Q | Result | Evidence |
+|---|---|---|
+| Q12 (form signature) | **Confirmed:** our checkout signature (documented field order, PHP-style encoding, passphrase appended) is accepted; a wrong passphrase is rejected with *"signature: Generated signature does not match submitted signature"* | E1, E1-badsig |
+| Q12 (API signature) | **Confirmed:** our Subscriptions API signature (headers + body + passphrase, sorted) is accepted; a wrong passphrase gives **HTTP 401** *"Merchant authorization failed."* | E6, E6-badsig |
+| — (API errors) | **Note for the adapter:** `fetch` on an unknown token returns **HTTP 200** with `{"error":"Subscription not found"}`, so the adapter must read the body, not only the status code | E6 |
+| Q1 | **Accepted at creation:** onsite monthly subscription with initial amount, `recurring_amount`, `billing_date`, `frequency=3`, `cycles=0`. Still to confirm: the payment itself and the ITN | E2 |
+| Q2 | **Accepted at creation:** initial amount **R0.00** with the first collection on `billing_date`. Still to confirm in a browser that the card is captured with no charge and the mandate becomes active | E3 |
+| Q3 | **Minimum R5.00** for a non-zero initial amount and for the recurring amount: R0.50–R4.99 rejected (*"outside the limits set by the merchant or PayFast"*), R5.00 accepted | E3 |
+| — | A `billing_date` in the past is **accepted** at creation; Slaag must always compute the date itself | E3 |
+
+**Effect on the design (proposed):**
+- **ProRata (O-B4):** a first period worth less than R5 uses an **R0 initial amount** with the first collection on the next billing date. This is the fold-into-next-period rule that `BILLING-CONTEXT.md` already has, and R0 makes it possible.
+- **Resume while Cancelling (O-B3):** R0 initial amount, first collection on the next billing date, so nothing is charged for the month already paid. Confirm once a browser test shows an R0 checkout activates the mandate.
