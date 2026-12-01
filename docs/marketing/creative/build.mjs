@@ -1,9 +1,11 @@
-// Builds Slaag ad images (1:1 and 9:16) from the ad definitions in ./ads.mjs.
+// Builds Slaag ad images (1:1 and 9:16) from the ad definitions in ./ads.mjs,
+// in the 2026-12-01 agency look, with colours from packages/brands/slaag.json.
 // Usage: node docs/marketing/creative/build.mjs <set-folder>   e.g. term1-set1
-// Output: <set-folder>/<ad-id>-1x1.png, <ad-id>-9x16.png and the HTML source of each.
+// Output in <set-folder>/: <ad-id>-1x1.png, <ad-id>-9x16.png,
+//   src/<ad-id>-<fmt>.html (plain page) and canvas/Ad-<ad-id>-<fmt>.dc.html (design-canvas artboard).
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sets } from './ads.mjs';
@@ -13,107 +15,210 @@ const setName = process.argv[2] || 'term1-set1';
 const ads = sets[setName];
 if (!ads) { console.error(`Unknown set ${setName}`); process.exit(1); }
 
-// Brand tokens (DESIGN-BRIEF.md)
+// ---- Brand tokens -----------------------------------------------------------
+const brand = JSON.parse(readFileSync(join(here, '../../../packages/brands/slaag.json'), 'utf8'));
+const get = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
+const resolve = (v) => {
+  const m = typeof v === 'string' && v.match(/^\{(.+)\}$/);
+  if (!m) return v;
+  const root = /^(color|shadow)\./.test(m[1]) ? brand.modes.light : brand;
+  return resolve(get(root, m[1]));
+};
+const P = brand.palette;
+const C = (path) => resolve(`{color.${path}}`);
 const T = {
-  bg: '#FFFBF5', text: '#1F2A24', muted: '#3D4842', subtle: '#55625B', line: '#E6DFD3',
-  primary: '#0E7A5A', primaryDark: '#0A5C44', primarySoft: '#E3F2EC',
-  accent: '#FF8A3D', onAccent: '#1F2A24', accentText: '#B4540F', cream: '#FFF3E3',
+  ink: P.neutral['900'], muted: P.neutral['700'], subtle: P.neutral['600'], line: P.neutral['200'],
+  paper: P.neutral['25'], white: P.neutral['0'], lime: P.lime['300'],
+  teal: C('primary.fill'), tealDark: C('primary.onSoft'), tealSoft: C('primary.soft'),
+  orange: C('accent.fill'), orangeSoft: C('accent.soft'), orangeText: C('accent.onSoft'),
+};
+const BG = Object.fromEntries(Object.entries(brand.marketing.backgrounds)
+  .filter(([k]) => !k.startsWith('$'))
+  .map(([k, b]) => [k, { edge: resolve(b.edge), glow: resolve(b.glow), headline: resolve(b.headline), dot: resolve(b.logoDot) }]));
+
+const DESCRIPTOR = brand.brand.descriptor; // locked up with the logo on every ad (decision 2026-11-25)
+const CTA = 'Kyk hoe Slaag werk →';
+const FONTS = 'https://fonts.googleapis.com/css2?family=Anton&family=Nunito:wght@400;600;700;800;900&family=Outfit:wght@500;700&display=swap';
+
+// ---- Pieces -----------------------------------------------------------------
+// "Cheering tick" logo mark — provisional redraw until the agency's SVG kit arrives.
+const mark = (h, dot, tip) => `<svg width="${h * 1.35}" height="${h}" viewBox="0 0 68 50" aria-hidden="true">
+  <path d="M2 23 C9 20 15 24 24 37 C35 20 47 9 63 2 C47 15 35 30 25 48 C17 37 10 29 2 23 Z" fill="#FFFFFF"></path>
+  <path d="M53 6 C57 4 61 2 66 1 C62 4 59 7 56 9 Z" fill="${tip}"></path>
+  <circle cx="17" cy="13" r="6.5" fill="${dot}"></circle></svg>`;
+
+const logo = (s, bg) => `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:${s * 0.12}px;color:${bg.headline === T.ink ? T.ink : T.white}">
+  <div style="display:flex;align-items:flex-end;gap:${s * 0.12}px">${mark(s, bg.dot, bg.dot)}<span style="font-family:Anton,Impact,sans-serif;font-size:${s * 1.18}px;line-height:${s}px;letter-spacing:0.01em;color:${bg.headline === T.ink ? T.ink : T.white}">SLAAG</span></div>
+  <span style="font-family:Nunito,sans-serif;font-size:${s * 0.36}px;font-weight:800;letter-spacing:0.01em;white-space:nowrap">${DESCRIPTOR}</span>
+</div>`;
+
+const tick = (c, s = 28, w = 3) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>`;
+
+const card = (inner, extra = '') => `<div style="background:${T.white};border-radius:28px;padding:34px;box-shadow:0 24px 60px rgba(20,43,69,.28);font-family:Nunito,sans-serif;color:${T.ink};${extra}">${inner}</div>`;
+const pill = (txt, bg, fg, size = 26) => `<span style="display:inline-flex;align-items:center;gap:8px;padding:8px 20px;border-radius:999px;background:${bg};color:${fg};font-weight:800;font-size:${size}px;white-space:nowrap">${txt}</span>`;
+
+// The app's question screen in a tilted phone (no mascot: decision 14).
+const phone = (w) => {
+  const s = w / 440; // design at 440px wide
+  const ans = ['Verdamping', 'Fotosintese', 'Bestuiwing', 'Asemhaling'];
+  return `<div style="width:${w}px;height:${w * 2.08}px;background:#15171A;border-radius:${64 * s}px;padding:${13 * s}px;box-shadow:${-30 * s}px ${40 * s}px ${80 * s}px rgba(20,43,69,.35);position:relative">
+  <div style="width:100%;height:100%;background:${T.paper};border-radius:${52 * s}px;overflow:hidden;padding:${70 * s}px ${30 * s}px 0;font-family:Nunito,sans-serif;color:${T.ink};position:relative">
+    <div style="position:absolute;top:${16 * s}px;left:50%;margin-left:${-62 * s}px;width:${124 * s}px;height:${34 * s}px;border-radius:${20 * s}px;background:#15171A"></div>
+    <div style="display:flex;align-items:center;gap:${16 * s}px">
+      <svg width="${22 * s}" height="${22 * s}" viewBox="0 0 24 24" fill="none" stroke="${T.subtle}" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      <div style="flex:1;height:${14 * s}px;border-radius:99px;background:${P.neutral['100']}"><div style="width:45%;height:100%;border-radius:99px;background:${T.teal}"></div></div>
+    </div>
+    <div style="margin-top:${26 * s}px">${pill('Natuurwetenskappe · Vrydag se toets', T.tealSoft, T.tealDark, 15 * s)}</div>
+    <div style="margin-top:${22 * s}px;font-size:${31 * s}px;line-height:1.25;font-weight:800">Wat noem ons die proses waardeur plante hul eie kos maak?</div>
+    <div style="display:flex;flex-direction:column;gap:${16 * s}px;margin-top:${30 * s}px">
+      ${ans.map((a, i) => `<div style="display:flex;align-items:center;gap:${16 * s}px;padding:${18 * s}px ${22 * s}px;border-radius:999px;background:${T.white};border:${2 * s}px solid ${T.line};box-shadow:0 ${4 * s}px 0 ${T.line};font-size:${23 * s}px;font-weight:700">
+        <span style="width:${38 * s}px;height:${38 * s}px;border-radius:99px;background:${P.neutral['100']};display:flex;align-items:center;justify-content:center;font-size:${18 * s}px;font-weight:800;color:${T.muted}">${'ABCD'[i]}</span>${a}</div>`).join('')}
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:${34 * s}px;text-align:center;font-size:${18 * s}px;color:${T.subtle};font-weight:600">Tik op jou antwoord. Geen haas nie.</div>
+  </div></div>`;
 };
 
-const logo = (size) => `
-  <div style="display:flex;align-items:center;gap:${size * 0.28}px;color:${T.primary}">
-    <svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="${T.primary}"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#FFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="7" r="4" fill="${T.accent}"/></svg>
-    <span style="font-size:${size * 0.85}px;font-weight:900;letter-spacing:-0.01em">Slaag</span>
-    <span style="align-self:stretch;width:3px;margin:${size * 0.12}px ${size * 0.08}px;background:${T.line};border-radius:2px"></span>
-    <span style="font-size:${size * 0.5}px;font-weight:800;color:${T.primaryDark}">${DESCRIPTOR}</span>
-  </div>`;
-// Fixed product descriptor locked up with the logo on every ad (decision 2026-11-25).
-const DESCRIPTOR = 'Slim toetsvoorbereiding · Graad 4–7';
-
-const check = (c = T.primary, s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-
-const card = (inner, extra = '') => `<div style="background:#FFF;border:2px solid ${T.line};border-radius:32px;padding:40px;box-shadow:0 18px 40px rgba(31,42,36,.10);${extra}">${inner}</div>`;
-
-const pill = (txt, bg, fg) => `<span style="display:inline-flex;align-items:center;gap:10px;padding:10px 22px;border-radius:999px;background:${bg};color:${fg};font-weight:800;font-size:28px">${txt}</span>`;
-
-// Mock components, one per visual idea
+// One product card per ad idea (fictional child "Anja"; no real child).
 const mocks = {
   testCard: () => card(`
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px">
-      <div>
-        <div style="font-size:30px;color:${T.subtle};font-weight:700">Kwartaal 1 · Anja</div>
-        <div style="font-size:42px;font-weight:900;margin-top:6px">Natuurwetenskappe-toets</div>
-        <div style="font-size:30px;color:${T.muted};margin-top:6px">Vrydag 12 Feb · bl. 56–71</div>
-      </div>
-      ${pill(check(T.primaryDark, 24) + 'Op koers', T.primarySoft, T.primaryDark)}
-    </div>
-    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:32px">
-      ${pill('Uit jul eie handboek', T.cream, T.accentText)}${pill('Graad 4–7', T.cream, T.accentText)}${pill('In Afrikaans', T.cream, T.accentText)}
-    </div>`),
-
+    <div style="font-size:24px;color:${T.subtle};font-weight:700">Kwartaal 1 · Anja</div>
+    <div style="font-size:34px;font-weight:900;margin-top:4px;line-height:1.15">Natuurwetenskappe-toets</div>
+    <div style="font-size:24px;color:${T.muted};margin-top:6px">Vrydag 12 Feb · bl. 56–71</div>
+    <div style="margin-top:20px">${pill(tick(T.tealDark, 22) + 'Op koers', T.tealSoft, T.tealDark)}</div>`),
   notification: () => card(`
-    <div style="display:flex;align-items:center;gap:16px;color:${T.subtle};font-size:28px;font-weight:700">
-      <svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="${T.primary}"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#FFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Slaag · nou
-    </div>
-    <div style="font-size:40px;font-weight:900;margin-top:18px;display:flex;align-items:center;gap:12px">${check(T.primary, 36)}Anja se sessie is klaar</div>
-    <div style="font-size:32px;color:${T.muted};margin-top:12px;line-height:1.4">8 uit 10 reg · Oefen nog: <b style="color:${T.text}">bestuiwing</b><br>Volgende sessie: Donderdag 16:00</div>`),
-
+    <div style="display:flex;align-items:center;gap:12px;color:${T.subtle};font-size:22px;font-weight:700">
+      <span style="width:38px;height:38px;border-radius:10px;background:${T.teal};display:flex;align-items:center;justify-content:center">${tick(T.white, 24, 3.5)}</span>Slaag · nou</div>
+    <div style="font-size:31px;font-weight:900;margin-top:14px;line-height:1.2">Anja se sessie is klaar</div>
+    <div style="font-size:24px;color:${T.muted};margin-top:10px;line-height:1.4">8 uit 10 reg · Oefen nog: <b style="color:${T.ink}">bestuiwing</b><br>Volgende sessie: Donderdag 16:00</div>`),
   readiness: () => `
-    <div style="align-self:flex-start;background:${T.accent};color:${T.onAccent};font-size:44px;font-weight:900;padding:26px 40px;border-radius:40px 40px 40px 8px;margin-bottom:28px">“Ek het geleer, Ma!”</div>
+    <div style="align-self:flex-start;background:${T.orange};color:${T.ink};font-family:Nunito,sans-serif;font-size:32px;font-weight:900;padding:18px 30px;border-radius:30px 30px 30px 8px;margin-bottom:20px;box-shadow:0 16px 40px rgba(20,43,69,.22)">“Ek het geleer, Ma!”</div>
     ${card(`
-      <div style="font-size:30px;color:${T.subtle};font-weight:700">Wat jy op jou foon sien</div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:20px">
-        <div style="font-size:40px;font-weight:900">Natuurwetenskappe-toets</div>
-        ${pill(check(T.primaryDark, 24) + 'Op koers', T.primarySoft, T.primaryDark)}
+      <div style="font-size:22px;color:${T.subtle};font-weight:700">Wat jy op jou foon sien</div>
+      <div style="font-size:30px;font-weight:900;margin-top:4px">Natuurwetenskappe-toets</div>
+      <div style="display:flex;align-items:baseline;gap:14px;margin-top:14px">
+        <div style="font-family:Outfit,sans-serif;font-size:76px;font-weight:700;color:${T.tealDark};line-height:1">72%</div>
+        <div style="font-size:22px;color:${T.muted}">gereed</div>
       </div>
-      <div style="display:flex;align-items:baseline;gap:18px;margin-top:22px">
-        <div style="font-size:88px;font-weight:900;color:${T.primary};line-height:1">72%</div>
-        <div style="font-size:30px;color:${T.muted}">gereed · 3 van 4 sessies gedoen</div>
-      </div>
-      <div style="height:18px;border-radius:999px;background:${T.primarySoft};margin-top:22px"><div style="width:72%;height:100%;border-radius:999px;background:${T.primary}"></div></div>
-      <div style="font-size:30px;color:${T.muted};margin-top:20px">Oefen nog: <b style="color:${T.text}">bestuiwing, bevrugting</b></div>`)}`,
-
+      <div style="height:14px;border-radius:999px;background:${P.neutral['100']};margin-top:14px"><div style="width:72%;height:100%;border-radius:999px;background:${T.teal}"></div></div>
+      <div style="font-size:22px;color:${T.muted};margin-top:14px">Oefen nog: <b style="color:${T.ink}">bestuiwing</b></div>`)}`,
   feedback: () => card(`
-    <div style="font-size:30px;color:${T.subtle};font-weight:700">Vraag 6</div>
-    <div style="font-size:38px;font-weight:800;margin-top:8px;line-height:1.3">Wat is bestuiwing?</div>
-    <div style="margin-top:22px;padding:22px 26px;border-radius:20px;border:2px solid ${T.line};background:${T.bg};font-size:32px;color:${T.muted}">“Wanneer stuifmeel na ’n blom toe gaan.”</div>
-    <div style="margin-top:26px;border-radius:24px;background:${T.cream};padding:26px 30px">
-      <div style="display:inline-block;background:${T.accent};color:${T.onAccent};font-weight:900;font-size:32px;padding:8px 22px;border-radius:999px">Amper daar!</div>
-      <div style="font-size:30px;margin-top:16px;line-height:1.4"><b>Reg:</b> stuifmeel word oorgedra.<br><b>Wat kort:</b> van die helmknop na die stempel.</div>
+    <div style="font-size:22px;color:${T.subtle};font-weight:700">Vraag 6 · Wat is bestuiwing?</div>
+    <div style="margin-top:12px;padding:16px 20px;border-radius:18px;border:2px solid ${T.line};background:${T.paper};font-size:24px;color:${T.muted}">“Wanneer stuifmeel na ’n blom toe gaan.”</div>
+    <div style="margin-top:16px;border-radius:20px;background:${T.orangeSoft};padding:18px 22px">
+      ${pill('Amper daar!', T.orange, T.ink, 24)}
+      <div style="font-size:23px;margin-top:12px;line-height:1.4"><b>Reg:</b> stuifmeel word oorgedra.<br><b>Wat kort:</b> van helmknop na stempel.</div>
     </div>`),
 };
 
-function html(ad, fmt) {
-  const tall = fmt === '9x16';
-  const W = 1080, H = tall ? 1920 : 1080;
-  // Stories: keep text out of the top ~250px and bottom ~340px.
-  const pad = tall ? '250px 72px 340px' : '64px 72px 56px';
-  const hSize = tall ? 92 : (ad.headline.length > 34 ? 66 : 76);
-  return `<!doctype html><html lang="af"><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap">
-<style>html,body{margin:0}*{box-sizing:border-box}</style></head>
-<body><div style="width:${W}px;height:${H}px;background:${T.bg};color:${T.text};font-family:Nunito,system-ui,sans-serif;padding:${pad};display:flex;flex-direction:column;gap:${tall ? 56 : 36}px;overflow:hidden;position:relative">
-  <div style="position:absolute;right:-140px;top:-140px;width:420px;height:420px;border-radius:999px;background:${T.primarySoft}"></div>
-  <div style="position:relative">${logo(tall ? 64 : 52)}</div>
-  <div style="position:relative;font-size:${hSize}px;line-height:1.05;font-weight:900;letter-spacing:-0.015em;max-width:940px">${ad.imageHeadline}</div>
-  <div style="position:relative;display:flex;flex-direction:column;flex:1;justify-content:center;${tall ? 'zoom:1.15' : ''}">${mocks[ad.mock]()}</div>
-  <div style="position:relative;align-self:flex-start;background:${T.primary};color:#FFF;font-size:${tall ? 38 : 30}px;font-weight:800;padding:${tall ? '22px 40px' : '18px 32px'};border-radius:${tall ? '36px' : '999px'};line-height:1.3">${ad.footer ?? 'Kyk hoe Slaag werk →'}</div>
-</div></body></html>`;
+// White hand-drawn doodles (chalk ticks, arrows, loops).
+const doodles = (items) => items.map(([kind, x, y, s, r]) => {
+  const paths = {
+    tick: 'M4 26 C9 30 13 36 16 42 C24 26 34 14 48 4',
+    arrow: 'M4 40 C16 20 32 12 50 10 M40 4 L51 10 L43 19',
+    loop: 'M2 30 C14 32 30 26 30 14 C30 4 18 4 16 14 C14 26 32 36 54 30',
+    spark: 'M10 6 L16 18 M28 2 L28 16 M44 8 L38 20',
+  };
+  return `<svg width="${56 * s}" height="${46 * s}" viewBox="0 0 56 46" fill="none" stroke="#FFFFFF" stroke-width="${3.4 / Math.sqrt(s)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position:absolute;left:${x}px;top:${y}px;transform:rotate(${r}deg);opacity:.92"><path d="${paths[kind]}"></path></svg>`;
+}).join('');
+
+// One thick white swoosh that loops behind the hero and ends in a lime-tipped tick.
+const ribbon = (W, H, tip, d) => `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none" aria-hidden="true" style="position:absolute;left:0;top:0">
+  <path d="${d.path}" stroke="#FFFFFF" stroke-width="${d.width}" stroke-linecap="round" stroke-linejoin="round"></path>
+  <path d="${d.tip}" stroke="${tip}" stroke-width="${d.width}" stroke-linecap="round"></path></svg>`;
+
+const badge = (ad, bg, s) => {
+  const onLime = bg.edge === T.lime;
+  const fill = onLime ? T.ink : T.lime, fg = onLime ? T.white : T.ink;
+  return `<div style="position:relative;background:${fill};color:${fg};border-radius:${16 * s}px;padding:${24 * s}px ${30 * s}px ${24 * s}px ${110 * s}px;font-family:Nunito,sans-serif;box-shadow:0 18px 40px rgba(20,43,69,.22)">
+    <svg width="${120 * s}" height="${100 * s}" viewBox="0 0 60 50" aria-hidden="true" style="position:absolute;left:${-26 * s}px;top:${-38 * s}px"><path d="M2 24 C9 21 15 25 23 37 C34 20 46 9 58 2 C45 15 34 30 24 48 C17 37 10 30 2 24 Z" fill="#FFFFFF"></path></svg>
+    <div style="font-size:${30 * s}px;font-weight:900;line-height:1.2">${ad.badge}</div>
+    <div style="font-size:${26 * s}px;font-weight:600;margin-top:${4 * s}px">${CTA}</div>
+  </div>`;
+};
+
+// ---- Layouts ----------------------------------------------------------------
+const LAYOUT = {
+  '1x1': {
+    W: 1080, H: 1080, logo: { right: 56, top: 52, s: 54 }, head: { left: 72, top: 158, size: 74, maxW: 940 },
+    phone: { left: -40, top: 352, w: 380, rot: -9 }, mock: { left: 470, top: 400, w: 540, rot: 2 },
+    badge: { right: 48, bottom: 52, maxW: 600, s: 1 }, glow: '70% 62%',
+    ribbon: { width: 44, path: 'M400 1110 C430 930 470 800 540 760 C580 740 610 790 640 830 L660 852 C780 790 920 730 1060 686', tip: 'M990 710 C1015 702 1038 694 1062 686' },
+    doodles: [['tick', 940, 320, 1.2, 8], ['arrow', 860, 770, 1.1, 14], ['spark', 420, 330, 1, -10], ['loop', 380, 880, 1, 20]],
+  },
+  '9x16': {
+    W: 1080, H: 1920, logo: { right: 64, top: 250, s: 64 }, head: { left: 72, top: 400, size: 84, maxW: 950, oneFlow: true },
+    phone: { left: -50, top: 760, w: 500, rot: -9 }, mock: { left: 430, top: 860, w: 590, rot: 2 },
+    badge: { right: 56, bottom: 360, maxW: 720, s: 1.15 }, glow: '68% 55%',
+    ribbon: { width: 52, path: 'M300 900 C360 760 440 640 520 640 C570 640 600 690 630 730 L660 768 C790 690 930 610 1064 560', tip: 'M985 592 C1012 581 1038 571 1066 559' },
+    doodles: [['tick', 900, 640, 1.4, 8], ['arrow', 740, 1290, 1.3, 14], ['spark', 470, 700, 1.1, -10], ['loop', 120, 640, 1.2, -20]],
+  },
+};
+
+function inner(ad, fmt) {
+  const L = LAYOUT[fmt], bg = BG[ad.bg];
+  return `<div style="box-sizing:border-box;width:${L.W}px;height:${L.H}px;position:relative;overflow:hidden;background:radial-gradient(circle at ${L.glow}, ${bg.glow} 0%, ${bg.edge} 58%);font-family:Nunito,system-ui,sans-serif">
+  ${ribbon(L.W, L.H, bg.dot, L.ribbon)}
+  ${doodles(L.doodles)}
+  <div style="position:absolute;right:${L.logo.right}px;top:${L.logo.top}px">${logo(L.logo.s, bg)}</div>
+  <div style="position:absolute;left:${L.head.left}px;top:${L.head.top}px;max-width:${L.head.maxW}px;font-family:Outfit,sans-serif;font-weight:700;font-size:${L.head.size}px;line-height:1.04;letter-spacing:-0.01em;color:${bg.headline}">${L.head.oneFlow && !ad.keepBreaks ? ad.imageHeadline.replaceAll('<br>', ' ') : ad.imageHeadline}</div>
+  <div style="position:absolute;left:${L.phone.left}px;top:${L.phone.top}px;transform:rotate(${L.phone.rot}deg);transform-origin:top left">${phone(L.phone.w)}</div>
+  <div style="position:absolute;left:${L.mock.left}px;top:${L.mock.top}px;width:${L.mock.w}px;transform:rotate(${L.mock.rot}deg);display:flex;flex-direction:column">${mocks[ad.mock]()}</div>
+  <div style="position:absolute;right:${L.badge.right}px;bottom:${L.badge.bottom}px;max-width:${L.badge.maxW}px">${badge(ad, bg, L.badge.s)}</div>
+</div>`;
 }
 
+const page = (ad, fmt) => `<!doctype html><html lang="af"><head><meta charset="utf-8">
+<link rel="stylesheet" href="${FONTS}">
+<style>html,body{margin:0}*{box-sizing:border-box}</style></head>
+<body>${inner(ad, fmt)}</body></html>`;
+
+const PHASE = { 'a1-terug-skool': 'Terug skool toe (aanloop)', 'a5-geen-tyd': 'Geen tyd (basis)', 'a6-ek-het-geleer': 'Ek het geleer (basis)', 'a7-nie-eksaminator': 'Nie die eksaminator nie (basis)' };
+const artboard = (ad, fmt) => {
+  const L = LAYOUT[fmt];
+  return `<!doctype html>
+<html lang="af">
+<head>
+<meta charset="utf-8">
+<title>${ad.id.split('-')[0].toUpperCase()} · ${PHASE[ad.id] ?? ad.id} · ${fmt.replace('x', ':')}</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="${FONTS.replaceAll('&', '&amp;')}">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+${inner(ad, fmt)}
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":${L.W},"height":${L.H}}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
+`;
+};
+
+// ---- Build ------------------------------------------------------------------
 const outDir = join(here, setName);
 mkdirSync(join(outDir, 'src'), { recursive: true });
+mkdirSync(join(outDir, 'canvas'), { recursive: true });
 const browser = await chromium.launch();
-const page = await browser.newPage({ deviceScaleFactor: 1 });
+const tab = await browser.newPage({ deviceScaleFactor: 1 });
 for (const ad of ads) {
   for (const fmt of ['1x1', '9x16']) {
-    const doc = html(ad, fmt);
+    const doc = page(ad, fmt);
     writeFileSync(join(outDir, 'src', `${ad.id}-${fmt}.html`), doc);
-    await page.setViewportSize({ width: 1080, height: fmt === '1x1' ? 1080 : 1920 });
-    await page.setContent(doc, { waitUntil: 'networkidle' });
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: join(outDir, `${ad.id}-${fmt}.png`) });
+    writeFileSync(join(outDir, 'canvas', `Ad-${ad.id}-${fmt}.dc.html`), artboard(ad, fmt));
+    await tab.setViewportSize({ width: LAYOUT[fmt].W, height: LAYOUT[fmt].H });
+    await tab.setContent(doc, { waitUntil: 'networkidle' });
+    await tab.evaluate(() => document.fonts.ready);
+    await tab.screenshot({ path: join(outDir, `${ad.id}-${fmt}.png`) });
     console.log('wrote', `${ad.id}-${fmt}.png`);
   }
 }

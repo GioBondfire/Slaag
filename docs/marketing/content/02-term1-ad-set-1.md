@@ -2,7 +2,7 @@
 
 _Drafted 2026-11-24 with the Marketing plugin's `draft-content` method, from the angles chosen by the product owner. Campaign context: [CAMPAIGN-PLAN.md](../CAMPAIGN-PLAN.md) (Part B, asset C2). Images: [`../creative/term1-set1/`](../creative/term1-set1/), built with `node docs/marketing/creative/build.mjs term1-set1` (definitions in `creative/ads.mjs`)._
 
-**Voice applied:** the cool older cousin, "jy", no guilt or fear copy, no Snippie (Design Brief and campaign decisions 11–14). **On every image:** the logo with the fixed descriptor **"Slim toetsvoorbereiding · Graad 4–7"**, and the soft prompt **"Kyk hoe Slaag werk →"** ("See how Slaag works →"). **No price in warm-up and base ads** (decision 25); the price appears on the landing page.
+**Voice applied:** the cool older cousin, "jy", no guilt or fear copy, no Snippie (Design Brief and campaign decisions 11–14). **On every image:** the logo with the fixed descriptor **"Slim toetsvoorbereiding · Graad 4–7"**, and the soft prompt **"Kyk hoe Slaag werk →"** ("See how Slaag works →"). **Image look (2026-12-01):** the agency rebrand — A1 orange, A5 teal, A6 lime, A7 magenta — with a message badge per ad (A1 *Toetsgereed uit jul eie handboek.*, A5–A7 the ad's Description line). No photos of people until licensed, age-appropriate images are chosen. **No price in warm-up and base ads** (decision 25); the price appears on the landing page.
 
 ## Running order
 
