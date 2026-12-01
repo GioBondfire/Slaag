@@ -34,6 +34,8 @@ const [method, path] = routes[action];
 const body = {};
 if (action === 'update') { if (o.amount) body.amount = o.amount; if (o['run-date']) body.run_date = o['run-date']; }
 if (action === 'adhoc') { body.amount = o.amount; body.item_name = o.item ?? 'Spike ad hoc'; }
+// JSON numbers for amounts (PayFast expects cents as an integer); the signature uses the same digits
+const jsonBody = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, k === 'amount' ? Number(v) : v]));
 
 const headers = { 'merchant-id': c.merchantId, version: 'v1', timestamp: new Date().toISOString().slice(0, 19) };
 headers.signature = apiSignature({ ...headers, ...body }, c.passphrase);
@@ -42,7 +44,7 @@ const url = `${c.apiHost}${path}${c.sandbox ? '?testing=true' : ''}`;
 const res = await fetch(url, {
   method,
   headers: { ...headers, ...(Object.keys(body).length ? { 'content-type': 'application/json' } : {}) },
-  body: Object.keys(body).length ? JSON.stringify(body) : undefined,
+  body: Object.keys(body).length ? JSON.stringify(jsonBody) : undefined,
 });
 const text = await res.text();
 const file = save(o.experiment, action, { method, url, body, status: res.status, response: tryJson(text) });
