@@ -132,6 +132,21 @@ Run with `spikes/payfast/` against our own sandbox merchant. These are **creatio
 | — (receiver reachability) | Public IP → router forward (8081) → Windows → WSL receiver works from a phone on mobile data | return test |
 | Q1 (onsite modal) | With the test page and `notify_url` on **plain HTTP**, the onsite modal opens slowly, then shows *"Integration error: There was a problem loading the payment interface"*. Likely cause: onsite needs HTTPS. **To re-test on HTTPS** once the real site exists; the spike continues with the classic **redirect checkout** (`--redirect`), which sends the same ITNs | E2 |
 
+### 2026-12-01: first payment round trip (redirect checkout, receiver on the desktop)
+| Q | Result | Evidence |
+|---|---|---|
+| Q12 (ITN) | **Confirmed end to end:** ITN received; our signature check, source check (from 144.126.193.139, which resolves among PayFast's hosts) and `/eng/query/validate` (`VALID`) all pass. ITNs arrive within seconds. They come with a browser-like user agent and `referer: https://www.payfast.co.za` | E2 |
+| Q4 (ITN contents) | Fields: `m_payment_id`, `pf_payment_id`, `payment_status`, `item_name`, amounts (`amount_gross`, `amount_fee`, `amount_net`), `custom_str1–5`, `custom_int1–5`, names, `email_address`, `merchant_id`, **`token`**, **`billing_date`**, `signature`. **No card details** (no last four digits, no expiry) | E2 |
+| — (later charges) | Every later charge on the mandate repeats the **original checkout's** `m_payment_id` and `custom_str1`, with its **own** `pf_payment_id`. Link charges to the mandate by token or checkout reference; deduplicate by `pf_payment_id`. Nothing in the ITN tells a first payment from a recurring or ad-hoc one | E2, E12 |
+| Q1 | **Confirmed** with the redirect checkout: pro-rata initial amount charged (R7.45), subscription active, first recurring collection on `billing_date` (2027-01-02) | E2, E6 |
+| Q10 `fetch` | Returns `amount` (cents), `cycles`, `cycles_complete` (the initial payment counts as 1), `frequency`, `run_date`, `token`, `status` (**1 = ACTIVE, 2 = PAUSED**), `status_reason`, `status_text` | E6 |
+| Q10 `update` | **Confirmed:** amount R149 → R169 by API, reflected at once in `fetch`. **No ITN** for the change: confirmation is by `fetch` only | E7 |
+| Q10 `pause`/`unpause` | Both work. Pausing **moves `run_date` one cycle forward** (skips a collection); unpausing restores it. `status_reason` "via external API". **No ITN** for either | E9 |
+| Q14 / D9 (`adhoc` on a subscription token) | Accepted, but **charges the subscription's recurring amount (R169)**, ignoring the amount sent (tested with R45 as text and R12.34 as a number). Each produced a `COMPLETE` ITN with a new `pf_payment_id`; `cycles_complete` and `run_date` unchanged. **Not usable** for once-off pro-rata charges on a subscription mandate | E12, E12b, E12c |
+| — (fees, sandbox) | R2.30 on R7.45; R9.88 on R169.00 | E2, E12 |
+
+**Still to run:** R0 initial amount through a real payment (O-B3/O-B4), card update (E8), cancel by API and by the buyer (E10), a tokenisation agreement (`subscription_type=2`) with ad-hoc charges of a chosen amount (D9 alternative), refund (E13), and the written questions for failures, retries, pausing after the final retry and card expiry (Q5–Q8, Q11).
+
 **Effect on the design (proposed):**
 - **ProRata (O-B4):** a first period worth less than R5 uses an **R0 initial amount** with the first collection on the next billing date. This is the fold-into-next-period rule that `BILLING-CONTEXT.md` already has, and R0 makes it possible.
 - **Resume while Cancelling (O-B3):** R0 initial amount, first collection on the next billing date, so nothing is charged for the month already paid. Confirm once a browser test shows an R0 checkout activates the mandate.
