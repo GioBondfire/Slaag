@@ -30,7 +30,7 @@ const ratio = (a, b) => {
 };
 
 // [foreground, background, minimum, why]
-const TEXT = 4.5, UI = 3;
+const TEXT = 4.5, UI = 3, LARGE = 3; // LARGE: text ≥ 24px, or ≥ 18.66px bold
 const pairs = [
   ['color.text.default', 'color.background.page', TEXT, 'body text'],
   ['color.text.muted', 'color.background.page', TEXT, 'secondary text'],
@@ -43,7 +43,7 @@ const pairs = [
   ['color.text.danger', 'color.background.page', TEXT, 'error text'],
   ['color.primary.on', 'color.primary.fill', TEXT, 'primary button label'],
   ['color.primary.on', 'color.primary.fillHover', TEXT, 'primary button hover'],
-  ['color.primary.onSoft', 'color.primary.soft', TEXT, 'tinted green chip'],
+  ['color.primary.onSoft', 'color.primary.soft', TEXT, 'tinted teal chip'],
   ['color.accent.on', 'color.accent.fill', TEXT, 'text on orange'],
   ['color.accent.on', 'color.accent.fillHover', TEXT, 'text on orange hover'],
   ['color.accent.onSoft', 'color.accent.soft', TEXT, 'tinted orange chip'],
@@ -61,17 +61,34 @@ const pairs = [
   ['color.readiness.onTrack.text', 'color.readiness.onTrack.surface', TEXT, 'on-track label'],
   ['color.readiness.needsAttention.text', 'color.readiness.needsAttention.surface', TEXT, 'attention label'],
   ['color.readiness.notStarted.text', 'color.readiness.notStarted.surface', TEXT, 'not-started label'],
-  ['color.reward.on', 'color.reward.fill', TEXT, 'credit/streak badge'],
+  ['color.text.spark', 'color.background.page', TEXT, 'magenta text'],
+  ['color.text.deep', 'color.background.page', TEXT, 'plum text'],
+  ['color.text.inverse', 'color.surface.deep', TEXT, 'white on plum section'],
+  ['color.signature.on', 'color.signature.fill', TEXT, 'text on lime'],
+  ['color.signature.on', 'color.signature.fillHover', TEXT, 'text on lime hover'],
+  ['color.signature.onSoft', 'color.signature.soft', TEXT, 'soft lime chip'],
+  ['color.spark.on', 'color.spark.fill', TEXT, 'magenta badge'],
+  ['color.spark.on', 'color.spark.fillHover', TEXT, 'magenta badge hover'],
+  ['color.spark.onSoft', 'color.spark.soft', TEXT, 'soft magenta chip'],
+  ['color.reward.credits.on', 'color.reward.credits.fill', TEXT, 'credits badge'],
+  ['color.reward.streak.on', 'color.reward.streak.fill', LARGE, 'streak counter (large bold)'],
+  ['color.reward.badge.on', 'color.reward.badge.fill', TEXT, 'achievement badge'],
   ['color.border.input', 'color.surface.default', UI, 'input boundary'],
   ['color.border.focus', 'color.background.page', UI, 'focus ring'],
   ['color.progress.fill', 'color.progress.track', UI, 'progress bar'],
 ];
 
+// Campaign headlines are large display text: 3:1 minimum.
+const marketingPairs = Object.entries(brand.marketing?.backgrounds ?? {})
+  .filter(([k]) => !k.startsWith('$'))
+  .map(([name, b]) => [b.headline, b.edge, LARGE, `ad headline on ${name}`]);
+
 let failed = 0;
 for (const mode of Object.keys(brand.modes).filter((m) => brand.modes[m])) {
   console.log(`\n${brandId} · ${mode}`);
-  for (const [fg, bg, min, why] of pairs) {
-    const a = resolve(`{${fg}}`, mode), b = resolve(`{${bg}}`, mode);
+  for (const [fg, bg, min, why] of [...pairs, ...(mode === 'light' ? marketingPairs : [])]) {
+    const ref = (p) => (p.startsWith('{') ? p : `{${p}}`);
+    const a = resolve(ref(fg), mode), b = resolve(ref(bg), mode);
     const r = ratio(a, b);
     const ok = r >= min;
     if (!ok) failed++;

@@ -1,7 +1,7 @@
 {
   "$format": "slaag-brand/1",
-  "$status": "draft — provisional values; references use {path.to.token}",
-  "$source": "DESIGN-BRIEF.md (2026-11-17); ramps generated in OKLCH from the brief's anchors; contrast checked by check-contrast.mjs",
+  "$status": "draft v2 — agency rebrand baseline (2026-12-01). References use {path}; {color.*} and {shadow.*} resolve inside the active mode.",
+  "$source": "Agency samples in docs/brand/agency-2026-12/ (palette card, 4 Facebook ads, mascot art). Agency colours are pinned exactly; other ramp steps generated in OKLCH. Contrast checked by check-contrast.mjs.",
 
   "brand": {
     "id": "slaag",
@@ -9,40 +9,62 @@
     "descriptor": "Slim toetsvoorbereiding · Graad 4–7",
     "language": "af",
     "logo": {
-      "mark": "Rounded square (radius 10/32) in {color.primary.fill}, white check, {color.accent.fill} dot top-right",
-      "wordmark": "Slaag in {font.family} weight 900, letter-spacing -0.01em, colour {color.primary.fill}",
-      "lockup": "Mark + wordmark + 3px {color.border.default} divider + descriptor at weight 800 in {color.primary.fillPressed}"
+      "mark": "\"Cheering tick\": a white check whose short arm is a body, a dot for the head, and a tapered swoosh tip on the long arm",
+      "wordmark": "SLAAG in a heavy condensed grotesque, all caps — artwork only, never re-typed in a UI font",
+      "onColour": "White tick + white wordmark; head dot and swoosh tip in {palette.lime.300}, or {palette.teal.400} when the background is lime",
+      "onLight": "pending — ask the agency for a light-background version (proposal: {palette.neutral.900} tick and wordmark, {palette.lime.300} dot)",
+      "files": "pending — request SVG logo kit (on colour, on light, mark only, app icon) from the agency"
     },
     "mascot": {
       "name": "Snippie",
-      "species": "American red squirrel",
-      "style": "Flat, warm, no outline (direction A \"Natuurlik\")",
-      "traits": ["rust-red coat", "cream belly", "white eye-rings", "ear tufts", "big curled tail"],
-      "moods": { "happy": "correct", "thinking": "partial / not yet", "cheering": "session complete" },
+      "species": "Red squirrel",
+      "style": "Flat vector, no outline, soft tonal shading (agency art, docs/brand/agency-2026-12/mascot-*.jpg)",
+      "colours": {
+        "coat": "#EB6832",
+        "coatShade": "{palette.orange.600}",
+        "belly": "#EFDCCB",
+        "earInner": "#F79160",
+        "nose": "{palette.neutral.900}",
+        "cheeks": "#E63D7C",
+        "hands": "#2B1811"
+      },
+      "traits": ["orange coat with darker shading", "cream belly and muzzle", "navy nose", "pink cheeks", "big S-curled tail"],
+      "moods": { "happy": "correct", "thinking": "partial / not yet", "cheering": "session complete", "waving": "greeting / onboarding", "holdingAcorn": "credits (neute)" },
       "rules": [
         "Copy never uses a pronoun for Snippie: use the name or rephrase",
-        "On orange backgrounds, place Snippie on a {color.surface.accentSoft} backing"
-      ],
-      "art": "pending — final art and colours come from the illustrator"
+        "Snippie holds an acorn or nut (the stored-for-later story), not other fruit",
+        "On orange backgrounds, place Snippie on a {palette.neutral.25} or {palette.orange.50} disc so the coat doesn't merge"
+      ]
     }
   },
 
   "palette": {
-    "green": {
-      "50": "#ECF9F3", "100": "#E3F2EC", "200": "#BBE9D4", "300": "#8ED6B8", "400": "#58BC96",
-      "500": "#2B9C76", "600": "#0E7A5A", "700": "#0A5C44", "800": "#0D4431", "900": "#0A2F22"
+    "$note": "Agency colours: lime.300 #CFD535, teal.400 #52A8A9, magenta.500 #DC3386, magenta.800 #761548 (plum), orange.500 #E9622B. Ink neutral.900 #142B45 is the navy from the ads' badge text and the mascot's nose.",
+    "lime": {
+      "50": "#F9F9DE", "100": "#F2F3BD", "200": "#E4E786", "300": "#CFD535", "400": "#B9C216",
+      "500": "#9AA916", "600": "#788A1D", "700": "#596C1E", "800": "#415217", "900": "#2E3B12"
+    },
+    "teal": {
+      "50": "#ECFAFA", "100": "#D7F4F4", "200": "#B5E6E6", "300": "#82CDCE", "400": "#52A8A9",
+      "500": "#349092", "600": "#1E7779", "700": "#105E60", "800": "#034748", "900": "#013334"
     },
     "orange": {
-      "50": "#FFF3E3", "100": "#FFE7CE", "200": "#FFD0AC", "300": "#FEB280", "400": "#FF8A3D",
-      "500": "#EA772C", "600": "#CE641D", "700": "#B4540F", "800": "#8D4315", "900": "#693214"
+      "50": "#FFF4EA", "100": "#FFE6D4", "200": "#FFCDB0", "300": "#FEAC83", "400": "#FF8048",
+      "500": "#E9622B", "600": "#C74626", "700": "#9D381F", "800": "#792A15", "900": "#5A200F"
+    },
+    "magenta": {
+      "50": "#FFF1F6", "100": "#FFE2EC", "200": "#FFC5DA", "300": "#FF94BD", "400": "#F562A2",
+      "500": "#DC3386", "600": "#BC1E72", "700": "#991A5E", "800": "#761548", "900": "#570E34"
     },
     "red": {
-      "50": "#FFF2F0", "100": "#FFE4E0", "200": "#FECBC4", "300": "#FFA69C", "400": "#F9786C",
-      "500": "#E24942", "600": "#C12E2B", "700": "#9E2320", "800": "#7C1D1A", "900": "#5C1714"
+      "$note": "Danger only. Deeper and cooler than orange; always paired with an icon and words.",
+      "50": "#FFF2F1", "100": "#FFE4E2", "200": "#FECAC8", "300": "#FFA5A2", "400": "#F97676",
+      "500": "#E6424C", "600": "#BE192F", "700": "#991425", "800": "#77111C", "900": "#551015"
     },
     "neutral": {
-      "0": "#FFFFFF", "25": "#FFFBF5", "50": "#F8F3EB", "100": "#F0EAE0", "200": "#E6DFD3", "300": "#C4C5B8",
-      "400": "#97A297", "500": "#737F77", "600": "#55625B", "700": "#3D4842", "800": "#2D3832", "900": "#1F2A24"
+      "$note": "Warm paper for surfaces (0–200), navy-slate for text and lines (300–900).",
+      "0": "#FFFFFF", "25": "#FFFBF5", "50": "#F8F2EB", "100": "#F1EAE1", "200": "#E6DED4", "300": "#B7BFC7",
+      "400": "#8F99A6", "500": "#6C7988", "600": "#4D5C6E", "700": "#35475A", "800": "#23374E", "900": "#142B45"
     }
   },
 
@@ -53,9 +75,12 @@
         "surface": {
           "default": "{palette.neutral.0}",
           "sunken": "{palette.neutral.50}",
-          "brandSoft": "{palette.green.100}",
+          "brandSoft": "{palette.teal.50}",
+          "signatureSoft": "{palette.lime.50}",
           "accentSoft": "{palette.orange.50}",
-          "dangerSoft": "{palette.red.50}"
+          "sparkSoft": "{palette.magenta.50}",
+          "dangerSoft": "{palette.red.50}",
+          "deep": "{palette.magenta.800}"
         },
         "text": {
           "default": "{palette.neutral.900}",
@@ -63,36 +88,57 @@
           "subtle": "{palette.neutral.600}",
           "disabled": "{palette.neutral.500}",
           "inverse": "{palette.neutral.0}",
-          "link": "{palette.green.600}",
-          "linkHover": "{palette.green.700}",
-          "brand": "{palette.green.700}",
+          "link": "{palette.teal.700}",
+          "linkHover": "{palette.teal.800}",
+          "brand": "{palette.teal.700}",
           "accent": "{palette.orange.700}",
+          "spark": "{palette.magenta.700}",
+          "deep": "{palette.magenta.800}",
           "danger": "{palette.red.600}"
         },
         "border": {
           "default": "{palette.neutral.200}",
           "strong": "{palette.neutral.300}",
           "input": "{palette.neutral.500}",
-          "focus": "{palette.green.600}",
+          "focus": "{palette.teal.600}",
           "danger": "{palette.red.600}"
         },
         "primary": {
-          "fill": "{palette.green.600}",
-          "fillHover": "{palette.green.700}",
-          "fillPressed": "{palette.green.700}",
-          "edge": "{palette.green.800}",
+          "$note": "Teal — structure: buttons, links, navigation, on-track.",
+          "fill": "{palette.teal.600}",
+          "fillHover": "{palette.teal.700}",
+          "fillPressed": "{palette.teal.700}",
+          "edge": "{palette.teal.800}",
           "on": "{palette.neutral.0}",
-          "soft": "{palette.green.100}",
-          "onSoft": "{palette.green.700}"
+          "soft": "{palette.teal.100}",
+          "onSoft": "{palette.teal.800}"
+        },
+        "signature": {
+          "$note": "Lime — the brand's signature: the tick, offer/price badges, highlights, correct answers. Fill only; never text, never white on it.",
+          "fill": "{palette.lime.300}",
+          "fillHover": "{palette.lime.400}",
+          "edge": "{palette.lime.500}",
+          "on": "{palette.neutral.900}",
+          "soft": "{palette.lime.100}",
+          "onSoft": "{palette.neutral.900}"
         },
         "accent": {
+          "$note": "Orange — energy: celebrations, streaks, credits, Snippie, partial answers. Navy text on it; white only on orange.600+.",
           "fill": "{palette.orange.400}",
-          "fillHover": "{palette.orange.500}",
-          "fillPressed": "{palette.orange.500}",
+          "fillHover": "{palette.orange.300}",
           "edge": "{palette.orange.600}",
           "on": "{palette.neutral.900}",
           "soft": "{palette.orange.50}",
           "onSoft": "{palette.orange.700}"
+        },
+        "spark": {
+          "$note": "Magenta / plum — badges, level-ups, special moments and campaign emphasis. Sparingly in the product.",
+          "fill": "{palette.magenta.600}",
+          "fillHover": "{palette.magenta.700}",
+          "edge": "{palette.magenta.800}",
+          "on": "{palette.neutral.0}",
+          "soft": "{palette.magenta.50}",
+          "onSoft": "{palette.magenta.700}"
         },
         "danger": {
           "fill": "{palette.red.600}",
@@ -108,9 +154,9 @@
         "feedback": {
           "$note": "Child answer feedback. Never red for wrong. Every state also shows an icon and words.",
           "correct": {
-            "fill": "{palette.green.600}", "on": "{palette.neutral.0}",
-            "surface": "{palette.green.100}", "border": "{palette.green.500}",
-            "icon": "{palette.green.600}", "text": "{palette.green.700}"
+            "fill": "{palette.lime.300}", "on": "{palette.neutral.900}",
+            "surface": "{palette.lime.50}", "border": "{palette.lime.400}",
+            "icon": "{palette.teal.700}", "text": "{palette.teal.800}"
           },
           "partial": {
             "fill": "{palette.orange.400}", "on": "{palette.neutral.900}",
@@ -124,41 +170,73 @@
           }
         },
         "readiness": {
-          "$note": "Parent dashboard status. Red is not used here; red is only for account and payment problems.",
-          "onTrack": { "fill": "{palette.green.600}", "surface": "{palette.green.100}", "text": "{palette.green.700}" },
+          "$note": "Parent dashboard status. No red here; red is only for account and payment problems.",
+          "onTrack": { "fill": "{palette.teal.600}", "surface": "{palette.teal.50}", "text": "{palette.teal.800}" },
           "needsAttention": { "fill": "{palette.orange.400}", "surface": "{palette.orange.50}", "text": "{palette.orange.700}" },
           "notStarted": { "fill": "{palette.neutral.300}", "surface": "{palette.neutral.50}", "text": "{palette.neutral.600}" }
         },
         "progress": {
           "$note": "Progress always fills up; never counts down.",
           "track": "{palette.neutral.100}",
-          "fill": "{palette.green.600}",
-          "reward": "{palette.orange.400}"
+          "fill": "{palette.teal.600}",
+          "reward": "{palette.lime.300}"
         },
         "reward": {
-          "$note": "Credits, streaks, badges, celebrations.",
-          "fill": "{palette.orange.400}",
-          "on": "{palette.neutral.900}",
-          "glow": "{palette.orange.200}",
+          "credits": { "fill": "{palette.orange.400}", "on": "{palette.neutral.900}" },
+          "streak": { "fill": "{palette.orange.500}", "on": "{palette.neutral.900}" },
+          "badge": { "fill": "{palette.magenta.600}", "on": "{palette.neutral.0}" },
+          "glow": "{palette.lime.200}",
           "text": "{palette.orange.700}"
         },
-        "overlay": { "scrim": "rgba(31, 42, 36, 0.48)" }
+        "overlay": { "scrim": "rgba(20, 43, 69, 0.48)" }
       },
       "shadow": {
-        "$note": "Warm-tinted (text colour), used on overlays only: modals, menus, sheets, toasts.",
-        "sm": "0 2px 6px rgba(31, 42, 36, 0.08)",
-        "md": "0 8px 20px rgba(31, 42, 36, 0.10)",
-        "lg": "0 18px 40px rgba(31, 42, 36, 0.14)"
+        "$note": "Navy-tinted, overlays only: modals, menus, sheets, toasts.",
+        "sm": "0 2px 6px rgba(20, 43, 69, 0.08)",
+        "md": "0 8px 20px rgba(20, 43, 69, 0.10)",
+        "lg": "0 18px 40px rgba(20, 43, 69, 0.14)"
       }
     },
     "dark": null
   },
 
+  "marketing": {
+    "$note": "Campaign look from the agency ads. Not for product screens.",
+    "backgrounds": {
+      "$note": "Full-bleed colour with a soft radial glow of a neighbouring colour behind the hero photo (centre-right). Headline colour per background is chosen for legibility.",
+      "lime":    { "edge": "{palette.lime.300}",    "glow": "#5FA637",                "headline": "{palette.neutral.900}", "logoDot": "{palette.teal.400}" },
+      "teal":    { "edge": "{palette.teal.400}",    "glow": "{palette.lime.300}",     "headline": "{palette.neutral.900}", "logoDot": "{palette.lime.300}", "$warn": "White headline is 2.8:1 — fails even for large text. Use navy, or darken the edge to teal.600." },
+      "magenta": { "edge": "{palette.magenta.500}", "glow": "{palette.orange.400}",   "headline": "{palette.neutral.0}",   "logoDot": "{palette.lime.300}" },
+      "orange":  { "edge": "{palette.orange.500}",  "glow": "{palette.lime.300}",     "headline": "{palette.neutral.0}",   "logoDot": "{palette.lime.300}", "$warn": "White on orange.500 is 3.4:1 — headlines ≥ 48px bold only." },
+      "plum":    { "edge": "{palette.magenta.800}", "glow": "{palette.magenta.500}",  "headline": "{palette.neutral.0}",   "logoDot": "{palette.lime.300}", "$note": "Not in the samples; a deep option for parent-facing or evening ads." }
+    },
+    "offerBadge": {
+      "fill": "{palette.lime.300}", "text": "{palette.neutral.900}", "radius": 12,
+      "decoration": "Large white tick overlapping the top-left corner",
+      "copy": "Bold first line (price), regular second line (\"Kanselleer enige tyd.\")"
+    },
+    "quoteBubble": { "fill": "{palette.neutral.0} at 25–30% opacity over the background", "text": "{palette.neutral.0}", "radius": 12 },
+    "doodles": "White hand-drawn chalk marks around the hero: ticks, arrows, loops, sparkle lines, paper plane. 3–4px rough stroke.",
+    "ribbon": "One thick white swoosh that loops behind the hero and ends in a tick, its tip in {palette.lime.300} (teal on lime backgrounds)",
+    "photography": "Cut-out, high-energy, joyful people (jumping, arms wide, surprised). Faces lit, white/neutral clothing so the background colour carries the ad.",
+    "phoneMockup": "Real app screenshot in a tilted phone at the left edge, bleeding off the canvas"
+  },
+
   "font": {
-    "family": "Nunito",
+    "display": {
+      "family": "Outfit",
+      "status": "provisional stand-in — the agency's headline face is a geometric sans (Gilroy/Nexa-like); confirm the name and licence, or keep Outfit (open licence)",
+      "use": "Headlines and display numbers: ads, landing pages, parent h1–h2, child celebration and end-of-session titles",
+      "weights": [500, 700]
+    },
+    "text": {
+      "family": "Nunito",
+      "use": "Everything else in the product: questions, answers, body, buttons, labels",
+      "weights": [400, 600, 700, 800]
+    },
     "fallback": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-    "source": "Self-hosted variable font (400–900), subset to Latin incl. ê ë ô û î ï ’n; bundled in the Android app",
-    "weight": { "regular": 400, "semibold": 600, "bold": 700, "extrabold": 800, "black": 900 }
+    "source": "Self-hosted variable fonts, subset to Latin incl. ê ë ô û î ï ’n; bundled in the Android app",
+    "weight": { "regular": 400, "medium": 500, "semibold": 600, "bold": 700, "extrabold": 800, "black": 900 }
   },
 
   "space": {
@@ -174,8 +252,9 @@
       "out": "cubic-bezier(0.22, 1, 0.36, 1)",
       "overshoot": "cubic-bezier(0.34, 1.56, 0.64, 1)"
     },
+    "signature": "The tick draws itself (stroke-dashoffset), ending in a lime tip — used for correct answers, session complete and the logo intro",
     "rules": [
-      "Animate transform and opacity only — never layout or blur",
+      "Animate transform, opacity and SVG stroke only — never layout or blur",
       "overshoot only on child celebrations and button presses",
       "Celebrations are code/vector animations, tap-to-skip; never video or GIF",
       "prefers-reduced-motion / system animation scale → every animation becomes a {motion.duration.fast} fade"
@@ -185,14 +264,14 @@
   "registers": {
     "child": {
       "type": {
-        "display":  { "size": 36, "lineHeight": 44, "weight": 900 },
-        "h1":       { "size": 30, "lineHeight": 38, "weight": 900 },
-        "h2":       { "size": 24, "lineHeight": 32, "weight": 800 },
-        "question": { "size": 26, "lineHeight": 36, "weight": 800 },
-        "bodyLg":   { "size": 20, "lineHeight": 30, "weight": 400 },
-        "body":     { "size": 18, "lineHeight": 28, "weight": 400 },
-        "button":   { "size": 20, "lineHeight": 24, "weight": 800 },
-        "label":    { "size": 16, "lineHeight": 22, "weight": 700 }
+        "display":  { "family": "display", "size": 36, "lineHeight": 42, "weight": 700 },
+        "h1":       { "family": "display", "size": 30, "lineHeight": 36, "weight": 700 },
+        "h2":       { "family": "text", "size": 24, "lineHeight": 32, "weight": 800 },
+        "question": { "family": "text", "size": 26, "lineHeight": 36, "weight": 800 },
+        "bodyLg":   { "family": "text", "size": 20, "lineHeight": 30, "weight": 400 },
+        "body":     { "family": "text", "size": 18, "lineHeight": 28, "weight": 400 },
+        "button":   { "family": "text", "size": 20, "lineHeight": 24, "weight": 800 },
+        "label":    { "family": "text", "size": 16, "lineHeight": 22, "weight": 700 }
       },
       "tapTarget": 56,
       "radius": { "card": "{radius.xl}", "button": "{radius.pill}", "choice": "{radius.pill}", "input": "{radius.xl}" },
@@ -203,29 +282,31 @@
         "$note": "Primary buttons and answer choices: solid bottom edge in {color.*.edge}; on press, translateY(edge − edgePressed) and shrink the edge. No drop shadows on cards."
       },
       "border": { "width": 0, "$note": "Mostly borderless; shape comes from colour fills. Answer choices use a 2px {color.border.default} outline at rest." },
+      "colourEmphasis": "Teal structure; lime, orange and magenta turned up for feedback, rewards and celebrations",
       "focus": { "ringWidth": 3, "ringOffset": 2, "color": "{color.border.focus}" }
     },
     "parent": {
       "type": {
-        "display": { "size": 40, "lineHeight": 44, "weight": 800, "$note": "Readiness percentage" },
-        "h1":      { "size": 26, "lineHeight": 32, "weight": 700 },
-        "h2":      { "size": 21, "lineHeight": 28, "weight": 700 },
-        "h3":      { "size": 18, "lineHeight": 24, "weight": 600 },
-        "body":    { "size": 16, "lineHeight": 24, "weight": 400 },
-        "small":   { "size": 14, "lineHeight": 20, "weight": 400 },
-        "button":  { "size": 16, "lineHeight": 20, "weight": 700 },
-        "label":   { "size": 14, "lineHeight": 20, "weight": 600 },
-        "caption": { "size": 13, "lineHeight": 18, "weight": 600 }
+        "display": { "family": "display", "size": 40, "lineHeight": 44, "weight": 700, "$note": "Readiness percentage" },
+        "h1":      { "family": "display", "size": 26, "lineHeight": 32, "weight": 700 },
+        "h2":      { "family": "display", "size": 21, "lineHeight": 28, "weight": 500 },
+        "h3":      { "family": "text", "size": 18, "lineHeight": 24, "weight": 700 },
+        "body":    { "family": "text", "size": 16, "lineHeight": 24, "weight": 400 },
+        "small":   { "family": "text", "size": 14, "lineHeight": 20, "weight": 400 },
+        "button":  { "family": "text", "size": 16, "lineHeight": 20, "weight": 700 },
+        "label":   { "family": "text", "size": 14, "lineHeight": 20, "weight": 600 },
+        "caption": { "family": "text", "size": 13, "lineHeight": 18, "weight": 600 }
       },
       "tapTarget": 44,
       "radius": { "card": "{radius.lg}", "button": "{radius.md}", "choice": "{radius.md}", "input": "{radius.md}" },
       "elevation": { "style": "subtle", "$note": "Cards flat with a 1px border; {shadow.*} only on overlays." },
       "border": { "width": 1, "color": "{color.border.default}" },
+      "colourEmphasis": "Teal-led and calm; lime for the offer and highlights; orange only for 'needs attention'",
       "focus": { "ringWidth": 2, "ringOffset": 2, "color": "{color.border.focus}" }
     },
     "backoffice": {
       "$note": "Stock Mantine; only the primary colour is taken from the brand.",
-      "primary": "{palette.green}"
+      "primary": "{palette.teal}"
     }
   }
 }
