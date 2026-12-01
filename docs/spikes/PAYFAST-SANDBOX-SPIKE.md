@@ -124,6 +124,7 @@ Run with `spikes/payfast/` against our own sandbox merchant. These are **creatio
 | Q2 | **Accepted at creation:** initial amount **R0.00** with the first collection on `billing_date`. Still to confirm in a browser that the card is captured with no charge and the mandate becomes active | E3 |
 | Q3 | **Minimum R5.00** for a non-zero initial amount and for the recurring amount: R0.50–R4.99 rejected (*"outside the limits set by the merchant or PayFast"*), R5.00 accepted | E3 |
 | — | A `billing_date` in the past is **accepted** at creation; Slaag must always compute the date itself | E3 |
+| — (ITN port) | `notify_url` on ports 80, 443, 8080, 8081, 8000, 4443 and 8443, HTTP or HTTPS, is **accepted at creation**. Whether ITNs are actually **delivered** to a non-standard port is still to confirm with the first real payment (ports 80, 443, 8080 and 8081 are the safe choice) | ports |
 
 **Effect on the design (proposed):**
 - **ProRata (O-B4):** a first period worth less than R5 uses an **R0 initial amount** with the first collection on the next billing date. This is the fold-into-next-period rule that `BILLING-CONTEXT.md` already has, and R0 makes it possible.
