@@ -126,6 +126,12 @@ Run with `spikes/payfast/` against our own sandbox merchant. These are **creatio
 | — | A `billing_date` in the past is **accepted** at creation; Slaag must always compute the date itself | E3 |
 | — (ITN port) | `notify_url` on ports 80, 443, 8080, 8081, 8000, 4443 and 8443, HTTP or HTTPS, is **accepted at creation**. Whether ITNs are actually **delivered** to a non-standard port is still to confirm with the first real payment (ports 80, 443, 8080 and 8081 are the safe choice) | ports |
 
+### 2026-12-01: first browser test (receiver on the product owner's desktop, plain HTTP)
+| Q | Result | Evidence |
+|---|---|---|
+| — (receiver reachability) | Public IP → router forward (8081) → Windows → WSL receiver works from a phone on mobile data | return test |
+| Q1 (onsite modal) | With the test page and `notify_url` on **plain HTTP**, the onsite modal opens slowly, then shows *"Integration error: There was a problem loading the payment interface"*. Likely cause: onsite needs HTTPS. **To re-test on HTTPS** once the real site exists; the spike continues with the classic **redirect checkout** (`--redirect`), which sends the same ITNs | E2 |
+
 **Effect on the design (proposed):**
 - **ProRata (O-B4):** a first period worth less than R5 uses an **R0 initial amount** with the first collection on the next billing date. This is the fold-into-next-period rule that `BILLING-CONTEXT.md` already has, and R0 makes it possible.
 - **Resume while Cancelling (O-B3):** R0 initial amount, first collection on the next billing date, so nothing is charged for the month already paid. Confirm once a browser test shows an R0 checkout activates the mandate.

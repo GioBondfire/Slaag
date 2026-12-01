@@ -27,6 +27,7 @@ PORT=8787 node scripts/itn-receiver.mjs              # FAIL_FIRST=1 to answer 50
 
 # 2. Checkouts: prints a test page URL; open it in a browser and pay with the sandbox wallet/card
 node scripts/onsite.mjs --experiment E1 --once-off --amount 10.00
+node scripts/onsite.mjs --experiment E2 --redirect --amount 7.45 --recurring 149.00   # classic redirect checkout; works when the page and notify_url are plain HTTP
 node scripts/onsite.mjs --experiment E2 --amount 87.50 --recurring 149.00 --billing-date 2027-01-02
 node scripts/onsite.mjs --experiment E3 --amount 0.00 --recurring 149.00   # then 1.00, 2.00, 5.00
 

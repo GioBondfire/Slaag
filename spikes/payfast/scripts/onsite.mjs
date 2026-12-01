@@ -17,6 +17,7 @@ const { values: a } = parseArgs({
     recurring: { type: 'string', default: '149.00' },
     'billing-date': { type: 'string' },
     'once-off': { type: 'boolean', default: false },
+    redirect: { type: 'boolean', default: false }, // classic redirect checkout instead of the onsite modal
     email: { type: 'string', default: 'spike-parent@example.com' },
   },
 });
@@ -52,6 +53,22 @@ const fields = [
       ]),
 ];
 fields.push(['signature', formSignature(fields, c.passphrase)]);
+
+if (a.redirect) {
+  // Redirect checkout: a plain form posting the signed fields to PayFast's own payment page.
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const inputs = fields.map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('\n');
+  mkdirSync('public', { recursive: true });
+  writeFileSync(`public/${ref}.html`, `<!doctype html><meta charset="utf-8"><title>${ref}</title>
+<p>${ref}: amount ${a.amount}${a['once-off'] ? '' : `, then ${a.recurring} monthly`} (redirect checkout)</p>
+<form action="${c.processHost}/eng/process" method="post">
+${inputs}
+<button type="submit">Pay on PayFast</button>
+</form>`);
+  save(a.experiment, 'redirect-form', { request: Object.fromEntries(fields.filter(([k]) => k !== 'merchant_key')) });
+  console.log(`Redirect checkout page: ${base ? `${base}/pages/${ref}.html` : `public/${ref}.html`}`);
+  process.exit(0);
+}
 
 const body = new URLSearchParams(fields).toString();
 const res = await fetch(`${c.processHost}/onsite/process`, {
