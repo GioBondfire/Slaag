@@ -137,6 +137,6 @@ _Directions explicitly rejected during this session. Do not re-propose these wit
 ## Open Questions
 - **Mascot name clearance** — check "Snippie" for existing South African trademarks and app-store names before launch. Credits could become "neute" (nuts) Snippie stores for test day.
 - **Mascot final art** — the chosen direction exists only as a rough concept sketch; final art and its animated moods need an illustrator.
-- **Exact colour values** — provisional; `/uicolor` to build the full ramps (green, orange, warm neutrals) and confirm against real screens.
+- **Exact colour values** — full ramps (green, orange, red, warm neutrals) and semantic tokens drafted in `packages/brands/slaag.json` (2026-12-01); every promised colour pair checked by `packages/brands/check-contrast.mjs`. Still provisional until confirmed on real screens.
 - **Last-minute mode tone** — should celebrations be quieter in last-minute sessions to stay "unflappable"? Decide during `/uiux` on the question screen.
 - **Partner campaign pages** — how much of the partner's branding (logo only, or also their colour) appears on co-branded landing pages.

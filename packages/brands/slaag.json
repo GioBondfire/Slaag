@@ -1,0 +1,231 @@
+{
+  "$format": "slaag-brand/1",
+  "$status": "draft — provisional values; references use {path.to.token}",
+  "$source": "DESIGN-BRIEF.md (2026-11-17); ramps generated in OKLCH from the brief's anchors; contrast checked by check-contrast.mjs",
+
+  "brand": {
+    "id": "slaag",
+    "name": "Slaag",
+    "descriptor": "Slim toetsvoorbereiding · Graad 4–7",
+    "language": "af",
+    "logo": {
+      "mark": "Rounded square (radius 10/32) in {color.primary.fill}, white check, {color.accent.fill} dot top-right",
+      "wordmark": "Slaag in {font.family} weight 900, letter-spacing -0.01em, colour {color.primary.fill}",
+      "lockup": "Mark + wordmark + 3px {color.border.default} divider + descriptor at weight 800 in {color.primary.fillPressed}"
+    },
+    "mascot": {
+      "name": "Snippie",
+      "species": "American red squirrel",
+      "style": "Flat, warm, no outline (direction A \"Natuurlik\")",
+      "traits": ["rust-red coat", "cream belly", "white eye-rings", "ear tufts", "big curled tail"],
+      "moods": { "happy": "correct", "thinking": "partial / not yet", "cheering": "session complete" },
+      "rules": [
+        "Copy never uses a pronoun for Snippie: use the name or rephrase",
+        "On orange backgrounds, place Snippie on a {color.surface.accentSoft} backing"
+      ],
+      "art": "pending — final art and colours come from the illustrator"
+    }
+  },
+
+  "palette": {
+    "green": {
+      "50": "#ECF9F3", "100": "#E3F2EC", "200": "#BBE9D4", "300": "#8ED6B8", "400": "#58BC96",
+      "500": "#2B9C76", "600": "#0E7A5A", "700": "#0A5C44", "800": "#0D4431", "900": "#0A2F22"
+    },
+    "orange": {
+      "50": "#FFF3E3", "100": "#FFE7CE", "200": "#FFD0AC", "300": "#FEB280", "400": "#FF8A3D",
+      "500": "#EA772C", "600": "#CE641D", "700": "#B4540F", "800": "#8D4315", "900": "#693214"
+    },
+    "red": {
+      "50": "#FFF2F0", "100": "#FFE4E0", "200": "#FECBC4", "300": "#FFA69C", "400": "#F9786C",
+      "500": "#E24942", "600": "#C12E2B", "700": "#9E2320", "800": "#7C1D1A", "900": "#5C1714"
+    },
+    "neutral": {
+      "0": "#FFFFFF", "25": "#FFFBF5", "50": "#F8F3EB", "100": "#F0EAE0", "200": "#E6DFD3", "300": "#C4C5B8",
+      "400": "#97A297", "500": "#737F77", "600": "#55625B", "700": "#3D4842", "800": "#2D3832", "900": "#1F2A24"
+    }
+  },
+
+  "modes": {
+    "light": {
+      "color": {
+        "background": { "page": "{palette.neutral.25}" },
+        "surface": {
+          "default": "{palette.neutral.0}",
+          "sunken": "{palette.neutral.50}",
+          "brandSoft": "{palette.green.100}",
+          "accentSoft": "{palette.orange.50}",
+          "dangerSoft": "{palette.red.50}"
+        },
+        "text": {
+          "default": "{palette.neutral.900}",
+          "muted": "{palette.neutral.700}",
+          "subtle": "{palette.neutral.600}",
+          "disabled": "{palette.neutral.500}",
+          "inverse": "{palette.neutral.0}",
+          "link": "{palette.green.600}",
+          "linkHover": "{palette.green.700}",
+          "brand": "{palette.green.700}",
+          "accent": "{palette.orange.700}",
+          "danger": "{palette.red.600}"
+        },
+        "border": {
+          "default": "{palette.neutral.200}",
+          "strong": "{palette.neutral.300}",
+          "input": "{palette.neutral.500}",
+          "focus": "{palette.green.600}",
+          "danger": "{palette.red.600}"
+        },
+        "primary": {
+          "fill": "{palette.green.600}",
+          "fillHover": "{palette.green.700}",
+          "fillPressed": "{palette.green.700}",
+          "edge": "{palette.green.800}",
+          "on": "{palette.neutral.0}",
+          "soft": "{palette.green.100}",
+          "onSoft": "{palette.green.700}"
+        },
+        "accent": {
+          "fill": "{palette.orange.400}",
+          "fillHover": "{palette.orange.500}",
+          "fillPressed": "{palette.orange.500}",
+          "edge": "{palette.orange.600}",
+          "on": "{palette.neutral.900}",
+          "soft": "{palette.orange.50}",
+          "onSoft": "{palette.orange.700}"
+        },
+        "danger": {
+          "fill": "{palette.red.600}",
+          "fillHover": "{palette.red.700}",
+          "on": "{palette.neutral.0}",
+          "soft": "{palette.red.50}",
+          "onSoft": "{palette.red.700}"
+        },
+        "disabled": {
+          "fill": "{palette.neutral.100}",
+          "on": "{palette.neutral.500}"
+        },
+        "feedback": {
+          "$note": "Child answer feedback. Never red for wrong. Every state also shows an icon and words.",
+          "correct": {
+            "fill": "{palette.green.600}", "on": "{palette.neutral.0}",
+            "surface": "{palette.green.100}", "border": "{palette.green.500}",
+            "icon": "{palette.green.600}", "text": "{palette.green.700}"
+          },
+          "partial": {
+            "fill": "{palette.orange.400}", "on": "{palette.neutral.900}",
+            "surface": "{palette.orange.50}", "border": "{palette.orange.400}",
+            "icon": "{palette.orange.700}", "text": "{palette.orange.700}"
+          },
+          "wrong": {
+            "fill": "{palette.neutral.200}", "on": "{palette.neutral.900}",
+            "surface": "{palette.neutral.50}", "border": "{palette.neutral.300}",
+            "icon": "{palette.neutral.600}", "text": "{palette.neutral.700}"
+          }
+        },
+        "readiness": {
+          "$note": "Parent dashboard status. Red is not used here; red is only for account and payment problems.",
+          "onTrack": { "fill": "{palette.green.600}", "surface": "{palette.green.100}", "text": "{palette.green.700}" },
+          "needsAttention": { "fill": "{palette.orange.400}", "surface": "{palette.orange.50}", "text": "{palette.orange.700}" },
+          "notStarted": { "fill": "{palette.neutral.300}", "surface": "{palette.neutral.50}", "text": "{palette.neutral.600}" }
+        },
+        "progress": {
+          "$note": "Progress always fills up; never counts down.",
+          "track": "{palette.neutral.100}",
+          "fill": "{palette.green.600}",
+          "reward": "{palette.orange.400}"
+        },
+        "reward": {
+          "$note": "Credits, streaks, badges, celebrations.",
+          "fill": "{palette.orange.400}",
+          "on": "{palette.neutral.900}",
+          "glow": "{palette.orange.200}",
+          "text": "{palette.orange.700}"
+        },
+        "overlay": { "scrim": "rgba(31, 42, 36, 0.48)" }
+      },
+      "shadow": {
+        "$note": "Warm-tinted (text colour), used on overlays only: modals, menus, sheets, toasts.",
+        "sm": "0 2px 6px rgba(31, 42, 36, 0.08)",
+        "md": "0 8px 20px rgba(31, 42, 36, 0.10)",
+        "lg": "0 18px 40px rgba(31, 42, 36, 0.14)"
+      }
+    },
+    "dark": null
+  },
+
+  "font": {
+    "family": "Nunito",
+    "fallback": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "source": "Self-hosted variable font (400–900), subset to Latin incl. ê ë ô û î ï ’n; bundled in the Android app",
+    "weight": { "regular": 400, "semibold": 600, "bold": 700, "extrabold": 800, "black": 900 }
+  },
+
+  "space": {
+    "$note": "4px base.",
+    "0": 0, "1": 4, "2": 8, "3": 12, "4": 16, "5": 20, "6": 24, "8": 32, "10": 40, "12": 48, "16": 64
+  },
+
+  "radius": { "xs": 4, "sm": 8, "md": 10, "lg": 12, "xl": 16, "2xl": 24, "pill": 999 },
+
+  "motion": {
+    "duration": { "instant": 100, "fast": 150, "base": 200, "feedback": 200, "slow": 250, "celebrationMin": 1500, "celebrationMax": 3000 },
+    "easing": {
+      "out": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "overshoot": "cubic-bezier(0.34, 1.56, 0.64, 1)"
+    },
+    "rules": [
+      "Animate transform and opacity only — never layout or blur",
+      "overshoot only on child celebrations and button presses",
+      "Celebrations are code/vector animations, tap-to-skip; never video or GIF",
+      "prefers-reduced-motion / system animation scale → every animation becomes a {motion.duration.fast} fade"
+    ]
+  },
+
+  "registers": {
+    "child": {
+      "type": {
+        "display":  { "size": 36, "lineHeight": 44, "weight": 900 },
+        "h1":       { "size": 30, "lineHeight": 38, "weight": 900 },
+        "h2":       { "size": 24, "lineHeight": 32, "weight": 800 },
+        "question": { "size": 26, "lineHeight": 36, "weight": 800 },
+        "bodyLg":   { "size": 20, "lineHeight": 30, "weight": 400 },
+        "body":     { "size": 18, "lineHeight": 28, "weight": 400 },
+        "button":   { "size": 20, "lineHeight": 24, "weight": 800 },
+        "label":    { "size": 16, "lineHeight": 22, "weight": 700 }
+      },
+      "tapTarget": 56,
+      "radius": { "card": "{radius.xl}", "button": "{radius.pill}", "choice": "{radius.pill}", "input": "{radius.xl}" },
+      "elevation": {
+        "style": "tactile",
+        "edge": 4,
+        "edgePressed": 1,
+        "$note": "Primary buttons and answer choices: solid bottom edge in {color.*.edge}; on press, translateY(edge − edgePressed) and shrink the edge. No drop shadows on cards."
+      },
+      "border": { "width": 0, "$note": "Mostly borderless; shape comes from colour fills. Answer choices use a 2px {color.border.default} outline at rest." },
+      "focus": { "ringWidth": 3, "ringOffset": 2, "color": "{color.border.focus}" }
+    },
+    "parent": {
+      "type": {
+        "display": { "size": 40, "lineHeight": 44, "weight": 800, "$note": "Readiness percentage" },
+        "h1":      { "size": 26, "lineHeight": 32, "weight": 700 },
+        "h2":      { "size": 21, "lineHeight": 28, "weight": 700 },
+        "h3":      { "size": 18, "lineHeight": 24, "weight": 600 },
+        "body":    { "size": 16, "lineHeight": 24, "weight": 400 },
+        "small":   { "size": 14, "lineHeight": 20, "weight": 400 },
+        "button":  { "size": 16, "lineHeight": 20, "weight": 700 },
+        "label":   { "size": 14, "lineHeight": 20, "weight": 600 },
+        "caption": { "size": 13, "lineHeight": 18, "weight": 600 }
+      },
+      "tapTarget": 44,
+      "radius": { "card": "{radius.lg}", "button": "{radius.md}", "choice": "{radius.md}", "input": "{radius.md}" },
+      "elevation": { "style": "subtle", "$note": "Cards flat with a 1px border; {shadow.*} only on overlays." },
+      "border": { "width": 1, "color": "{color.border.default}" },
+      "focus": { "ringWidth": 2, "ringOffset": 2, "color": "{color.border.focus}" }
+    },
+    "backoffice": {
+      "$note": "Stock Mantine; only the primary colour is taken from the brand.",
+      "primary": "{palette.green}"
+    }
+  }
+}
