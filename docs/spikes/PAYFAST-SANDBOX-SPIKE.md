@@ -145,7 +145,18 @@ Run with `spikes/payfast/` against our own sandbox merchant. These are **creatio
 | Q14 / D9 (`adhoc` on a subscription token) | Accepted, but **charges the subscription's recurring amount (R169)**, ignoring the amount sent (tested with R45 as text and R12.34 as a number). Each produced a `COMPLETE` ITN with a new `pf_payment_id`; `cycles_complete` and `run_date` unchanged. **Not usable** for once-off pro-rata charges on a subscription mandate | E12, E12b, E12c |
 | — (fees, sandbox) | R2.30 on R7.45; R9.88 on R169.00 | E2, E12 |
 
-**Still to run:** R0 initial amount through a real payment (O-B3/O-B4), card update (E8), cancel by API and by the buyer (E10), a tokenisation agreement (`subscription_type=2`) with ad-hoc charges of a chosen amount (D9 alternative), refund (E13), and the written questions for failures, retries, pausing after the final retry and card expiry (Q5–Q8, Q11).
+| Q9 (card update) | The update link (`/eng/recurring/update/{token}`) redirects to a PayFast page showing **"Card ending in \*4242, expiry 3/27"**: PayFast holds the masked card and expiry but sends neither in ITNs. The sandbox can't complete the update (*"Credit & Cheque card is currently unavailable"*). Whether an update is notified: **ask PayFast / live test** | E8 |
+| Q11 (cancel by API) | **Works:** `fetch` shows **status 4 = CANCELLED**, reason "Cancelled via API". A **`CANCELLED` ITN** arrives within seconds. It has **no amounts and no `billing_date`**, fields in a **different order** (`token` second), and **reuses the first payment's `pf_payment_id`**. `/eng/query/validate` answers **`INVALID`** for it, while signature and source checks pass | E10 |
+| — (after cancel) | `unpause` is refused, but as **HTTP 200** with `{"code":400,"status":"failed"}` in the body. `update` on a cancelled subscription still answers **success** | E10 |
+| Q2 (R0 initial) | **Confirmed:** a redirect checkout with initial amount R0.00 completes, sends a `COMPLETE` ITN with a token, and `fetch` shows ACTIVE, `cycles_complete` 0, first collection on `billing_date` (2027-01-02) | E3 |
+
+**Translator rules from these results:**
+- Deduplicate ITNs by **(`pf_payment_id`, `payment_status`)**, never `pf_payment_id` alone: a cancellation reuses the first payment's ID.
+- Build the signature string from the fields **in the order received** (confirmed with two different orders).
+- Trust a `COMPLETE` ITN on signature + source + `VALID`. For a `CANCELLED` ITN, `validate` answers `INVALID`: trust signature + source, then **confirm with `fetch`** (status 4) before ending the mandate.
+- Every API answer: read `status`/`code` in the **body**; HTTP 200 can carry a failure.
+
+**Still to run:** buyer-side cancellation (E10b), a tokenisation agreement (`subscription_type=2`) with ad-hoc charges of a chosen amount (D9 alternative), refund (E13), and the written questions for failures, retries, pausing after the final retry and card expiry (Q5–Q8, Q11).
 
 **Effect on the design (proposed):**
 - **ProRata (O-B4):** a first period worth less than R5 uses an **R0 initial amount** with the first collection on the next billing date. This is the fold-into-next-period rule that `BILLING-CONTEXT.md` already has, and R0 makes it possible.
