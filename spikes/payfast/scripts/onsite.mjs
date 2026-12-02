@@ -18,6 +18,7 @@ const { values: a } = parseArgs({
     'billing-date': { type: 'string' },
     'once-off': { type: 'boolean', default: false },
     redirect: { type: 'boolean', default: false }, // classic redirect checkout instead of the onsite modal
+    tokenise: { type: 'boolean', default: false }, // tokenisation agreement (subscription_type=2): card kept, Slaag charges ad hoc
     email: { type: 'string', default: 'spike-parent@example.com' },
   },
 });
@@ -40,10 +41,12 @@ const fields = [
   ['email_address', a.email],
   ['m_payment_id', ref],
   ['amount', a.amount],
-  ['item_name', a['once-off'] ? 'Spike once-off' : 'Spike Prep subscription'],
+  ['item_name', a['once-off'] ? 'Spike once-off' : a.tokenise ? 'Spike tokenisation agreement' : 'Spike Prep subscription'],
   ['custom_str1', ref], // our checkout reference
   ...(a['once-off']
     ? []
+    : a.tokenise
+    ? [['subscription_type', '2']]
     : [
         ['subscription_type', '1'],
         ['billing_date', a['billing-date'] ?? nextSecond()],
@@ -60,7 +63,7 @@ if (a.redirect) {
   const inputs = fields.map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('\n');
   mkdirSync('public', { recursive: true });
   writeFileSync(`public/${ref}.html`, `<!doctype html><meta charset="utf-8"><title>${ref}</title>
-<p>${ref}: amount ${a.amount}${a['once-off'] ? '' : `, then ${a.recurring} monthly`} (redirect checkout)</p>
+<p>${ref}: amount ${a.amount}${a['once-off'] ? '' : a.tokenise ? ', tokenisation agreement' : `, then ${a.recurring} monthly`} (redirect checkout)</p>
 <form action="${c.processHost}/eng/process" method="post">
 ${inputs}
 <button type="submit">Pay on PayFast</button>
