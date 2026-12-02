@@ -1,0 +1,6 @@
+{
+  "note": "CANCELLED after PUT /cancel. No amounts, no billing_date, token second, reuses the first payment pf_payment_id. validate: INVALID (confirm with fetch status 4)",
+  "passphrase": "fixture-passphrase",
+  "validateAnswer": "INVALID",
+  "raw": "m_payment_id=spike-E2-42f90080&token=11111111-1111-4111-8111-111111111111&pf_payment_id=3562361&payment_status=CANCELLED&item_name=Spike+Prep+subscription&item_description=&custom_str1=spike-E2-42f90080&custom_str2=&custom_str3=&custom_str4=&custom_str5=&custom_int1=&custom_int2=&custom_int3=&custom_int4=&custom_int5=&name_first=&name_last=&email_address=spike-parent%40example.com&merchant_id=10000000&signature=59d7d05bc5f2ee6e832223f3a1b54e17"
+}

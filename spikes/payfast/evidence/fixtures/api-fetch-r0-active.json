@@ -1,0 +1,23 @@
+{
+  "method": "GET",
+  "url": "https://api.payfast.co.za/subscriptions/22222222-2222-4222-8222-222222222222/fetch?testing=true",
+  "requestBody": {},
+  "httpStatus": 200,
+  "response": {
+    "code": 200,
+    "status": "success",
+    "data": {
+      "response": {
+        "amount": 14900,
+        "cycles": 0,
+        "cycles_complete": 0,
+        "frequency": 3,
+        "run_date": "2027-01-02T00:00:00+02:00",
+        "token": "22222222-2222-4222-8222-222222222222",
+        "status": 1,
+        "status_reason": "",
+        "status_text": "ACTIVE"
+      }
+    }
+  }
+}

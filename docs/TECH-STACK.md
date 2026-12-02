@@ -175,7 +175,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Webhook intake (PayFast ITN)
-- **Choice:** A Server Route receives each ITN and verifies it: signature, source host, PayFast's server-to-server validation call, and amount. It stores the raw event in a `webhook_events` inbox table with an idempotency key and returns 200 quickly. A pg-boss job then applies the event to the subscription state machine (Active → Overdue → Suspended, etc.).
+- **Choice:** A Server Route receives each ITN and verifies it: signature over the fields in the order received plus the passphrase, source host, and PayFast's server-to-server validation call (`VALID` required for `COMPLETE`; a `CANCELLED` ITN answers `INVALID` there, so it is confirmed with the Subscriptions API `fetch` instead). It stores the raw event in a `webhook_events` inbox table keyed by (`pf_payment_id`, `payment_status`) and returns 200 quickly. A pg-boss job then applies the event to the billing account and subscriptions. Failed collections and pauses are detected by a scheduled **collection check** (`fetch` per subscription after each billing date), not by ITNs (sandbox spike, 2026-12-01).
 - **Category:** Build
 - **Why:** PayFast can notify on every failed collection attempt (K6); the inbox makes processing idempotent, replayable and auditable, and keeps the response fast so PayFast doesn't retry.
 - **Alternatives rejected:** inline processing — failures trigger PayFast retries and leave no record to replay.
@@ -499,7 +499,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Choice:** PayFast
 - **Category:** Integrate
 - **Why:** fixed by the PRD (K6).
-- **Open (sandbox spike before the pilot; [BILLING-CONTEXT.md › O-B1](logical-design/BILLING-CONTEXT.md#11-open-points)):** changing the recurring amount by API (now needed for standard fee changes, not only offers); an ITN per failed attempt; a paused status after the final retry; a card-expiry signal; masked card details; fetching subscription status (reconciliation); cancelling by API; a subscription with no initial amount; ad-hoc charges on a token (second products, D9); the minimum amount.
+- **Spike results (2026-12-01; [PAYFAST-SANDBOX-SPIKE.md](spikes/PAYFAST-SANDBOX-SPIKE.md#7-findings)):** subscription checkout with pro-rata or R0 initial amount and billing on the 2nd, ITN verification, `fetch`, amount change by API (no ITN), cancel by API (with ITN) all work; minimum charge R5; no card details or card-expiry signal; ad-hoc charges on a subscription token always take the recurring amount; the onsite modal fails on a plain-HTTP page (re-test on HTTPS). Failure and retry behaviour couldn't be observed in the sandbox.
 - **Status:** decided
 
 ### Back office

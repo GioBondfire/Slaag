@@ -1,0 +1,6 @@
+{
+  "note": "Later charge on the same token (ad-hoc call charged the recurring amount R169). New pf_payment_id; same m_payment_id/custom_str1. validate: VALID",
+  "passphrase": "fixture-passphrase",
+  "validateAnswer": "VALID",
+  "raw": "m_payment_id=spike-E2-42f90080&pf_payment_id=3562363&payment_status=COMPLETE&item_name=Spike+Prep+subscription&item_description=&amount_gross=169.00&amount_fee=-9.88&amount_net=159.12&custom_str1=spike-E2-42f90080&custom_str2=&custom_str3=&custom_str4=&custom_str5=&custom_int1=&custom_int2=&custom_int3=&custom_int4=&custom_int5=&name_first=&name_last=&email_address=spike-parent%40example.com&merchant_id=10000000&token=11111111-1111-4111-8111-111111111111&billing_date=2027-01-02&signature=849cb33dbad61203e3315d5f31a41224"
+}

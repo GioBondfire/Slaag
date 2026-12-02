@@ -10,7 +10,7 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 | **LLM grader** | Synchronous; the child waits | 1 s / **4 s total budget** | Opens at ≥50% failures or timeouts in 30 s (min. 20 calls); half-open after 30 s | **≤30 concurrent calls**; when full, Verdict = Close immediately | None (time budget) | Verdict **Close** at once; child continues; Close answers queued for moderator marking (AC-E12); Close is neutral for mastery | designed |
 | **Payment provider**: user-facing (checkout, card update) | Synchronous | 2 s / 10 s | Opens after 5 failures in 60 s; half-open after 60 s | ≤10 concurrent | None (the parent retries) | Friendly "try again shortly"; no account change; children unaffected (Access held locally) | designed |
 | **Payment provider**: background (cancel, amount change, status check) | Work queue | 2 s / 15 s | Shared with the row above | Own queue lane | Exponential backoff + jitter, ≤6 attempts over ~24 h, idempotency key; then flag staff | Delayed; reversion unconfirmed before the next billing date alerts staff (AC-A33) | designed |
-| **Payment provider**: inbound webhooks | Received | — | — | — | Provider redelivers | Verify authenticity → save to inbox → acknowledge fast → process in the background; **daily reconciliation** against provider status catches lost webhooks | designed |
+| **Payment provider**: inbound webhooks | Received | — | — | — | Provider redelivers | Verify authenticity → save to inbox → acknowledge fast → process in the background. **Collection checks** (status per mandate after each billing date, daily while Overdue) detect failed collections and pauses, and catch lost notifications (PayFast is not relied on to notify failures) | designed |
 | **Social identity provider** | Synchronous (sign-in) | 2 s / 5 s | Opens after 5 failures in 60 s | ≤10 concurrent | None | Email + password sign-in still works; children unaffected (device credentials are local) | designed |
 | **Email provider** | Work queue only | 5 s / 10 s | Yes | **Two lanes:** billing + alert emails first; digest and other bulk mail after | Backoff + jitter up to 24 h, idempotency key | Emails delayed; nothing user-facing waits on them | designed |
 | **Push provider** | Work queue only | 2 s / 5 s | Yes | Own lane | ≤3 attempts within 10 min; **dropped once stale** (30 min after the session time) | In-app reminders; parents still receive alert emails | designed |
@@ -59,6 +59,7 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 - Error-budget burn rate too high
 - Oldest queue message older than 5 min
 - Webhook in the inbox unprocessed for more than 15 min
+- Collection checks not completed by 12:00 on the day after a billing date
 - A circuit breaker **stays** open for more than 10 min (opening alone is expected behaviour)
 - Amount change (fee change; offer reversion after launch) unconfirmed before the next billing date
 - Close rate or LLM cost per session spikes

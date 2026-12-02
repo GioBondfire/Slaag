@@ -156,8 +156,34 @@ Run with `spikes/payfast/` against our own sandbox merchant. These are **creatio
 - Trust a `COMPLETE` ITN on signature + source + `VALID`. For a `CANCELLED` ITN, `validate` answers `INVALID`: trust signature + source, then **confirm with `fetch`** (status 4) before ending the mandate.
 - Every API answer: read `status`/`code` in the **body**; HTTP 200 can carry a failure.
 
-**Still to run:** buyer-side cancellation (E10b), a tokenisation agreement (`subscription_type=2`) with ad-hoc charges of a chosen amount (D9 alternative), refund (E13), and the written questions for failures, retries, pausing after the final retry and card expiry (Q5–Q8, Q11).
+**Not run, by decision (2026-12-02):** buyer-side cancellation, refunds, the tokenisation agreement, the live failure test, and the questions to PayFast support. The design works with what was confirmed (below).
 
 **Effect on the design (proposed):**
 - **ProRata (O-B4):** a first period worth less than R5 uses an **R0 initial amount** with the first collection on the next billing date. This is the fold-into-next-period rule that `BILLING-CONTEXT.md` already has, and R0 makes it possible.
 - **Resume while Cancelling (O-B3):** R0 initial amount, first collection on the next billing date, so nothing is charged for the month already paid. Confirm once a browser test shows an R0 checkout activates the mandate.
+
+---
+
+## 8. Outcome (2026-12-02)
+
+**Decision: go, with design adjustments.** Every behaviour the pilot's billing lifecycle depends on was either confirmed or has a design that doesn't need it. Adjustments, now in [BILLING-CONTEXT.md](../logical-design/BILLING-CONTEXT.md) (B9–B14), [PRD.md](../PRD.md) (2026-12-02 revision) and [ARCHITECTURE.md](../logical-design/ARCHITECTURE.md) (Decision Log):
+
+| Topic | Decision |
+|---|---|
+| Failed collections, final retry | Detected by Slaag's **collection check** (`fetch` after each billing date, daily while Overdue), not by failure ITNs. Overdue email up to a day after the failed attempt. Verify on the first real failures in the pilot (O-B9) |
+| Card on file, card-expiry warnings | **Dropped** (AC-A21 card line; AC-A24, A25 withdrawn): PayFast shares neither. "Update card" always offered |
+| Translator | Verify signature (fields in received order), source, and `validate` (`COMPLETE` must be `VALID`; `CANCELLED` confirmed with `fetch`); deduplicate on (`pf_payment_id`, `payment_status`); read every API body; never pause from Slaag |
+| Amount changes | By API, confirmed with `fetch` (no ITN) |
+| Pro-rata under R5; resume while Cancelling | R0 initial amount, first collection on the next 2nd |
+| Second product (D9) | Free until the next 2nd, then an amount change; one charge per month |
+| Once-off purchases | Own checkout each time; **no tokenisation** |
+| Onsite modal | Failed on a plain-HTTP page; **re-test on the HTTPS site** before relying on it (fallback: redirect checkout) |
+
+**Fixtures** for contract tests: [spikes/payfast/evidence/fixtures/](../../spikes/payfast/evidence/fixtures/README.md).
+
+**Clean-up**
+- [x] Test subscriptions cancelled (E2 by the cancel test; E3 R0 on 2026-12-02)
+- [ ] Regenerate the sandbox passphrase (it was shared in chat) and update `spikes/payfast/.env` on the desktop (product owner)
+- [ ] Remove the router forward of port 8081 when no more tests are planned (product owner)
+- [ ] Optional: remove the two Windows firewall rules "PayFast spike 8081" and the `.wslconfig` mirrored-networking setting (product owner)
+- [ ] Remove the worktree `~/projects/Slaag-payfast-spike` when done (`git worktree remove`) (product owner)

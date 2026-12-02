@@ -1,0 +1,14 @@
+{
+  "method": "GET",
+  "url": "https://api.payfast.co.za/subscriptions/00000000-0000-0000-0000-000000000000/fetch?testing=true",
+  "requestBody": {},
+  "httpStatus": 401,
+  "response": {
+    "code": 401,
+    "status": "failed",
+    "data": {
+      "response": "Merchant authorization failed.",
+      "message": false
+    }
+  }
+}
