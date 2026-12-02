@@ -73,7 +73,8 @@ _Rebranded 2026-12-01. Source of truth: `packages/brands/slaag.json`; every pair
 ## Logo
 _Agency kit received 2026-12-02; originals in `docs/brand/agency-2026-12/`, clean production files in `packages/brands/assets/slaag/`._
 - **Mark:** the "cheering tick" — a tick whose short arm is the body, a round head dot, and a separate swoosh tip off the long arm. **Wordmark:** SLAAG in custom heavy condensed capitals (outlines, never typed).
-- **Variants:** **dark** (navy `#123356` + lime) on light backgrounds; **light** (white + lime) on teal, orange, magenta, plum, navy and photos; **on-lime** (navy + teal dot and tip) on lime only — derived by us, needs agency sign-off. Mark-only files for app icon, favicon and anything under 96px wide.
+- **Variants:** **dark** (navy `#123356` + lime) on light backgrounds; **light** (white + lime) on teal, orange, magenta, plum, navy and photos; **on-lime** (navy + teal dot and tip) on lime only — derived by us, **approved by the agency 2026-12-02**. Mark-only files for favicon and anything under 96px wide.
+- **App icon** (generated 2026-12-02, `packages/brands/assets/slaag/app-icon/`, rebuild with `node packages/brands/make-app-icon.mjs`): **lime tile with navy tick and teal dot** (main — 7:1, stands out on any wallpaper); teal tile with white tick as the alternative. Files for iOS, Android adaptive + themed, Play Store, favicon and web manifest.
 - **Clear space:** twice the head-dot diameter all round. **Minimum:** 96px wide on screen, 25mm in print.
 - **Never:** recolour outside the variants, stretch, outline, shadow or rotate; light logo on lime; dark logo on navy.
 
@@ -123,7 +124,9 @@ Full-bleed brand colour with a soft radial glow; a tilted phone showing the real
 | Mascot | _Art superseded 2026-12-01 — see Mascot art._ **American red squirrel, direction A "Natuurlik"**: flat, warm, no outline (Headspace register). Signature traits in every use: rust-red coat, cream belly, white eye-rings, ear tufts, big curled tail. Moods: happy (correct), thinking (partial / not yet), cheering (session complete). On orange backgrounds, place it on a cream backing so the rust tail doesn't blur. Concepts: canvas page "Maskot" — 2026-11-17 | Squirrels bury nuts to find them later — the spaced-retrieval story; rust coat sits naturally beside the tangerine accent; calm enough for parent screens and partner pages |
 | Rebrand (2026-12-01) | Agency palette (lime, teal, magenta, plum, orange) + navy ink replaces green/tangerine; teal is the UI primary, lime the signature; agency colours pinned in `slaag.json`, other steps generated | Agency samples adopted as the baseline by the product owner |
 | Display type (2026-12-01, updated 2026-12-02) | **Lexend** for headlines and ad copy (replaces the Outfit stand-in), Nunito kept for product text | Agency's face is an Adobe font; Lexend is the closest open-licence match. Nunito stays where readability for young readers matters |
-| Logo kit (2026-12-02) | Agency dark and light logos adopted; on-lime variant and mark-only files derived | Real artwork replaces the redraw in ads and product |
+| Logo kit (2026-12-02) | Agency dark and light logos adopted; on-lime variant (agency-approved) and mark-only files derived | Real artwork replaces the redraw in ads and product |
+| App icon (2026-12-02) | Lime tile, navy tick, teal dot; teal tile as alternative | Agency supplied no icon; navy on lime has the strongest contrast and is the most distinctive on a home screen |
+| Credits name (2026-12-02) | **Vonkies** ("sparks"; singular *vonkie*) with a lightning-bolt icon in orange | Product owner's choice; replaces "krediete" / "neute" |
 | Mascot art (2026-12-01, final 2026-12-02) | Agency Snippie SVGs: coat in brand orange `#E9612B`, cream belly, dark aubergine eyes and nose `#33272F`, pink cheeks, big S-tail, white keyline round the head; **holds a naartjie** (replaces the acorn rule). Poses: surprised, happy, content | Final vector art from the agency; supersedes the rust-coat/eye-ring/ear-tuft concept |
 | Direction check | Approved on a phone-sized prototype (question + feedback states, partial, celebration, parent readiness, tokens) — 2026-11-17 | Green/tangerine, Nunito and the feedback model hold up on real screens. Prototype: https://claude.ai/artifact/WaWrEGrcdCzBe9NqiDhK9G |
 
@@ -150,10 +153,10 @@ _Directions explicitly rejected during this session. Do not re-propose these wit
 | Mascot C "Die neef" (green scarf, pencil) | Scarf disappears on green screens; accessories lost at icon size |
 
 ## Open Questions
-- **Agency follow-ups (2026-12-02):** sign off the on-lime logo variant (or supply one); an app-icon version of the mark; Snippie poses still missing — **thinking** (partial / not yet), **cheering** (celebration) and waving.
+- **Agency follow-ups (requested 2026-12-02):** Snippie poses still missing — **thinking** (partial / not yet; the surprised pose stands in until then), **cheering** (celebration) and waving.
 - **Ad photography:** the sample models look 16–20; the audience is mothers of 10–13-year-olds. Use children of Grade 4–7 age (with model releases) or mothers, and check stock licences.
 - **Price in early ads:** the samples show "R149/maand" on warm-up-style ads; the campaign plan keeps the price out of warm-up and base ads. Decide per set.
-- **Mascot name clearance** — check "Snippie" for existing South African trademarks and app-store names before launch. Credits naming: "neute" (nuts Snippie stores for test day) no longer matches the art, where Snippie holds a naartjie — decide between "neute", "naartjies" or plain "krediete".
+- **Mascot name clearance** — check "Snippie" for existing South African trademarks and app-store names before launch. Credits are named **Vonkies** (decided 2026-12-02).
 - **Mascot final art** — three static vector poses received 2026-12-02; the missing moods and animated versions are still needed.
 - **Exact colour values** — rebranded ramps (lime, teal, orange, magenta, red, neutrals) in `packages/brands/slaag.json` (2026-12-01); every promised pair checked by `packages/brands/check-contrast.mjs`. Confirm on real screens.
 - **Last-minute mode tone** — should celebrations be quieter in last-minute sessions to stay "unflappable"? Decide during `/uiux` on the question screen.

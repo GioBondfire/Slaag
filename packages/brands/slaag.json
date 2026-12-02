@@ -16,9 +16,22 @@
       "variants": {
         "dark":   { "use": "Light backgrounds (paper, white, pale tints)", "ink": "{palette.neutral.900}", "accent": "{palette.lime.300}", "file": "assets/slaag/logo-dark.svg" },
         "light":  { "use": "Teal, orange, magenta, plum, navy and photo backgrounds", "ink": "#FFFFFF", "accent": "{palette.lime.300}", "file": "assets/slaag/logo-light.svg" },
-        "onLime": { "use": "Lime backgrounds only (the lime dot and tip would vanish). Derived from the dark logo; awaiting agency sign-off", "ink": "{palette.neutral.900}", "accent": "{palette.teal.400}", "file": "assets/slaag/logo-on-lime.svg" }
+        "onLime": { "use": "Lime backgrounds only (the lime dot and tip would vanish). Derived from the dark logo; approved by the agency 2026-12-02", "ink": "{palette.neutral.900}", "accent": "{palette.teal.400}", "file": "assets/slaag/logo-on-lime.svg" }
       },
-      "markOnly": { "use": "App icon, favicon, avatars, spaces under 96px wide", "files": ["assets/slaag/mark-dark.svg", "assets/slaag/mark-light.svg", "assets/slaag/mark-on-lime.svg"] },
+      "markOnly": { "use": "Favicon, avatars, spaces under 96px wide", "files": ["assets/slaag/mark-dark.svg", "assets/slaag/mark-light.svg", "assets/slaag/mark-on-lime.svg"] },
+      "appIcon": {
+        "$source": "Generated from the agency mark by make-app-icon.mjs (2026-12-02)",
+        "main": "Lime {palette.lime.300} tile, navy tick, teal head dot and tip — the tick is 7:1 on lime and stands out on any wallpaper",
+        "alternative": "Teal {palette.teal.400} tile, white tick, lime dot and tip (calmer; tick only 2.8:1)",
+        "files": {
+          "ios": "assets/slaag/app-icon/app-icon.svg, app-icon-1024.png (the OS rounds the corners)",
+          "androidAdaptive": "android-foreground.svg + android-background.svg (mark inside the 66dp safe circle), android-foreground-432.png",
+          "androidThemed": "android-monochrome.svg, android-monochrome-432.png",
+          "playStore": "play-store-512.png",
+          "web": "favicon.svg, favicon-32.png, favicon-16.png, apple-touch-icon-180.png, icon-192.png, maskable.svg, maskable-512.png",
+          "alternative": "app-icon-teal.svg, app-icon-teal-1024.png, android-*-teal.svg, maskable-teal.svg"
+        }
+      },
       "clearSpace": "At least twice the head-dot diameter on every side",
       "minimumSize": "Full logo 96px wide on screen / 25mm in print; smaller than that, use the mark only",
       "dont": ["Recolour the tick or wordmark outside these variants", "Stretch, outline, shadow or rotate it", "Put the light logo on lime, or the dark logo on navy", "Drop the descriptor from the logo in ads"]
@@ -198,7 +211,7 @@
           "reward": "{palette.lime.300}"
         },
         "reward": {
-          "credits": { "fill": "{palette.orange.400}", "on": "{palette.neutral.900}" },
+          "credits": { "name": "Vonkies", "singular": "vonkie", "icon": "assets/slaag/vonkie.svg (lightning bolt, orange.400 fill, orange.700 edge)", "fill": "{palette.orange.400}", "on": "{palette.neutral.900}" },
           "streak": { "fill": "{palette.orange.500}", "on": "{palette.neutral.900}" },
           "badge": { "fill": "{palette.magenta.600}", "on": "{palette.neutral.0}" },
           "glow": "{palette.lime.200}",
