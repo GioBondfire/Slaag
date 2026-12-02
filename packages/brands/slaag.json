@@ -1,6 +1,6 @@
 {
   "$format": "slaag-brand/1",
-  "$status": "draft v2 — agency rebrand baseline (2026-12-01). References use {path}; {color.*} and {shadow.*} resolve inside the active mode.",
+  "$status": "draft v3 — agency rebrand with final palette, logo kit and mascot art (2026-12-02). References use {path}; {color.*} and {shadow.*} resolve inside the active mode.",
   "$source": "Agency samples in docs/brand/agency-2026-12/ (palette card, 4 Facebook ads, mascot art). Agency colours are pinned exactly; other ramp steps generated in OKLCH. Contrast checked by check-contrast.mjs.",
 
   "brand": {
@@ -9,52 +9,68 @@
     "descriptor": "Slim toetsvoorbereiding · Graad 4–7",
     "language": "af",
     "logo": {
-      "mark": "\"Cheering tick\": a white check whose short arm is a body, a dot for the head, and a tapered swoosh tip on the long arm",
-      "wordmark": "SLAAG in a heavy condensed grotesque, all caps — artwork only, never re-typed in a UI font",
-      "onColour": "White tick + white wordmark; head dot and swoosh tip in {palette.lime.300}, or {palette.teal.400} when the background is lime",
-      "onLight": "pending — ask the agency for a light-background version (proposal: {palette.neutral.900} tick and wordmark, {palette.lime.300} dot)",
-      "files": "pending — request SVG logo kit (on colour, on light, mark only, app icon) from the agency"
+      "$source": "Agency kit 2026-12-02: docs/brand/agency-2026-12/Logo_light.svg, Logo_dark.svg (originals)",
+      "mark": "\"Cheering tick\": a tick whose short arm is the body, a round head dot, and a separate swoosh tip off the long arm",
+      "wordmark": "SLAAG, custom-drawn heavy condensed capitals (outlined paths) — never re-typed in a font",
+      "proportions": "133.44 × 43.77 (about 3 : 1); the mark is the left 44%",
+      "variants": {
+        "dark":   { "use": "Light backgrounds (paper, white, pale tints)", "ink": "{palette.neutral.900}", "accent": "{palette.lime.300}", "file": "assets/slaag/logo-dark.svg" },
+        "light":  { "use": "Teal, orange, magenta, plum, navy and photo backgrounds", "ink": "#FFFFFF", "accent": "{palette.lime.300}", "file": "assets/slaag/logo-light.svg" },
+        "onLime": { "use": "Lime backgrounds only (the lime dot and tip would vanish). Derived from the dark logo; awaiting agency sign-off", "ink": "{palette.neutral.900}", "accent": "{palette.teal.400}", "file": "assets/slaag/logo-on-lime.svg" }
+      },
+      "markOnly": { "use": "App icon, favicon, avatars, spaces under 96px wide", "files": ["assets/slaag/mark-dark.svg", "assets/slaag/mark-light.svg", "assets/slaag/mark-on-lime.svg"] },
+      "clearSpace": "At least twice the head-dot diameter on every side",
+      "minimumSize": "Full logo 96px wide on screen / 25mm in print; smaller than that, use the mark only",
+      "dont": ["Recolour the tick or wordmark outside these variants", "Stretch, outline, shadow or rotate it", "Put the light logo on lime, or the dark logo on navy", "Drop the descriptor from the logo in ads"]
     },
     "mascot": {
       "name": "Snippie",
       "species": "Red squirrel",
-      "style": "Flat vector, no outline, soft tonal shading (agency art, docs/brand/agency-2026-12/mascot-*.jpg)",
-      "colours": {
-        "coat": "#EB6832",
-        "coatShade": "{palette.orange.600}",
-        "belly": "#EFDCCB",
-        "earInner": "#F79160",
-        "nose": "{palette.neutral.900}",
-        "cheeks": "#E63D7C",
-        "hands": "#2B1811"
+      "$source": "Agency final art 2026-12-02: docs/brand/agency-2026-12/Snippie_07–09.svg",
+      "style": "Flat vector with soft gradient shading and a thin white keyline around the head; no dark outline",
+      "poses": {
+        "surprised": { "file": "assets/slaag/snippie-surprised.svg", "art": "Snippie_09", "look": "Standing, wide white eyes, round 'o' mouth, holding a naartjie", "use": "A new test added, reveals, 'did you know?' moments" },
+        "happy":     { "file": "assets/slaag/snippie-happy.svg", "art": "Snippie_08", "look": "Standing, gentle smile, big curled tail, holding a naartjie", "use": "Correct answers, greetings, onboarding" },
+        "content":   { "file": "assets/slaag/snippie-content.svg", "art": "Snippie_07", "look": "Sitting, eyes closed, smiling, hugging a naartjie", "use": "Session complete, a calm 'well done', last-minute mode" }
       },
-      "traits": ["orange coat with darker shading", "cream belly and muzzle", "navy nose", "pink cheeks", "big S-curled tail"],
-      "moods": { "happy": "correct", "thinking": "partial / not yet", "cheering": "session complete", "waving": "greeting / onboarding", "holdingAcorn": "credits (neute)" },
+      "posesNeeded": ["thinking (partial / not yet)", "cheering (big celebration)", "waving"],
+      "colours": {
+        "coat": "{palette.orange.500}",
+        "coatShade": "{palette.orange.600}",
+        "belly": "#EEDCCA",
+        "bellyShade": "#E0C7B1",
+        "features": "#33272F",
+        "cheeks": "#E44673",
+        "naartjie": "#F58220",
+        "naartjieLeaf": "#7B371A"
+      },
+      "traits": ["coat in the brand orange", "darker ear tips and tail curl", "cream belly and muzzle", "dark aubergine eyes and nose", "pink cheeks", "big S-curled tail", "holds a naartjie"],
       "rules": [
         "Copy never uses a pronoun for Snippie: use the name or rephrase",
-        "Snippie holds an acorn or nut (the stored-for-later story), not other fruit",
-        "On orange backgrounds, place Snippie on a {palette.neutral.25} or {palette.orange.50} disc so the coat doesn't merge"
+        "Use the SVG files as images; never redraw or recolour them",
+        "Snippie's coat is the brand orange, so on orange backgrounds place Snippie on a {palette.neutral.25} disc",
+        "Not in ads or public pages until the name is cleared (campaign decision 14)"
       ]
     }
   },
 
   "palette": {
-    "$note": "Agency colours: lime.300 #CFD535, teal.400 #52A8A9, magenta.500 #DC3386, magenta.800 #761548 (plum), orange.500 #E9622B. Ink neutral.900 #142B45 is the navy from the ads' badge text and the mascot's nose.",
+    "$note": "Agency colours (palette card, 2026-12-02): lime.300 #CED534, teal.400 #52A7A9, magenta.500 #DC3386, magenta.800 #751548 (plum), orange.500 #E9612B. Ink neutral.900 #123356 is the navy of the agency's dark logo. orange.600 #C44729 is Snippie's coat shadow.",
     "lime": {
-      "50": "#F9F9DE", "100": "#F2F3BD", "200": "#E4E786", "300": "#CFD535", "400": "#B9C216",
+      "50": "#F9F9DE", "100": "#F2F3BD", "200": "#E4E786", "300": "#CED534", "400": "#B9C216",
       "500": "#9AA916", "600": "#788A1D", "700": "#596C1E", "800": "#415217", "900": "#2E3B12"
     },
     "teal": {
-      "50": "#ECFAFA", "100": "#D7F4F4", "200": "#B5E6E6", "300": "#82CDCE", "400": "#52A8A9",
+      "50": "#ECFAFA", "100": "#D7F4F4", "200": "#B5E6E6", "300": "#82CDCE", "400": "#52A7A9",
       "500": "#349092", "600": "#1E7779", "700": "#105E60", "800": "#034748", "900": "#013334"
     },
     "orange": {
       "50": "#FFF4EA", "100": "#FFE6D4", "200": "#FFCDB0", "300": "#FEAC83", "400": "#FF8048",
-      "500": "#E9622B", "600": "#C74626", "700": "#9D381F", "800": "#792A15", "900": "#5A200F"
+      "500": "#E9612B", "600": "#C44729", "700": "#9D381F", "800": "#792A15", "900": "#5A200F"
     },
     "magenta": {
       "50": "#FFF1F6", "100": "#FFE2EC", "200": "#FFC5DA", "300": "#FF94BD", "400": "#F562A2",
-      "500": "#DC3386", "600": "#BC1E72", "700": "#991A5E", "800": "#761548", "900": "#570E34"
+      "500": "#DC3386", "600": "#BC1E72", "700": "#991A5E", "800": "#751548", "900": "#570E34"
     },
     "red": {
       "$note": "Danger only. Deeper and cooler than orange; always paired with an icon and words.",
@@ -64,7 +80,7 @@
     "neutral": {
       "$note": "Warm paper for surfaces (0–200), navy-slate for text and lines (300–900).",
       "0": "#FFFFFF", "25": "#FFFBF5", "50": "#F8F2EB", "100": "#F1EAE1", "200": "#E6DED4", "300": "#B7BFC7",
-      "400": "#8F99A6", "500": "#6C7988", "600": "#4D5C6E", "700": "#35475A", "800": "#23374E", "900": "#142B45"
+      "400": "#8F99A6", "500": "#6E7C8C", "600": "#53657A", "700": "#3C526B", "800": "#284361", "900": "#123356"
     }
   },
 
@@ -188,13 +204,13 @@
           "glow": "{palette.lime.200}",
           "text": "{palette.orange.700}"
         },
-        "overlay": { "scrim": "rgba(20, 43, 69, 0.48)" }
+        "overlay": { "scrim": "rgba(18, 51, 86, 0.48)" }
       },
       "shadow": {
         "$note": "Navy-tinted, overlays only: modals, menus, sheets, toasts.",
-        "sm": "0 2px 6px rgba(20, 43, 69, 0.08)",
-        "md": "0 8px 20px rgba(20, 43, 69, 0.10)",
-        "lg": "0 18px 40px rgba(20, 43, 69, 0.14)"
+        "sm": "0 2px 6px rgba(18, 51, 86, 0.08)",
+        "md": "0 8px 20px rgba(18, 51, 86, 0.10)",
+        "lg": "0 18px 40px rgba(18, 51, 86, 0.14)"
       }
     },
     "dark": null
@@ -218,16 +234,18 @@
     "quoteBubble": { "fill": "{palette.neutral.0} at 25–30% opacity over the background", "text": "{palette.neutral.0}", "radius": 12 },
     "doodles": "White hand-drawn chalk marks around the hero: ticks, arrows, loops, sparkle lines, paper plane. 3–4px rough stroke.",
     "ribbon": "One thick white swoosh that loops behind the hero and ends in a tick, its tip in {palette.lime.300} (teal on lime backgrounds)",
+    "logo": "Top-right: light variant on every background except lime (onLime variant there); descriptor under it, right-aligned, in the headline colour",
+    "type": "Headline Lexend 600; badge first line Lexend 600, second line Lexend 300, as in the agency ads",
     "photography": "Cut-out, high-energy, joyful people (jumping, arms wide, surprised). Faces lit, white/neutral clothing so the background colour carries the ad.",
     "phoneMockup": "Real app screenshot in a tilted phone at the left edge, bleeding off the canvas"
   },
 
   "font": {
     "display": {
-      "family": "Outfit",
-      "status": "provisional stand-in — the agency's headline face is a geometric sans (Gilroy/Nexa-like); confirm the name and licence, or keep Outfit (open licence)",
-      "use": "Headlines and display numbers: ads, landing pages, parent h1–h2, child celebration and end-of-session titles",
-      "weights": [500, 700]
+      "family": "Lexend",
+      "status": "Open-licence (OFL) match for the agency's Adobe font: the same wide, round geometric letterforms, single-storey g and light body weight",
+      "use": "Headlines, display numbers and ad copy (badges, quotes): ads, landing pages, parent h1–h2, child celebration and end-of-session titles",
+      "weights": [300, 400, 600]
     },
     "text": {
       "family": "Nunito",
@@ -236,7 +254,7 @@
     },
     "fallback": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
     "source": "Self-hosted variable fonts, subset to Latin incl. ê ë ô û î ï ’n; bundled in the Android app",
-    "weight": { "regular": 400, "medium": 500, "semibold": 600, "bold": 700, "extrabold": 800, "black": 900 }
+    "weight": { "light": 300, "regular": 400, "medium": 500, "semibold": 600, "bold": 700, "extrabold": 800, "black": 900 }
   },
 
   "space": {
@@ -264,8 +282,8 @@
   "registers": {
     "child": {
       "type": {
-        "display":  { "family": "display", "size": 36, "lineHeight": 42, "weight": 700 },
-        "h1":       { "family": "display", "size": 30, "lineHeight": 36, "weight": 700 },
+        "display":  { "family": "display", "size": 34, "lineHeight": 42, "weight": 600 },
+        "h1":       { "family": "display", "size": 28, "lineHeight": 36, "weight": 600 },
         "h2":       { "family": "text", "size": 24, "lineHeight": 32, "weight": 800 },
         "question": { "family": "text", "size": 26, "lineHeight": 36, "weight": 800 },
         "bodyLg":   { "family": "text", "size": 20, "lineHeight": 30, "weight": 400 },
@@ -287,9 +305,9 @@
     },
     "parent": {
       "type": {
-        "display": { "family": "display", "size": 40, "lineHeight": 44, "weight": 700, "$note": "Readiness percentage" },
-        "h1":      { "family": "display", "size": 26, "lineHeight": 32, "weight": 700 },
-        "h2":      { "family": "display", "size": 21, "lineHeight": 28, "weight": 500 },
+        "display": { "family": "display", "size": 40, "lineHeight": 44, "weight": 600, "$note": "Readiness percentage" },
+        "h1":      { "family": "display", "size": 24, "lineHeight": 32, "weight": 600 },
+        "h2":      { "family": "display", "size": 20, "lineHeight": 28, "weight": 400 },
         "h3":      { "family": "text", "size": 18, "lineHeight": 24, "weight": 700 },
         "body":    { "family": "text", "size": 16, "lineHeight": 24, "weight": 400 },
         "small":   { "family": "text", "size": 14, "lineHeight": 20, "weight": 400 },

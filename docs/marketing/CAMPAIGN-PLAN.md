@@ -95,7 +95,7 @@ The term is split into thirds, plus a short warm-up before school opens and a ho
 
 ## A7. Creative production
 
-- **Claude builds the first sets as code-based images** in the agency look (2026-12-01): full-bleed lime / teal / magenta / orange backgrounds, a tilted phone showing the app, a product card, white doodles and swoosh, and a lime message badge, with colours read from `packages/brands/slaag.json` and Outfit + Nunito type; 1:1 (1080×1080) and 9:16 (1080×1920). They live in `docs/marketing/creative/` (PNGs, plus design-canvas artboards in `<set>/canvas/`, page "Adverts").
+- **Claude builds the first sets as code-based images** in the agency look (2026-12-01): full-bleed lime / teal / magenta / orange backgrounds, a tilted phone showing the app, a product card, white doodles and swoosh, and a lime message badge, with colours read from `packages/brands/slaag.json` and Lexend + Nunito type, with the agency logo; 1:1 (1080×1080) and 9:16 (1080×1920). They live in `docs/marketing/creative/` (PNGs, plus design-canvas artboards in `<set>/canvas/`, page "Adverts").
 - **The product owner** adds or replaces visuals in Canva and records short app screen recordings as needed.
 - Production cost is zero; the whole budget goes to ad spend.
 - **Refresh creative every 2–3 weeks** in the ramp and push phases, **and sooner when the weekly report shows ad fatigue** (frequency above ~3 per person and cost per result rising on an ad).

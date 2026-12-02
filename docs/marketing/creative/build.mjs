@@ -38,30 +38,33 @@ const BG = Object.fromEntries(Object.entries(brand.marketing.backgrounds)
 
 const DESCRIPTOR = brand.brand.descriptor; // locked up with the logo on every ad (decision 2026-11-25)
 const CTA = 'Kyk hoe Slaag werk →';
-const FONTS = 'https://fonts.googleapis.com/css2?family=Anton&family=Nunito:wght@400;600;700;800;900&family=Outfit:wght@500;700&display=swap';
+const FONTS = 'https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600&family=Nunito:wght@400;600;700;800;900&display=swap';
 
 // ---- Pieces -----------------------------------------------------------------
-// "Cheering tick" logo mark — provisional redraw until the agency's SVG kit arrives.
-const mark = (h, dot, tip) => `<svg width="${h * 1.35}" height="${h}" viewBox="0 0 68 50" aria-hidden="true">
-  <path d="M2 23 C9 20 15 24 24 37 C35 20 47 9 63 2 C47 15 35 30 25 48 C17 37 10 29 2 23 Z" fill="#FFFFFF"></path>
-  <path d="M53 6 C57 4 61 2 66 1 C62 4 59 7 56 9 Z" fill="${tip}"></path>
-  <circle cx="17" cy="13" r="6.5" fill="${dot}"></circle></svg>`;
+// Agency logo kit (packages/brands/assets/slaag): light on colour, onLime on lime backgrounds.
+const ASSETS = join(here, '../../../packages/brands/assets/slaag');
+const svgFile = (name, width) => readFileSync(join(ASSETS, name), 'utf8').trim()
+  .replace('<svg ', `<svg width="${width}" `).replace(/<title>.*?<\/title>/, '').replace(/\/>/g, '></path>');
+const TICK_D = readFileSync(join(ASSETS, 'mark-light.svg'), 'utf8').match(/fill="#FFFFFF" fill-rule="evenodd" d="([^"]+)"/)[1];
 
-const logo = (s, bg) => `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:${s * 0.12}px;color:${bg.headline === T.ink ? T.ink : T.white}">
-  <div style="display:flex;align-items:flex-end;gap:${s * 0.12}px">${mark(s, bg.dot, bg.dot)}<span style="font-family:Anton,Impact,sans-serif;font-size:${s * 1.18}px;line-height:${s}px;letter-spacing:0.01em;color:${bg.headline === T.ink ? T.ink : T.white}">SLAAG</span></div>
-  <span style="font-family:Nunito,sans-serif;font-size:${s * 0.36}px;font-weight:800;letter-spacing:0.01em;white-space:nowrap">${DESCRIPTOR}</span>
+const logo = (s, bg) => {
+  const onLime = bg.edge === P.lime['300'];
+  return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:${s * 0.16}px;color:${bg.headline}">
+  ${svgFile(onLime ? 'logo-on-lime.svg' : 'logo-light.svg', s * 4.2)}
+  <span style="font-family:Lexend,sans-serif;font-size:${s * 0.36}px;font-weight:400;white-space:nowrap">${DESCRIPTOR}</span>
 </div>`;
+};
 
 const tick = (c, s = 28, w = 3) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>`;
 
-const card = (inner, extra = '') => `<div style="background:${T.white};border-radius:28px;padding:34px;box-shadow:0 24px 60px rgba(20,43,69,.28);font-family:Nunito,sans-serif;color:${T.ink};${extra}">${inner}</div>`;
+const card = (inner, extra = '') => `<div style="background:${T.white};border-radius:28px;padding:34px;box-shadow:0 24px 60px rgba(18,51,86,.28);font-family:Nunito,sans-serif;color:${T.ink};${extra}">${inner}</div>`;
 const pill = (txt, bg, fg, size = 26) => `<span style="display:inline-flex;align-items:center;gap:8px;padding:8px 20px;border-radius:999px;background:${bg};color:${fg};font-weight:800;font-size:${size}px;white-space:nowrap">${txt}</span>`;
 
 // The app's question screen in a tilted phone (no mascot: decision 14).
 const phone = (w) => {
   const s = w / 440; // design at 440px wide
   const ans = ['Verdamping', 'Fotosintese', 'Bestuiwing', 'Asemhaling'];
-  return `<div style="width:${w}px;height:${w * 2.08}px;background:#15171A;border-radius:${64 * s}px;padding:${13 * s}px;box-shadow:${-30 * s}px ${40 * s}px ${80 * s}px rgba(20,43,69,.35);position:relative">
+  return `<div style="width:${w}px;height:${w * 2.08}px;background:#15171A;border-radius:${64 * s}px;padding:${13 * s}px;box-shadow:${-30 * s}px ${40 * s}px ${80 * s}px rgba(18,51,86,.35);position:relative">
   <div style="width:100%;height:100%;background:${T.paper};border-radius:${52 * s}px;overflow:hidden;padding:${70 * s}px ${30 * s}px 0;font-family:Nunito,sans-serif;color:${T.ink};position:relative">
     <div style="position:absolute;top:${16 * s}px;left:50%;margin-left:${-62 * s}px;width:${124 * s}px;height:${34 * s}px;border-radius:${20 * s}px;background:#15171A"></div>
     <div style="display:flex;align-items:center;gap:${16 * s}px">
@@ -91,12 +94,12 @@ const mocks = {
     <div style="font-size:31px;font-weight:900;margin-top:14px;line-height:1.2">Anja se sessie is klaar</div>
     <div style="font-size:24px;color:${T.muted};margin-top:10px;line-height:1.4">8 uit 10 reg · Oefen nog: <b style="color:${T.ink}">bestuiwing</b><br>Volgende sessie: Donderdag 16:00</div>`),
   readiness: () => `
-    <div style="align-self:flex-start;background:${T.orange};color:${T.ink};font-family:Nunito,sans-serif;font-size:32px;font-weight:900;padding:18px 30px;border-radius:30px 30px 30px 8px;margin-bottom:20px;box-shadow:0 16px 40px rgba(20,43,69,.22)">“Ek het geleer, Ma!”</div>
+    <div style="align-self:flex-start;background:${T.orange};color:${T.ink};font-family:Nunito,sans-serif;font-size:32px;font-weight:900;padding:18px 30px;border-radius:30px 30px 30px 8px;margin-bottom:20px;box-shadow:0 16px 40px rgba(18,51,86,.22)">“Ek het geleer, Ma!”</div>
     ${card(`
       <div style="font-size:22px;color:${T.subtle};font-weight:700">Wat jy op jou foon sien</div>
       <div style="font-size:30px;font-weight:900;margin-top:4px">Natuurwetenskappe-toets</div>
       <div style="display:flex;align-items:baseline;gap:14px;margin-top:14px">
-        <div style="font-family:Outfit,sans-serif;font-size:76px;font-weight:700;color:${T.tealDark};line-height:1">72%</div>
+        <div style="font-family:Lexend,sans-serif;font-size:76px;font-weight:600;color:${T.tealDark};line-height:1">72%</div>
         <div style="font-size:22px;color:${T.muted}">gereed</div>
       </div>
       <div style="height:14px;border-radius:999px;background:${P.neutral['100']};margin-top:14px"><div style="width:72%;height:100%;border-radius:999px;background:${T.teal}"></div></div>
@@ -129,10 +132,10 @@ const ribbon = (W, H, tip, d) => `<svg width="${W}" height="${H}" viewBox="0 0 $
 const badge = (ad, bg, s) => {
   const onLime = bg.edge === T.lime;
   const fill = onLime ? T.ink : T.lime, fg = onLime ? T.white : T.ink;
-  return `<div style="position:relative;background:${fill};color:${fg};border-radius:${16 * s}px;padding:${24 * s}px ${30 * s}px ${24 * s}px ${110 * s}px;font-family:Nunito,sans-serif;box-shadow:0 18px 40px rgba(20,43,69,.22)">
-    <svg width="${120 * s}" height="${100 * s}" viewBox="0 0 60 50" aria-hidden="true" style="position:absolute;left:${-26 * s}px;top:${-38 * s}px"><path d="M2 24 C9 21 15 25 23 37 C34 20 46 9 58 2 C45 15 34 30 24 48 C17 37 10 30 2 24 Z" fill="#FFFFFF"></path></svg>
-    <div style="font-size:${30 * s}px;font-weight:900;line-height:1.2">${ad.badge}</div>
-    <div style="font-size:${26 * s}px;font-weight:600;margin-top:${4 * s}px">${CTA}</div>
+  return `<div style="position:relative;background:${fill};color:${fg};border-radius:${16 * s}px;padding:${24 * s}px ${30 * s}px ${24 * s}px ${110 * s}px;font-family:Nunito,sans-serif;box-shadow:0 18px 40px rgba(18,51,86,.22)">
+    <svg width="${124 * s}" height="${100 * s}" viewBox="-1 1 47 37" aria-hidden="true" style="position:absolute;left:${-30 * s}px;top:${-40 * s}px"><path d="${TICK_D}" fill="#FFFFFF"></path></svg>
+    <div style="font-family:Lexend,sans-serif;font-size:${30 * s}px;font-weight:600;line-height:1.2">${ad.badge}</div>
+    <div style="font-family:Lexend,sans-serif;font-size:${26 * s}px;font-weight:300;margin-top:${4 * s}px">${CTA}</div>
   </div>`;
 };
 
@@ -140,7 +143,7 @@ const badge = (ad, bg, s) => {
 const LAYOUT = {
   '1x1': {
     W: 1080, H: 1080, logo: { right: 56, top: 52, s: 54 }, head: { left: 72, top: 158, size: 74, maxW: 940 },
-    phone: { left: -40, top: 352, w: 380, rot: -9 }, mock: { left: 470, top: 400, w: 540, rot: 2 },
+    phone: { left: -40, top: 392, w: 370, rot: -9 }, mock: { left: 470, top: 410, w: 540, rot: 2 },
     badge: { right: 48, bottom: 52, maxW: 600, s: 1 }, glow: '70% 62%',
     ribbon: { width: 44, path: 'M400 1110 C430 930 470 800 540 760 C580 740 610 790 640 830 L660 852 C780 790 920 730 1060 686', tip: 'M990 710 C1015 702 1038 694 1062 686' },
     doodles: [['tick', 940, 320, 1.2, 8], ['arrow', 860, 770, 1.1, 14], ['spark', 420, 330, 1, -10], ['loop', 380, 880, 1, 20]],
@@ -160,7 +163,7 @@ function inner(ad, fmt) {
   ${ribbon(L.W, L.H, bg.dot, L.ribbon)}
   ${doodles(L.doodles)}
   <div style="position:absolute;right:${L.logo.right}px;top:${L.logo.top}px">${logo(L.logo.s, bg)}</div>
-  <div style="position:absolute;left:${L.head.left}px;top:${L.head.top}px;max-width:${L.head.maxW}px;font-family:Outfit,sans-serif;font-weight:700;font-size:${L.head.size}px;line-height:1.04;letter-spacing:-0.01em;color:${bg.headline}">${L.head.oneFlow && !ad.keepBreaks ? ad.imageHeadline.replaceAll('<br>', ' ') : ad.imageHeadline}</div>
+  <div style="position:absolute;left:${L.head.left}px;top:${L.head.top}px;max-width:${L.head.maxW}px;font-family:Lexend,sans-serif;font-weight:600;font-size:${L.head.size}px;line-height:1.08;letter-spacing:-0.02em;color:${bg.headline}">${L.head.oneFlow && !ad.keepBreaks ? ad.imageHeadline.replaceAll('<br>', ' ') : ad.imageHeadline}</div>
   <div style="position:absolute;left:${L.phone.left}px;top:${L.phone.top}px;transform:rotate(${L.phone.rot}deg);transform-origin:top left">${phone(L.phone.w)}</div>
   <div style="position:absolute;left:${L.mock.left}px;top:${L.mock.top}px;width:${L.mock.w}px;transform:rotate(${L.mock.rot}deg);display:flex;flex-direction:column">${mocks[ad.mock]()}</div>
   <div style="position:absolute;right:${L.badge.right}px;bottom:${L.badge.bottom}px;max-width:${L.badge.maxW}px">${badge(ad, bg, L.badge.s)}</div>
