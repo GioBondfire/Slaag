@@ -12,11 +12,14 @@ Environment variables only, never in files committed to the repo:
 
 | Variable | Value |
 |---|---|
-| `PAYFAST_MERCHANT_ID` | Sandbox merchant ID |
-| `PAYFAST_MERCHANT_KEY` | Sandbox merchant key |
-| `PAYFAST_PASSPHRASE` | Sandbox salt passphrase (regenerate it after the spike) |
-| `PAYFAST_MODE` | `sandbox` (default) or `live` (only for the optional live test E14) |
-| `SPIKE_PUBLIC_BASE_URL` | HTTPS base where `itn-receiver.mjs` is reachable, e.g. `https://spike.staging.example` |
+| `PAYFAST_MODE` | `sandbox` (default) or `live` (only for the optional live test). Picks which credentials below are read |
+| `PAYFAST_SANDBOX_MERCHANT_ID` | Sandbox merchant ID |
+| `PAYFAST_SANDBOX_MERCHANT_KEY` | Sandbox merchant key |
+| `PAYFAST_SANDBOX_PASSPHRASE` | Sandbox salt passphrase |
+| `PAYFAST_LIVE_MERCHANT_ID`, `PAYFAST_LIVE_MERCHANT_KEY`, `PAYFAST_LIVE_PASSPHRASE` | Live merchant credentials: **only on a trusted machine, never in a cloud environment's variables** |
+| `SPIKE_PUBLIC_BASE_URL` | Base address where `itn-receiver.mjs` is reachable, e.g. `http://203.0.113.10:8081` |
+
+In a Claude Code cloud environment, set the `PAYFAST_SANDBOX_*` variables in the environment's settings (Edit → Environment variables); new sessions pick them up.
 
 A local `.env` file is git-ignored if you prefer one (`set -a; . ./.env; set +a`).
 
