@@ -124,16 +124,28 @@ const doodles = (items) => items.map(([kind, x, y, s, r]) => {
   return `<svg width="${56 * s}" height="${46 * s}" viewBox="0 0 56 46" fill="none" stroke="#FFFFFF" stroke-width="${3.4 / Math.sqrt(s)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position:absolute;left:${x}px;top:${y}px;transform:rotate(${r}deg);opacity:.92"><path d="${paths[kind]}"></path></svg>`;
 }).join('');
 
-// One thick white swoosh that loops behind the hero and ends in a lime-tipped tick.
-const ribbon = (W, H, tip, d) => `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none" aria-hidden="true" style="position:absolute;left:0;top:0">
-  <path d="${d.path}" stroke="#FFFFFF" stroke-width="${d.width}" stroke-linecap="round" stroke-linejoin="round"></path>
-  <path d="${d.tip}" stroke="${tip}" stroke-width="${d.width}" stroke-linecap="round"></path></svg>`;
+// One thick white swoosh (a squiggly tick) that ends like the logo's tick: the white stroke
+// tapers to a flat cut, a small gap, then a coloured sliver tapering to a sharp point.
+// d.path ends at the start of the taper; d.dir is the direction of the final arm.
+const ribbon = (W, H, tip, d) => {
+  const [ex, ey] = d.path.trim().split(/[\s,]+/).slice(-2).map(Number);
+  const len = Math.hypot(...d.dir), ux = d.dir[0] / len, uy = d.dir[1] / len, nx = -uy, ny = ux;
+  const pt = (x, y, along, side) => `${(x + ux * along + nx * side).toFixed(1)} ${(y + uy * along + ny * side).toFixed(1)}`;
+  const w = d.width / 2, cut = w * 0.5;
+  const taper = `M${pt(ex, ey, -3, w)} L${pt(ex, ey, d.taper, cut)} L${pt(ex, ey, d.taper, -cut)} L${pt(ex, ey, -3, -w)} Z`; // 3px overlap hides the seam
+  const s0 = d.taper + d.gap;
+  const sliver = `M${pt(ex, ey, s0, cut)} Q${pt(ex, ey, s0 + d.sliver * 0.55, cut * 0.55)} ${pt(ex, ey, s0 + d.sliver, -cut * 0.9)} Q${pt(ex, ey, s0 + d.sliver * 0.5, -cut * 0.75)} ${pt(ex, ey, s0, -cut)} Z`;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none" aria-hidden="true" style="position:absolute;left:0;top:0">
+  <path d="${d.path}" stroke="#FFFFFF" stroke-width="${d.width}" stroke-linecap="butt" stroke-linejoin="round"></path>
+  <path d="${taper}" fill="#FFFFFF"></path>
+  <path d="${sliver}" fill="${tip}"></path></svg>`;
+};
 
 const badge = (ad, bg, s) => {
   const onLime = bg.edge === T.lime;
   const fill = onLime ? T.ink : T.lime, fg = onLime ? T.white : T.ink;
   return `<div style="position:relative;background:${fill};color:${fg};border-radius:${16 * s}px;padding:${24 * s}px ${30 * s}px ${24 * s}px ${110 * s}px;font-family:Nunito,sans-serif;box-shadow:0 18px 40px rgba(18,51,86,.22)">
-    <svg width="${124 * s}" height="${100 * s}" viewBox="-1 1 47 37" aria-hidden="true" style="position:absolute;left:${-30 * s}px;top:${-40 * s}px"><path d="${TICK_D}" fill="#FFFFFF"></path></svg>
+    <svg width="${124 * s}" height="${100 * s}" viewBox="-1 1 47 37" aria-hidden="true" style="position:absolute;left:${-30 * s}px;top:${-40 * s}px;overflow:visible;filter:drop-shadow(0 ${5 * s}px ${6 * s}px rgba(18,51,86,.38))"><path d="${TICK_D}" fill="#FFFFFF"></path></svg>
     <div style="font-family:Lexend,sans-serif;font-size:${30 * s}px;font-weight:600;line-height:1.2">${ad.badge}</div>
     <div style="font-family:Lexend,sans-serif;font-size:${26 * s}px;font-weight:300;margin-top:${4 * s}px">${CTA}</div>
   </div>`;
@@ -144,15 +156,15 @@ const LAYOUT = {
   '1x1': {
     W: 1080, H: 1080, logo: { right: 56, top: 52, s: 54 }, head: { left: 72, top: 158, size: 74, maxW: 940 },
     phone: { left: -40, top: 392, w: 370, rot: -9 }, mock: { left: 470, top: 410, w: 540, rot: 2 },
-    badge: { right: 48, bottom: 52, maxW: 600, s: 1 }, glow: '70% 62%',
-    ribbon: { width: 44, path: 'M400 1110 C430 930 470 800 540 760 C580 740 610 790 640 830 L660 852 C780 790 920 730 1060 686', tip: 'M990 710 C1015 702 1038 694 1062 686' },
+    badge: { left: 262, bottom: 52, maxW: 640, s: 1 }, glow: '70% 62%',
+    ribbon: { width: 44, path: 'M610 960 C610 880 520 870 515 810 C510 750 585 735 610 775 C628 805 645 832 662 852 C730 815 790 788 846 766', dir: [56, -22], taper: 120, gap: 12, sliver: 92 },
     doodles: [['tick', 940, 320, 1.2, 8], ['arrow', 860, 770, 1.1, 14], ['spark', 420, 330, 1, -10], ['loop', 380, 880, 1, 20]],
   },
   '9x16': {
     W: 1080, H: 1920, logo: { right: 64, top: 250, s: 64 }, head: { left: 72, top: 400, size: 84, maxW: 950, oneFlow: true },
     phone: { left: -50, top: 760, w: 500, rot: -9 }, mock: { left: 430, top: 860, w: 590, rot: 2 },
     badge: { right: 56, bottom: 360, maxW: 720, s: 1.15 }, glow: '68% 55%',
-    ribbon: { width: 52, path: 'M300 900 C360 760 440 640 520 640 C570 640 600 690 630 730 L660 768 C790 690 930 610 1064 560', tip: 'M985 592 C1012 581 1038 571 1066 559' },
+    ribbon: { width: 52, path: 'M300 900 C360 760 440 640 520 640 C570 640 600 690 630 730 L660 768 C730 724 790 690 846 662', dir: [56, -28], taper: 124, gap: 14, sliver: 96 },
     doodles: [['tick', 900, 640, 1.4, 8], ['arrow', 740, 1290, 1.3, 14], ['spark', 470, 700, 1.1, -10], ['loop', 120, 640, 1.2, -20]],
   },
 };
@@ -166,7 +178,7 @@ function inner(ad, fmt) {
   <div style="position:absolute;left:${L.head.left}px;top:${L.head.top}px;max-width:${L.head.maxW}px;font-family:Lexend,sans-serif;font-weight:600;font-size:${L.head.size}px;line-height:1.08;letter-spacing:-0.02em;color:${bg.headline}">${L.head.oneFlow && !ad.keepBreaks ? ad.imageHeadline.replaceAll('<br>', ' ') : ad.imageHeadline}</div>
   <div style="position:absolute;left:${L.phone.left}px;top:${L.phone.top}px;transform:rotate(${L.phone.rot}deg);transform-origin:top left">${phone(L.phone.w)}</div>
   <div style="position:absolute;left:${L.mock.left}px;top:${L.mock.top}px;width:${L.mock.w}px;transform:rotate(${L.mock.rot}deg);display:flex;flex-direction:column">${mocks[ad.mock]()}</div>
-  <div style="position:absolute;right:${L.badge.right}px;bottom:${L.badge.bottom}px;max-width:${L.badge.maxW}px">${badge(ad, bg, L.badge.s)}</div>
+  <div style="position:absolute;${L.badge.left != null ? `left:${L.badge.left}px` : `right:${L.badge.right}px`};bottom:${L.badge.bottom}px;max-width:${L.badge.maxW}px">${badge(ad, bg, L.badge.s)}</div>
 </div>`;
 }
 
