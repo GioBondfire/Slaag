@@ -14,7 +14,7 @@ This document is the **inventory** of the Content context, from a source documen
 | **Moderator** | Marks children's answers against rubrics ("close" queue, grader agreement samples, grader evaluation set); sees answer text without names or identifiers. Works in Prep's marking tools, not on content |
 | **System administrator** | Anything, including brand content licensing, settings and usage-limit flags |
 
-"Actor" columns below name the least-privileged role; a system administrator can always act too. In AI review mode, "Curator" approvals happen for items the AI check doubts or samples for spot checks.
+"Actor" columns below name the least-privileged role; a system administrator can always act too. **Each use case enforces its own role rule** on the actor it is given; inbound adapters only authenticate. In AI review mode, "Curator" approvals happen for items the AI check doubts or samples for spot checks.
 
 ## 1. Scope
 
@@ -377,11 +377,11 @@ Provider identifiers, prompts and payload formats live only inside the adapters 
 
 ## 8. Inbound adapters
 
-Each one translates input, resolves the request context (actor, role), calls **one** use case or query service, and presents the result. No rules here.
+Each one translates input, **authenticates** (resolves the request context: actor and role), calls **one** use case or query service with that actor, and presents the result. No rules here, **permission rules included**: each use case authorises its actor itself (see [Roles](#0-roles)), so the rule holds whichever adapter calls it. Framework-bound adapters (TanStack Start server functions) live in `apps/backoffice`; framework-free ones (job and event handlers) live in `content/adapters/inbound/` ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md)).
 
 | Inbound adapter | Driven by | Calls |
 |---|---|---|
-| **Back-office server functions** (staff only, role-checked) | Curators, system administrators | Sections 6.1–6.11 commands and 6.12 queries |
+| **Back-office server functions** (staff only; authenticate and pass the actor; the use case authorises) | Curators, system administrators | Sections 6.1–6.11 commands and 6.12 queries |
 | **AI result collector** | Scheduled job | `CollectAiResults` → `Record…` use cases |
 | **Pipeline job handlers** | Job queue | `RenderPages`, `SubmitPageReading`, `SubmitExtraction`, `ProposeMatches`, `CompleteGenerationRun`, `CloseReviewBatch`, retries |
 | **Domain event handlers** | Outbox events | `PlacePages`, `OpenReviewBatches`, `RetireReplacedQuestions`, `RepointQuestionsAfterLineage`, `UpdateLiveCatalogue` |

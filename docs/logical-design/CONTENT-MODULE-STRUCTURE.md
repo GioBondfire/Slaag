@@ -7,7 +7,9 @@ The planned source layout for the Content context, file by file. It follows the 
 - **Dependencies point inward:** `domain` imports nothing outside `domain`; `application` imports `domain`; `adapters` import `application` and `domain`. Checked by a dependency-rule lint in CI.
 - **Only `content/public/` is visible outside the context.** Prep and Family import `@slaag/core/content` (the `public/` barrel) and nothing else from `content/`.
 - **One use case per file**, named after the operation. One query service per file.
-- **Inbound adapters are one thin step:** validate input, resolve the request context, call one use case or query, present the result.
+- **Inbound adapters are one thin step:** validate input, **authenticate** (resolve the request context: who is calling, with which role), call one use case or query, present the result.
+- **Use cases authorise.** Each use case receives the actor and enforces its own permission rule (e.g. only a system administrator may grant a brand licence; only curators may approve). The rule lives once, next to the operation, and holds however the use case is called: server function, REST route, job or script.
+- **Framework-bound inbound adapters live in the app; framework-free ones live with the context.** TanStack Start server functions only work inside the app that serves them, so they sit in `apps/backoffice`; `packages/core` stays free of the framework (TECH-STACK.md). Job and event handlers use only the framework-free job service, so they sit in `content/adapters/inbound/` and `apps/worker` registers them.
 - **Provider IDs, prompts and payload formats live only in outbound adapters.**
 - **Tests sit next to what they test** (`*.test.ts`); adapter contract suites run against both the fake and the real adapter.
 
@@ -279,6 +281,8 @@ migrations/              ← Drizzle Kit SQL, version-controlled (shared folder 
 
 ## `apps/backoffice/src/` (curator and administrator inbound adapters)
 
+Server functions are here rather than in `packages/core` because they are bound to TanStack Start (the app's build turns each into an RPC endpoint). Each one authenticates the staff user, passes the actor to one use case or query, and returns the result; it holds no permission rules of its own.
+
 ```
 src/
 ├── server/content/                ← server functions: one thin call per use case or query
@@ -290,7 +294,7 @@ src/
 │   ├── facts.functions.ts
 │   ├── exhibits.functions.ts
 │   ├── generation.functions.ts
-│   ├── licensing.functions.ts     ← system administrator only
+│   ├── licensing.functions.ts     ← brand licences (the use case allows system administrators only)
 │   └── reports.functions.ts       ← coverage, error rate, run log, history, traceability
 └── routes/content/                ← UI (TanStack Start + Mantine)
     ├── sources/                   ← list, detail, index tree editor, standard mapping
