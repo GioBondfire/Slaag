@@ -87,7 +87,8 @@ VersionedItem<T>
 
 | Aggregate | Identity | Holds | Invariants |
 |---|---|---|---|
-| **SourceDocument** | `SourceDocumentId` | Type (**textbook** or **standard document**), title, publisher, edition/ISBN (informational; a textbook spans editions), grade, subject, **language**, cover, **openness (open / closed)** | Language fixed once content exists; every fact anchored in it shares its language |
+| **Series** | `SeriesId` | Name as parents know it (e.g. Platinum, Kollig, Via Afrika), optional logo, notes | Unique name; a textbook belongs to exactly one series; no publisher is recorded |
+| **SourceDocument** | `SourceDocumentId` | Type (**textbook** or **standard document**), title, **series** (textbooks), edition/ISBN (informational; a textbook spans editions), grade, subject, **language**, cover, **openness (open / closed)** | Language fixed once content exists; every fact anchored in it shares its language |
 | **Standard** | `StandardId` | Name (e.g. CAPS), level names, **mapping depth**, openness | No versions; a material revision is a separate standard |
 | **StandardNode** | `StandardNodeId`, stable, language-independent | Standard, level, parent; title, description and content items **per language**; optional metadata (teaching time, assessment weighting) | Created by confirming standard node candidates; a later language's document is matched to existing nodes and adds its text; content items extracted where the document lists them |
 | **Exhibit** | `ExhibitId` | Source page version + region, **type** (diagram, table, chart/graph, map, photo, illustration, timeline, other), caption, linked fact IDs, open alternatives (uploaded files, versioned and reviewed) | Learner-visible only if its source is open or it has an approved open alternative |
@@ -208,7 +209,8 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.1 Source setup
 | Use case | Actor | Does |
 |---|---|---|
-| `RegisterSourceDocument` | Curator | Creates a textbook record (AC-C1) |
+| `RegisterSeries` / `EditSeries` | Curator | Creates or renames a series (unique name) |
+| `RegisterSourceDocument` | Curator | Creates a textbook record in a series (AC-C1) |
 | `UploadTableOfContents` | Curator | Registers the ToC PDF; submits an `IndexProposal` task |
 | `RecordIndexProposal` | Job (AI result) | Stores the proposed tree and CAPS mapping |
 | `ConfirmIndexTree` | Curator | Confirms or corrects the tree; emits `IndexTreeConfirmed` |
@@ -341,7 +343,7 @@ Read models, not use cases; they don't load aggregates.
 | `PipelineStatus` | Page versions per state per upload and source document; failures with reasons; paused sources; AI cost so far |
 | `ReviewQueue(kind)` | Candidates (Gate 1), anchors and link sets (light), questions (Gate 2 full), sampled questions, problem reports |
 | `PageNumberQueue`, `UnplacedQueue`, `RephotoQueue` | Curator work queues |
-| `Coverage(sourceDocument)` | Pages uploaded / flagged / extracted, facts approved, questions generated / live, **facts with no live question anchored in this source**, unplaced pages (AC-C6) |
+| `Coverage(sourceDocument)` | Filterable by series. Pages uploaded / flagged / extracted, facts approved, questions generated / live, **facts with no live question anchored in this source**, unplaced pages (AC-C6) |
 | `SpotCheckErrorRate` | Error rate of auto-approved items per textbook and item kind, from spot checks |
 | `BrandContent(brand)` | Sources licensed to a brand |
 | `ExhibitsNeedingAlternatives` | Exhibits from closed sources linked to live facts, without an open alternative |
@@ -468,6 +470,7 @@ plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images,
 | O14 | Exhibit types | Diagram, table, chart/graph, map, photo, illustration, timeline, other |
 | O15 | Measuring AI quality in the pipeline | **Content AI evaluation set** with a gate on every prompt, model or pipeline change; first gold set before the first textbook; see [TESTING.md › Content AI evaluation](TESTING.md#content-ai-evaluation) |
 | O16 | Regenerating with feedback | Kept as a curator tool (**herskep met terugvoer**) for candidates, facts and questions: a new draft version of the same item, back through review; the feedback is stored and can feed the evaluation set |
+| O17 | Publisher vs series | **Series** is an entity (Platinum, Kollig, Via Afrika…); every textbook belongs to one; the publisher is not modelled. Back-office lists (sources, pipeline, review queues, spot checks, exhibits, coverage, runs) filter by series |
 
 ### Still open
 | # | Open point | Suggested direction |

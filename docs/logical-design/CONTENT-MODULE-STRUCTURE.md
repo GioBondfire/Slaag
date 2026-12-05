@@ -49,7 +49,8 @@ content/
 │
 ├── domain/                                   ← RING 1: pure; no I/O, no framework
 │   ├── sources/
-│   │   ├── source-document.ts                ← type (textbook | standard document), language, openness
+│   │   ├── series.ts                         ← series as parents know it (Platinum, Kollig…); no publisher
+│   │   ├── source-document.ts                ← type (textbook | standard document), series, language, openness
 │   │   ├── textbook.ts                       ← spans editions; main edition
 │   │   ├── index-tree.ts                     ← nodes, page ranges, standard mappings, corrections
 │   │   ├── upload.ts                         ← idempotent on (source file ID, revision); edition label
@@ -126,6 +127,7 @@ content/
 │   │
 │   ├── use-cases/
 │   │   ├── sources/
+│   │   │   ├── register-series.ts
 │   │   │   ├── register-source-document.ts
 │   │   │   ├── set-source-openness.ts
 │   │   │   ├── upload-table-of-contents.ts
@@ -262,7 +264,7 @@ content/
 
 ```
 content/
-├── sources.ts           ← source_documents, textbooks, uploads, pages, page_versions, brand_content_licences
+├── sources.ts           ← series, source_documents, textbooks, uploads, pages, page_versions, brand_content_licences
 ├── index-trees.ts       ← index_trees, index_nodes, index_node_standard_maps
 ├── standards.ts         ← standards, standard_nodes, standard_node_texts (per language)
 ├── ingestion.ts         ← ai_tasks, fact_candidates, reconciliation_proposals, pipeline_pauses

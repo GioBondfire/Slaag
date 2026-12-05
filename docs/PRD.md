@@ -187,7 +187,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 ### Content & Question Bank
 
 #### Textbooks & upload
-- [ ] AC-C1: Source documents have a **type**; "textbook" is the first. A textbook record holds title, publisher, edition/ISBN, grade, subject, language and cover image. A textbook covers all its editions; parents never choose an edition, and a materially different edition is registered as a separate textbook. Every source is marked **open** or **closed** (copyrighted).
+- [ ] AC-C1: Source documents have a **type**; "textbook" is the first. A textbook record holds title, **series**, edition/ISBN, grade, subject, language and cover image. A **series** is a named series of textbooks as parents know it (e.g. Platinum, Kollig, Via Afrika); every textbook belongs to one, and back-office lists can be filtered by series. The publisher is not recorded. A textbook covers all its editions; parents never choose an edition, and a materially different edition is registered as a separate textbook. Every source is marked **open** or **closed** (copyrighted).
 - [ ] AC-C2: The curator uploads a photo PDF of the textbook's **table of contents**. Slaag proposes the textbook's **index tree** (term > topic > subtopic, with page ranges) and a suggested **mapping to the standard(s)** it follows (CAPS first) for each node, down to each standard's mapping depth; a person confirms or corrects it once. Uploads don't wait for this: pages are read and extracted before the tree is confirmed, and facts can be approved and go live (found by page range) before it is. Once the tree is confirmed, or later corrected, pages and their facts' anchors are placed in it automatically, splitting a page where a subtopic heading starts mid-page; unclear cases go to a curator.
 - [ ] AC-C3: The curator uploads **PDFs of phone photos** (no text layer) and tags each upload with **grade** and **textbook**, plus optional **section and page range(s)** and an optional **edition label** (staff only; parents never choose an edition). Parents' page ranges refer to the textbook's main edition. Pages are placed in the textbook's index tree automatically. Reading, quality checks, extraction and matching to existing facts run **automatically** after upload, up to Gate 1.
 - [ ] AC-C4: Each page is read by OCR (Afrikaans and English) and kept linked to its page image. Pages that read poorly (blur, skew, glare, cut-off text) are **flagged for re-photographing**. A photo of two facing pages is split into two pages; a page whose printed page number can't be read goes to a curator to assign it. A fact may run across two consecutive pages.
@@ -420,7 +420,8 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | Subscription | core domain | brand, account flat fee, current fee, status (active/overdue/suspended/cancelling/cancelled/deleted), billing day = 2, pro-rata first charge, cancellation reason, status history | belongs to BrandMembership (one per brand); billed through PayFast |
 | PayFast | external system | token, subscription status (active, paused, cancelled), next run date and collections completed (read by Slaag after each billing date), card-update page, notifications (ITN) for payments and cancellations | processes Subscription payments (web only); notifies Slaag of payments and cancellations; Slaag checks subscription status for failures |
 | Subject | supporting | name, grade, active flag | Child activates Subject with one Textbook |
-| SourceDocument (Textbook) | core domain | type (textbook first), title, publisher, edition/ISBN, grade, subject, language, cover | has IndexNodes, Uploads, Pages |
+| Series | supporting | name as parents know it (e.g. Platinum, Kollig, Via Afrika), logo, notes | has Textbooks |
+| SourceDocument (Textbook) | core domain | type (textbook first), title, series, edition/ISBN, grade, subject, language, cover | belongs to a Series (textbooks); has IndexNodes, Uploads, Pages |
 | IndexNode | core domain | level (term/topic/subtopic), title, page range | belongs to SourceDocument (primary index tree); maps to CAPSNode |
 | CAPSNode | supporting | grade, subject, term, topic, subtopic | cross-referenced by IndexNodes and Facts |
 | Upload | supporting | PDF, grade, textbook, section, page ranges, uploaded by | produces Pages |
@@ -509,6 +510,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-11-24 | **Teacher as future scope:** "teacher" is reserved for the deferred schools/teachers segment, including teaching-assistance features for teachers; moderators work in Prep (Scope table). |
 | 2026-11-24 | **Content AI evaluation:** evaluation set and gate for every AI step in the content pipeline (AC-C36). |
 | 2026-11-24 | **Regenerate with feedback** kept as a curator tool (AC-C37). |
+| 2026-12-03 | **Series instead of publisher:** textbooks belong to a series (Platinum, Kollig, Via Afrika…); the publisher is no longer recorded; back-office lists filter by series (AC-C1; Ontology). |
 
 ## Interview Transcript
 <details>
