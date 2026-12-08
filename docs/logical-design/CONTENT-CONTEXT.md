@@ -476,3 +476,4 @@ plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images,
 | # | Open point | Suggested direction |
 |---|---|---|
 | O13 | Withdrawing a textbook (legal request) | Parked until needed |
+| O18 | Series-specific ingestion and evaluation prompts (different layouts per series, e.g. where keywords appear) | Future consideration, not decided: revisit once ingestion quality is tested across several series (ARCHITECTURE.md Debt Ledger D10) |
