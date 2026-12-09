@@ -207,6 +207,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Preference:** matched
 - **Alternatives rejected:** Prisma — further from SQL, heavier runtime.
 - **Consequence:** migrations follow expand/contract so older Android releases keep working within a mobile API version.
+- **Schemas:** one PostgreSQL schema per bounded context (`content`, `prep`, `family`, `identity`, …), plus `shared` (outbox) and `pgboss` (pg-boss's `schema` option); tables declared with Drizzle `pgSchema`, so names are schema-qualified with no prefixes; Better Auth's tables are defined in the `identity` schema. One database user for the app today; a role per context is created for later database-level enforcement ([ARCHITECTURE.md › Data & Consistency Decisions](logical-design/ARCHITECTURE.md#data--consistency-decisions)).
 - **Status:** decided
 
 #### Source document repository

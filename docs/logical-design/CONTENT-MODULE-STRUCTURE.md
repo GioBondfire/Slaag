@@ -304,6 +304,8 @@ Reading (queries):
 
 ## `packages/db/src/schema/content/`
 
+All of these tables live in the PostgreSQL schema **`content`** (declared once with Drizzle `pgSchema("content")`), so they are written `content.facts`, `content.source_anchors` and so on, with no prefix. The files split the tables by module for readability; they are one schema. The outbox and pg-boss tables are in `packages/db/src/schema/shared/` (schemas `shared` and `pgboss`).
+
 ```
 content/
 ├── sources.ts           ← series, source_documents, textbooks, uploads, pages, page_versions, brand_content_licences
