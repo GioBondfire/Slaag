@@ -415,10 +415,16 @@ evals/content/
 
 ```
 src/
-├── main.ts              ← starts the job service and the outbox relay; registers handlers from all contexts
-├── composition.ts       ← composition root: the same createContentApplication(adapters) as the back office
-└── register-content.ts  ← wires content/adapters/inbound/jobs and event-handlers to the queue and outbox
+├── main.ts              ← starts the job service and the outbox relay; calls each context's register()
+├── composition.ts       ← composition root (shared by all contexts in this process): the same
+│                          createContentApplication(adapters) as the back office, plus the other contexts'
+├── content/
+│   └── register.ts      ← wires content/adapters/inbound/jobs and event-handlers to the queue and outbox
+├── prep/
+│   └── register.ts      ← Prep's jobs and handlers (same pattern)
+└── …/register.ts        ← one folder per context that has background work
 ```
+One folder per context, matching `apps/backoffice/src/server/content/`: a context's background wiring is found in one place, and adding or removing a context touches only its folder and one line in `main.ts`.
 
 ## `packages/core/src/shared/` (used by every context)
 
