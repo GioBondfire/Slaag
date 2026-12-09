@@ -312,7 +312,7 @@ All of these tables live in the PostgreSQL schema **`content`** (declared once w
 2. **Catalogue snapshots:** ready-made `LiveQuestion` and `FactRef` per live item, so `sessionBundle` is one indexed read with no joins; rebuildable.
 3. **AI records:** raw outputs, proposal details, provenance details and eval scores; fields that are filtered (provider, model, cost, task kind) stay columns.
 
-Each `jsonb` value carries a format version and is validated with Zod in the repository mapper on write and read; a format change is upgraded in the mapper or by a data migration. The outbox and pg-boss tables are in `packages/db/src/schema/shared/` (schemas `shared` and `pgboss`).
+Each `jsonb` value carries a format version and is validated with Zod in the repository mapper on write and read; a format change is upgraded in the mapper or by a data migration. The outbox and usage-limits tables are in `packages/db/src/schema/system/` (schema `system`); pg-boss manages its own tables in schema `pgboss`.
 
 ```
 content/
@@ -450,9 +450,11 @@ shared/
                                    JobQueue and a fixed Clock for tests; same contract suites as the real ones
 ```
 
-`DrizzleUnitOfWork` needs each context's repository classes to build them on the transaction. It receives them from the composition root (for example `{ content: contentRepositories, prep: prepRepositories }`) rather than importing the contexts, so `shared/` still depends on no context. The outbox and pg-boss tables live in `packages/db/src/schema/shared/`.
+`DrizzleUnitOfWork` needs each context's repository classes to build them on the transaction. It receives them from the composition root (for example `{ content: contentRepositories, prep: prepRepositories }`) rather than importing the contexts, so `shared/` still depends on no context. The outbox table lives in the `system` schema (`packages/db/src/schema/system/`); pg-boss's tables in `pgboss`.
 
 ## `packages/core/src/usage-limits/` (generic module, for reference)
+
+Its tables (counters, overrides, flags) live in the `system` schema.
 
 ```
 usage-limits/
