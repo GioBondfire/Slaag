@@ -306,21 +306,27 @@ Reading (queries):
 
 All of these tables live in the PostgreSQL schema **`content`** (declared once with Drizzle `pgSchema("content")`), so they are written `content.facts`, `content.source_anchors` and so on, with no prefix. The files split the tables by module for readability; they are one schema.
 
-**Relational spine, JSONB bodies.** Columns hold everything that is filtered, joined, constrained or updated on its own: IDs, states, availability, version counters, who and when, and the links between items (anchor → fact, question → anchors, fact → page). Each version's **body**, which is always read and written whole, is one `jsonb` column: a fact core's statement, paraphrases and key terms; an anchor's verbatim text, region and importance; a link set's links; a question's prompt, options, model answer and rubric. The live catalogue stores ready-made `LiveQuestion` and `FactRef` snapshots as `jsonb`, so `sessionBundle` is one indexed read with no joins. Every body carries a `bodyVersion` and is validated with Zod in the repository mapper on write and read; a body format change is upgraded in the mapper or by a data migration. A field needed for search (fact key terms for the reconciliation shortlist) gets a generated, indexed column. The outbox and pg-boss tables are in `packages/db/src/schema/shared/` (schemas `shared` and `pgboss`).
+**Relational by default; JSONB in three places.** Fact cores, anchors and links are fully relational: typed columns, `text[]` for paraphrases and key terms, and one row per link so a merge can find every link pointing at a fact and liveness can check both ends. `jsonb` is used only where the shape varies by type, the data is a read-model snapshot, or it is an AI record:
+1. **Question bodies:** prompt, options, model answer and rubric (rubric format v1), whose shape differs by question type and which are always read whole.
+2. **Catalogue snapshots:** ready-made `LiveQuestion` and `FactRef` per live item, so `sessionBundle` is one indexed read with no joins; rebuildable.
+3. **AI records:** raw outputs, proposal details, provenance details and eval scores; fields that are filtered (provider, model, cost, task kind) stay columns.
+
+Each `jsonb` value carries a format version and is validated with Zod in the repository mapper on write and read; a format change is upgraded in the mapper or by a data migration. The outbox and pg-boss tables are in `packages/db/src/schema/shared/` (schemas `shared` and `pgboss`).
 
 ```
 content/
 ├── sources.ts           ← series, source_documents, textbooks, uploads, pages, page_versions, brand_content_licences
 ├── index-trees.ts       ← index_trees, index_nodes, index_node_standard_maps
 ├── standards.ts         ← standards, standard_nodes, standard_node_texts (per language), standard_node_candidates
-├── ingestion.ts         ← ai_tasks (provenance columns; output as jsonb), fact_candidates (body jsonb),
-│                          reconciliation_proposals (detail jsonb), pipeline_pauses
+├── ingestion.ts         ← ai_tasks (provenance columns; output as jsonb), fact_candidates,
+│                          reconciliation_proposals (AI detail as jsonb), pipeline_pauses
 ├── ai-routing.ts        ← ai_routes (per task kind: route + shadow route and rate), shadow_results,
 │                          eval_runs (route, task kind, scores, cost; written by evals/content)
-├── facts.ts             ← facts, fact_core_versions (body jsonb: statement, paraphrases, key terms;
-│                          + generated search column for key-term matching), fact_lineage,
-│                          source_anchors, anchor_versions (body jsonb), fact_link_sets,
-│                          link_set_versions (body jsonb: the links), exhibits, exhibit_alternatives
+├── facts.ts             ← facts, fact_core_versions (statement; paraphrases and key terms as text[],
+│                          key terms indexed for matching), fact_lineage, source_anchors,
+│                          anchor_versions (verbatim, region, tier, weight as columns), fact_link_sets,
+│                          link_set_versions, fact_links (one row per link; indexed both ends),
+│                          exhibits, exhibit_alternatives
 ├── questions.ts         ← questions, question_versions (body jsonb: prompt, options, model answer,
 │                          rubric v1), generation_runs (options and counts as jsonb)
 ├── review.ts            ← holds, review_batches, spot_checks, problem_reports, transition_log
