@@ -124,7 +124,11 @@ content/
 │   │   ├── content-ai.ts                     ← submit(task, urgency) / collect(); task kinds
 │   │   ├── source-repository.ts              ← fetch(fileId, revision)
 │   │   ├── media-store.ts                    ← put, urlFor(ref, audience)
-│   │   ├── repositories.ts                   ← one interface per aggregate, optimistic version checks
+│   │   ├── repositories.ts                   ← WRITE side: one interface per aggregate (load, save with
+│   │   │                                       optimistic version check, nextId); domain types only
+│   │   ├── read-models.ts                    ← READ side: one read port per query service, returning flat,
+│   │   │                                       screen-shaped rows (e.g. ReviewQueueReads, CoverageReads,
+│   │   │                                       PipelineStatusReads, CatalogueReads); no aggregates, no domain
 │   │   └── (JobQueue, EventPublisher, Clock come from shared/)
 │   │
 │   ├── use-cases/
@@ -211,7 +215,8 @@ content/
 │   │       ├── update-live-catalogue.ts      ← recalculates liveness of an item and its dependants
 │   │       └── rebuild-live-catalogue.ts
 │   │
-│   └── queries/                              ← back-office read models (no aggregates loaded)
+│   └── queries/                              ← back-office read models (no aggregates loaded); each calls
+│                                               its read port in ports/read-models.ts
 │       ├── pipeline-status.ts
 │       ├── review-queue.ts
 │       ├── work-queues.ts                    ← page number, unplaced, re-photograph
@@ -258,9 +263,26 @@ content/
         ├── google-drive-source-repository.ts
         ├── r2-media-store.ts
         ├── drizzle-repositories/             ← one file per aggregate repository
-        ├── drizzle-queries/                  ← read-model queries for application/queries
+        ├── drizzle-queries/                  ← implement ports/read-models.ts (SQL with joins, flat rows)
         └── fakes/                            ← in-memory fakes; same contract suites as the real adapters
 ```
+
+### Writing and reading, and who imports whom
+
+```
+Writing (use cases):
+  use case ──load──▶ Facts port (ports/repositories.ts) ◀─implements── DrizzleFacts (drizzle-repositories/) ──▶ @slaag/db tables
+     ├──▶ Fact.merge(…)        domain: pure rules, in memory, no notion of storage
+     └──save──▶ Facts port
+
+Reading (queries):
+  query ──▶ ReviewQueueReads port (ports/read-models.ts) ◀─implements── drizzle-queries/ ──▶ @slaag/db tables
+```
+
+- The use case **orchestrates**: load through a repository port → call the domain → save through the port and publish events, in one transaction. The domain never calls a port.
+- Queries skip the domain: a read port returns screen-shaped rows directly.
+- **Imports point inward only.** `drizzle-repositories/` and `drizzle-queries/` import the port interfaces (to implement them) and `@slaag/db`. Nothing in `application/` or `domain/` imports an adapter or `@slaag/db`. Each app's composition root creates the concrete adapters and hands them to the use cases and queries; tests hand in the in-memory fakes.
+- **One repository per aggregate:** an aggregate is the unit that is loaded, checked and saved as a whole (its invariants hold inside it; its version number guards concurrent edits). Other aggregates are referenced by ID only.
 
 ## `packages/db/src/schema/content/`
 

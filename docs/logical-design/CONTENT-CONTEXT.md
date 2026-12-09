@@ -336,7 +336,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `RecordSpotCheck` | Curator | Pass / fail (with edits); updates the measured error rate per textbook and item kind |
 
 ### 6.12 Query services (back office reads)
-Read models, not use cases; they don't load aggregates.
+Read models, not use cases; they don't load aggregates or call the domain. Each calls its read port (section 7).
 
 | Query | Shows |
 |---|---|
@@ -366,6 +366,7 @@ Read models, not use cases; they don't load aggregates.
 | `ContentAI` | `submit(task, urgency) → TaskRef`; `collect() → [(TaskRef, Done(result) \| Failed(reason))]`; tasks: `IndexProposal`, `PageReading`, `CandidateExtraction`, `MatchJudgement`, `QuestionGeneration`, `ModelAnswerCheck`, `DuplicateQuestionCheck`, `StandardExtraction`, `StandardNodeMatch`, `AiReview`, `Regeneration` | Full + anti-corruption |
 | `SourceRepository` | `fetch(fileId, revision) → document`; `revisionOf(fileId)` | Full |
 | `MediaStore` | `put(content) → contentHashedRef`; `urlFor(ref, audience)`; crop storage | Partial |
+| Read ports (query services) | One per query service, returning flat, screen-shaped rows; no aggregates or domain: `PipelineStatusReads`, `ReviewQueueReads`, `WorkQueueReads`, `CoverageReads`, `SpotCheckReads`, `RunLogReads`, `ItemHistoryReads`, `TraceabilityReads`, `BrandContentReads`, `ExhibitReads`, `CatalogueReads` (resolveScope, sessionBundle, lineage) | Full |
 | Repositories | One per aggregate: `SourceDocuments`, `IndexTrees`, `Uploads`, `Pages`, `FactCandidates`, `Facts`, `SourceAnchors`, `FactLinkSets`, `Questions`, `GenerationRuns`, `ReviewBatches`, `ProblemReports`; each with optimistic version checks | Full |
 | `JobQueue` | `enqueue(job, key)`, `schedule(job, when)`; idempotency key per job | Shared job service |
 | `EventPublisher` | `publish(event)` inside the same transaction (outbox) | Shared |
