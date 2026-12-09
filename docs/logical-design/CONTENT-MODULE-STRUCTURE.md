@@ -77,7 +77,9 @@ content/
 │   │   ├── reconciliation-order.ts           ← shortlist: old page anchors → same standard node → key-term trim
 │   │   ├── retry-policy.ts                   ← free steps auto; transient AI auto; charged bad output manual; pause
 │   │   ├── importance-proposal-policy.ts     ← textbook signal → proposed tier + weight
-│   │   ├── provenance.ts                     ← model, prompt version, cost, attempt
+│   │   ├── provenance.ts                     ← provider, model, prompt version, route, cost, attempt
+│   │   ├── ai-routing-table.ts               ← task kind → route (provider, model, prompt version) + optional
+│   │   │                                       shadow route and rate; a route must have a passing eval run
 │   │   └── *.test.ts
 │   │
 │   ├── facts/                                ← CORE DOMAIN
@@ -158,6 +160,9 @@ content/
 │   │   │   ├── record-page-reading.ts        ← quality policy; exhibits recorded
 │   │   │   ├── collect-ai-results.ts
 │   │   │   ├── retry-failed-step.ts          ← shows estimated cost for manual retries
+│   │   │   ├── set-ai-route.ts               ← system administrator; refused without a passing eval run
+│   │   │   ├── set-shadow-route.ts           ← system administrator; challenger route + sample rate (default 0%)
+│   │   │   └── record-shadow-result.ts       ← stores a challenger's output beside the champion's; never applied
 │   │   │   ├── pause-source-pipeline.ts
 │   │   │   └── resume-source-pipeline.ts
 │   │   ├── placement/
@@ -223,6 +228,7 @@ content/
 │       ├── work-queues.ts                    ← page number, unplaced, re-photograph
 │       ├── coverage.ts
 │       ├── spot-check-error-rate.ts
+│       ├── provider-comparison.ts            ← per task kind and route: eval scores, shadow agreement, cost
 │       ├── generation-run-log.ts
 │       ├── item-history.ts
 │       ├── traceability.ts
@@ -245,25 +251,36 @@ content/
     │       └── on-catalogue-change.ts        ← UpdateLiveCatalogue (held, released, retired, licence, exhibit)
     │
     └── outbound/
-        ├── anthropic-content-ai/             ← ContentAI: batch vs real time, prompt caching, translation
-        │   ├── anthropic-content-ai.ts
-        │   ├── prompts/                      ← versioned prompt files per task kind
-        │   │   ├── page-reading.v1.md
-        │   │   ├── candidate-extraction.v1.md
-        │   │   ├── match-judgement.v1.md
-        │   │   ├── index-proposal.v1.md
-        │   │   ├── standard-extraction.v1.md
-        │   │   ├── standard-node-match.v1.md
-        │   │   ├── question-generation.v1.md
-        │   │   ├── model-answer-check.v1.md
-        │   │   ├── duplicate-question-check.v1.md
-        │   │   ├── ai-review.v1.md
-        │   │   └── regeneration.v1.md
-        │   ├── translate.ts                  ← provider output → Content draft types (anti-corruption)
-        │   └── anthropic-content-ai.contract.test.ts
+        ├── content-ai/                       ← ContentAI, provider-neutral from the start
+        │   ├── routing-content-ai.ts         ← implements ContentAI; routes each task kind to its route
+        │   │                                   (provider, model, prompt version) from the AI routing table;
+        │   │                                   optional shadow route; tickets carry the provider for collect()
+        │   ├── task-schemas/                 ← ONE output schema per task kind, shared by every provider
+        │   │   └── page-reading.schema.ts, candidate-extraction.schema.ts, …
+        │   ├── pricing.ts                    ← price per model (input, output, cached, batch) → cost in USD
+        │   ├── content-ai.contract.test.ts   ← one suite, run against every provider adapter and the fake
+        │   ├── anthropic/                    ← one folder per provider, same shape
+        │   │   ├── anthropic-content-ai.ts   ← batch vs real time, prompt caching, Anthropic payloads
+        │   │   ├── prompts/                  ← versioned prompt files per task kind, tuned for this provider
+        │   │   │   ├── page-reading.v1.md
+        │   │   │   ├── candidate-extraction.v1.md
+        │   │   │   ├── match-judgement.v1.md
+        │   │   │   ├── index-proposal.v1.md
+        │   │   │   ├── standard-extraction.v1.md
+        │   │   │   ├── standard-node-match.v1.md
+        │   │   │   ├── question-generation.v1.md
+        │   │   │   ├── model-answer-check.v1.md
+        │   │   │   ├── duplicate-question-check.v1.md
+        │   │   │   ├── ai-review.v1.md
+        │   │   │   └── regeneration.v1.md
+        │   │   └── translate.ts              ← Anthropic output → task schema → Content draft types (anti-corruption)
+        │   └── <provider>/                   ← e.g. openai/, google/: added when a provider is tested;
+        │                                       own adapter, prompts/ and translate.ts; no batch API → real time
         ├── google-drive-source-repository.ts
         ├── r2-media-store.ts
         ├── drizzle-repositories/             ← one file per aggregate repository
+        │   └── index.ts                      ← contentRepositories(tx): builds Content's repositories on one
+        │                                       transaction; the composition root hands it to DrizzleUnitOfWork
         ├── drizzle-queries/                  ← implement ports/read-models.ts (SQL with joins, flat rows)
         └── fakes/                            ← in-memory fakes; same contract suites as the real adapters
 ```
@@ -316,7 +333,7 @@ export const mergeFactsFn = createServerFn({ method: "POST" })
   });
 ```
 
-`server/composition.ts` builds `deps` once at startup: the outbound adapters (`DrizzleUnitOfWork`, `AnthropicContentAI`, R2, Drive, clock), and `deps.content`, Content's use cases and queries bound to those adapters (`createContentApplication(adapters)`, exported by `packages/core/src/content`). Splitting Content into its own service later would replace `createContentApplication(adapters)` with `new ContentClient(url)` here and nowhere else.
+`server/composition.ts` builds `deps` once at startup: the outbound adapters (`DrizzleUnitOfWork` given `contentRepositories`, `RoutingContentAI` holding one adapter per configured provider, R2, Drive, clock), and `deps.content`, Content's use cases and queries bound to those adapters (`createContentApplication(adapters)`, exported by `packages/core/src/content`). Splitting Content into its own service later would replace `createContentApplication(adapters)` with `new ContentClient(url)` here and nowhere else.
 
 ```
 src/

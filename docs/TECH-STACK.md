@@ -103,6 +103,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Shared | Design tokens & brand theming | `packages/brands/<brand>.json` → generated Compose theme per flavor + seeded brand record driving the Mantine theme | decided |
 | Integrations | AI: page reading ◆ | PDFs directly to Claude Sonnet 5.5 (`claude-sonnet-5-5`); Batch API for production runs, real-time for urgent ingestion | decided |
 | Integrations | AI: content pipeline ◆ | Claude Opus 5.5 (`claude-opus-5-5`) via Batch API; real-time for curator-initiated runs | decided |
+| Integrations | AI: content providers | Multi-provider behind one `ContentAI` routing adapter; route per task kind (provider, model, prompt version) set by a system administrator, only to configurations that passed the Content AI evaluation; optional shadow sampling to compare providers on real pages. Anthropic is the initial route for every task; other providers are added as they are evaluated, each first added to the processor list | decided |
 | Integrations | AI: grader | Claude Haiku 5.5 (`claude-haiku-5-5`) primary, Claude Sonnet 5.5 (`claude-sonnet-5-5`) escalation, real-time | decided |
 | Integrations | Transactional email | Amazon SES (EU region) + React Email templates rendered in pg-boss jobs; per-brand verified domains | decided |
 | Integrations | Payments | PayFast (fixed by PRD) | decided |

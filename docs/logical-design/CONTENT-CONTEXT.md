@@ -104,6 +104,7 @@ VersionedItem<T>
 | **Question** = `VersionedItem<QuestionContent>` | `QuestionId` | Type, difficulty, fact IDs, **anchor IDs** (all in one source document), basis (paraphrase / anchor verbatim), prompt and options, model answer (citing facts), rubric (catalogue format), diagram crop | Can't be approved without model answer and rubric, versioned together; live only while its own version, its facts' cores and its anchors are live; ≥3 open problem reports → hold |
 | **GenerationRun** | `GenerationRunId` | Curator, fact selection, mode (generate more / regenerate), options, urgency, per-source counts, provenance, cost | Started only by a curator; only approved facts with live anchors are generated from |
 | **ReviewBatch** | (generation run, source document) | Mechanical questions of that run and source; sample; sample verdicts | ~10% sample, ≥95% pass → all approved; otherwise the whole batch goes to full review; none live before it passes |
+| **AiRoutingTable** | one per environment | For each AI task kind: the route (provider, model, prompt version), optional shadow route and sample rate | A route or shadow route can only be set to a configuration with a passing eval run for that task kind; changes apply to new submissions only (in-flight tasks finish on the route that started them) |
 | **ProblemReport** | `ProblemReportId` | Question + version, reporter role, reason, status | ≥3 open reports on one question place a hold; resolving the review releases it |
 
 ### 4.2 Value objects
@@ -127,7 +128,8 @@ VersionedItem<T>
 | `HoldReason` | Problem reports · material edit awaiting Gate 2 |
 | `QuestionType`, `Difficulty`, `Basis` | Question kind; easy / medium / hard; paraphrase or anchor verbatim |
 | `ModelAnswer`, `Rubric` | Answer citing source facts; rubric in **format version 1** of the catalogue contract: key points with weights and required flags, correct/partial thresholds, misconceptions, never-correct answers, and mechanical variants ([ARCHITECTURE.md › rubric format](ARCHITECTURE.md#content-rubric-format-catalogue-contract-format-version-1)) |
-| `Provenance` | Model, prompt version, cost, time, attempt |
+| `Provenance` | Provider, model, prompt version, route (champion or shadow), cost, time, attempt |
+| `AiRoute` | Provider, model, prompt version |
 | `QualityResult` | Readable, or flagged with reasons (blur, skew, glare, cut-off) |
 
 ### 4.3 Domain policies and rules
@@ -335,6 +337,9 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `RecordAiReview` | Job (AI result) | Confident → approves (auto-approval logged as AI); doubtful → curator queue with reasons |
 | `DrawSpotCheckSample` | Scheduled job | Samples auto-approved items at the configured rate into the curator's spot-check queue |
 | `AddToEvalSet` | Curator | Adds a production item (an edit, rejection or spot-check result, with its input) to the Content AI evaluation set, tagged with the error type ([TESTING.md › Content AI evaluation](TESTING.md#content-ai-evaluation)) |
+| `SetAiRoute` | System administrator | Points a task kind at a route (provider, model, prompt version); refused unless that route has a passing eval run for the task kind |
+| `SetShadowRoute` | System administrator | A challenger route and sample rate (default 0%) for a task kind; a sample of real tasks is also sent to the challenger |
+| `RecordShadowResult` | Job (AI result) | Stores the challenger's output beside the champion's for comparison; never applied to content |
 | `RecordSpotCheck` | Curator | Pass / fail (with edits); updates the measured error rate per textbook and item kind |
 
 ### 6.12 Query services (back office reads)
@@ -346,6 +351,7 @@ Read models, not use cases; they don't load aggregates or call the domain. Each 
 | `ReviewQueue(kind)` | Candidates (Gate 1), anchors and link sets (light), questions (Gate 2 full), sampled questions, problem reports |
 | `PageNumberQueue`, `UnplacedQueue`, `RephotoQueue` | Curator work queues |
 | `Coverage(sourceDocument)` | Filterable by series. Pages uploaded / flagged / extracted, facts approved, questions generated / live, **facts with no live question anchored in this source**, unplaced pages (AC-C6) |
+| `ProviderComparison` | Per task kind and route: eval scores, cost per page or per question, shadow agreement with the champion and with curator decisions |
 | `SpotCheckErrorRate` | Error rate of auto-approved items per textbook and item kind, from spot checks |
 | `BrandContent(brand)` | Sources licensed to a brand |
 | `ExhibitsNeedingAlternatives` | Exhibits from closed sources linked to live facts, without an open alternative |
@@ -365,7 +371,7 @@ Read models, not use cases; they don't load aggregates or call the domain. Each 
 
 | Port | Operations (in short) | Boundary ([ARCHITECTURE.md › Boundary map](ARCHITECTURE.md#boundary-map)) |
 |---|---|---|
-| `ContentAI` | `submit(task, urgency) → TaskRef`; `collect() → [(TaskRef, Done(result) \| Failed(reason))]`; tasks: `IndexProposal`, `PageReading`, `CandidateExtraction`, `MatchJudgement`, `QuestionGeneration`, `ModelAnswerCheck`, `DuplicateQuestionCheck`, `StandardExtraction`, `StandardNodeMatch`, `AiReview`, `Regeneration` | Full + anti-corruption |
+| `ContentAI` | `submit(task, urgency) → TaskRef`; `collect() → [(TaskRef, Done(result) \| Failed(reason))]`; tasks: `IndexProposal`, `PageReading`, `CandidateExtraction`, `MatchJudgement`, `QuestionGeneration`, `ModelAnswerCheck`, `DuplicateQuestionCheck`, `StandardExtraction`, `StandardNodeMatch`, `AiReview`, `Regeneration`. Provider-neutral: the adapter routes each task kind to its configured provider | Full + anti-corruption |
 | `SourceRepository` | `fetch(fileId, revision) → document`; `revisionOf(fileId)` | Full |
 | `MediaStore` | `put(content) → contentHashedRef`; `urlFor(ref, audience)`; crop storage | Partial |
 | Read ports (query services) | One per query service, returning flat, screen-shaped rows; no aggregates or domain: `PipelineStatusReads`, `ReviewQueueReads`, `WorkQueueReads`, `CoverageReads`, `SpotCheckReads`, `RunLogReads`, `ItemHistoryReads`, `TraceabilityReads`, `BrandContentReads`, `ExhibitReads`, `CatalogueReads` (resolveScope, sessionBundle, lineage) | Full |
@@ -395,7 +401,7 @@ Each one translates input, **authenticates** (resolves the request context: acto
 
 | Port | Adapter role | Current choice ([TECH-STACK.md](../TECH-STACK.md)) |
 |---|---|---|
-| `ContentAI` | AI document reading and generation provider, batch and real time | Claude Sonnet 5.5 (page reading), Claude Opus 5.5 (extraction, matching, generation); Batch API for large runs |
+| `ContentAI` | **Routing adapter** over one adapter per provider (same task schemas, own prompts and translation); batch where the provider offers it, real time otherwise | Anthropic initially: Claude Sonnet 5.5 (page reading), Claude Opus 5.5 (extraction, generation), Claude Haiku 5.5 (matching, duplicate checks); other providers added for evaluation and routed per task kind |
 | `SourceRepository` | Source document repository | Google Drive (Shared Drive), service account |
 | `MediaStore` | Object storage + CDN | Cloudflare R2 + CDN |
 | Repositories, projection | System of record | PostgreSQL |
