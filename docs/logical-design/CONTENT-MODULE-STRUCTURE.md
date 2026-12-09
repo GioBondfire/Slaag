@@ -10,6 +10,7 @@ The planned source layout for the Content context, file by file. It follows the 
 - **Inbound adapters are one thin step:** validate input, **authenticate** (resolve the request context: who is calling, with which role), call one use case or query, present the result.
 - **Use cases authorise.** Each use case receives the actor and enforces its own permission rule (e.g. only a system administrator may grant a brand licence; only curators may approve). The rule lives once, next to the operation, and holds however the use case is called: server function, REST route, job or script.
 - **Framework-bound inbound adapters live in the app; framework-free ones live with the context.** TanStack Start server functions only work inside the app that serves them, so they sit in `apps/backoffice`; `packages/core` stays free of the framework (TECH-STACK.md). Job and event handlers use only the framework-free job service, so they sit in `content/adapters/inbound/` and `apps/worker` registers them.
+- **Inbound adapters receive the use cases they call through the composition root, never by importing them.** A server function or handler calls `deps.content.mergeFacts(...)`, where `deps.content` is an object of Content's use cases and queries, handed in at startup exactly like the ports. Today the composition root fills it with the in-process use cases. If Content is ever split into its own service, it fills it with a `ContentClient` of the same shape that calls that service over HTTP; only the composition root changes, not the ~75 server functions.
 - **Provider IDs, prompts and payload formats live only in outbound adapters.**
 - **Tests sit next to what they test** (`*.test.ts`); adapter contract suites run against both the fake and the real adapter.
 
@@ -36,7 +37,7 @@ slaag/
 
 ```
 content/
-├── index.ts                                  ← re-exports public/ only
+├── index.ts                                  ← re-exports public/, plus createContentApplication(adapters) for composition roots
 │
 ├── public/                                   ← PUBLISHED INTERFACE (the only import path for other contexts)
 │   ├── content-catalogue.ts                  ← ContentCatalogue: resolveScope, sessionBundle, lineage, reportProblem
@@ -303,10 +304,23 @@ migrations/              ← Drizzle Kit SQL, version-controlled (shared folder 
 
 ## `apps/backoffice/src/` (curator and administrator inbound adapters)
 
-Server functions are here rather than in `packages/core` because they are bound to TanStack Start (the app's build turns each into an RPC endpoint). Each one authenticates the staff user, passes the actor to one use case or query, and returns the result; it holds no permission rules of its own.
+Server functions are here rather than in `packages/core` because they are bound to TanStack Start (the app's build turns each into an RPC endpoint). Each one authenticates the staff user, passes the actor to one use case or query, and returns the result; it holds no permission rules of its own. It reaches the use case through `deps.content`, never by importing it:
+
+```ts
+// apps/backoffice/src/server/content/facts.functions.ts
+export const mergeFactsFn = createServerFn({ method: "POST" })
+  .validator(MergeFactsInput)                                  // input shape (Zod, packages/contracts)
+  .handler(async ({ data }) => {
+    const actor = await currentStaffUser();                    // authenticate
+    return deps.content.mergeFacts({ ...data, actor });        // the use case authorises and does the work
+  });
+```
+
+`server/composition.ts` builds `deps` once at startup: the outbound adapters (`DrizzleUnitOfWork`, `AnthropicContentAI`, R2, Drive, clock), and `deps.content`, Content's use cases and queries bound to those adapters (`createContentApplication(adapters)`, exported by `packages/core/src/content`). Splitting Content into its own service later would replace `createContentApplication(adapters)` with `new ContentClient(url)` here and nowhere else.
 
 ```
 src/
+├── server/composition.ts          ← composition root: outbound adapters + deps.content (use cases bound to them)
 ├── server/content/                ← server functions: one thin call per use case or query
 │   ├── sources.functions.ts
 │   ├── standards.functions.ts
@@ -354,6 +368,7 @@ evals/content/
 ```
 src/
 ├── main.ts              ← starts the job service; registers handlers from all contexts
+├── composition.ts       ← composition root: the same createContentApplication(adapters) as the back office
 └── register-content.ts  ← wires content/adapters/inbound/jobs and event-handlers to the queue and outbox
 ```
 
