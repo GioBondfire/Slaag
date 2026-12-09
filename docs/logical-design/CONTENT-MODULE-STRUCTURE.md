@@ -22,7 +22,7 @@ slaag/
 │   ├── core/src/
 │   │   ├── content/                 ← the Content context (sections below)
 │   │   ├── usage-limits/            ← generic module used by Content's callers (Prep) — see end
-│   │   └── shared/                  ← UnitOfWork, job service, outbox, clock, ids, Result types (all contexts)
+│   │   └── shared/                  ← shared ports (UnitOfWork, EventPublisher, JobQueue, Clock) and their adapters; ids, Result types — see end
 │   ├── db/src/schema/content/       ← Drizzle tables for Content (+ migrations/)
 │   └── contracts/src/content/       ← Zod schemas the back office and mobile API share (only what crosses HTTP)
 ├── apps/
@@ -371,6 +371,32 @@ src/
 ├── composition.ts       ← composition root: the same createContentApplication(adapters) as the back office
 └── register-content.ts  ← wires content/adapters/inbound/jobs and event-handlers to the queue and outbox
 ```
+
+## `packages/core/src/shared/` (used by every context)
+
+The ports every context needs, and their adapters. They are not Content's, but Content's use cases depend on them, and each app's composition root creates the adapters once and hands them to every context.
+
+```
+shared/
+├── ports/
+│   ├── unit-of-work.ts          ← UnitOfWork.run(work): repositories + EventPublisher bound to one transaction
+│   ├── event-publisher.ts       ← publish(events): written to the outbox inside the current transaction
+│   ├── job-queue.ts             ← enqueue / schedule, with a de-duplication key
+│   └── clock.ts                 ← now()
+├── kernel/                      ← IDs, Result types, Actor (user or SYSTEM), money, dates
+└── adapters/
+    ├── drizzle-unit-of-work.ts  ← opens a Drizzle transaction; builds each context's repositories on it;
+    │                              commits when work returns, rolls back if it throws
+    ├── outbox-event-publisher.ts← inserts events into the outbox table in the same transaction
+    ├── outbox-relay.ts          ← (worker) reads committed outbox rows and dispatches them to event handlers;
+    │                              at-least-once, so handlers are idempotent
+    ├── pg-boss-job-queue.ts     ← JobQueue on pg-boss (same PostgreSQL)
+    ├── system-clock.ts          ← Clock on the real time
+    └── fakes/                   ← in-memory UnitOfWork (no real transaction), recording EventPublisher,
+                                   JobQueue and a fixed Clock for tests; same contract suites as the real ones
+```
+
+`DrizzleUnitOfWork` needs each context's repository classes to build them on the transaction. It receives them from the composition root (for example `{ content: contentRepositories, prep: prepRepositories }`) rather than importing the contexts, so `shared/` still depends on no context. The outbox and pg-boss tables live in `packages/db/src/schema/shared/`.
 
 ## `packages/core/src/usage-limits/` (generic module, for reference)
 
