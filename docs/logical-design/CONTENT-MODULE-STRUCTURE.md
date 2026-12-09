@@ -356,7 +356,7 @@ export const mergeFactsFn = createServerFn({ method: "POST" })
 src/
 ├── server/composition.ts          ← composition root: outbound adapters + deps.content (use cases bound to them)
 ├── server/content/                ← server functions: one thin call per use case or query
-│   ├── sources.functions.ts
+│   ├── sources.functions.ts       ← series, textbooks, openness, index tree, standard mapping
 │   ├── standards.functions.ts
 │   ├── uploads.functions.ts
 │   ├── pipeline.functions.ts      ← status, retries, pause/resume, work queues
@@ -365,9 +365,11 @@ src/
 │   ├── exhibits.functions.ts
 │   ├── generation.functions.ts
 │   ├── licensing.functions.ts     ← brand licences (the use case allows system administrators only)
+│   ├── ai-routing.functions.ts    ← routes, shadow routes, provider comparison (system administrators)
 │   └── reports.functions.ts       ← coverage, error rate, run log, history, traceability
 └── routes/content/                ← UI (TanStack Start + Mantine)
-    ├── sources/                   ← list, detail, index tree editor, standard mapping
+    ├── sources/                   ← series list and editor; textbook list (filter by series), detail,
+    │                                index tree editor, standard mapping
     ├── standards/                 ← list, tree confirmation side by side with the PDF
     ├── uploads/                   ← upload form (edition label), pipeline status
     ├── review/                    ← side-by-side page image and candidate/anchor/question review
@@ -375,6 +377,7 @@ src/
     ├── exhibits/                  ← exhibits needing open alternatives; upload alternative
     ├── generation/                ← selection preview, run, run log
     ├── licensing/                 ← brand content licences
+    ├── ai-routing/                ← route per task kind, shadow route and rate, provider comparison
     └── reports/                   ← coverage, spot-check error rate
 ```
 
