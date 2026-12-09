@@ -405,15 +405,17 @@ evals/content/
 │   └── ai-review/          ← planted errors of known kinds
 ├── splits.json             ← tuning vs held-out cases
 ├── scorers/                ← text error rate, set matching, AI judge (with its own calibration cases)
-├── run.ts                  ← runs one task's eval against a prompt version and model; records cost
-└── results/                ← stored runs, compared with the baseline per metric
+├── run.ts                  ← runs one task's eval against one or more routes (provider, model, prompt
+│                             version) through the same provider adapters as production; records cost
+└── report.ts               ← writes each run to content.eval_runs (what SetAiRoute checks and the
+                              ProviderComparison screen shows) and compares it with the baseline per metric
 ```
 
 ## `apps/worker/src/`
 
 ```
 src/
-├── main.ts              ← starts the job service; registers handlers from all contexts
+├── main.ts              ← starts the job service and the outbox relay; registers handlers from all contexts
 ├── composition.ts       ← composition root: the same createContentApplication(adapters) as the back office
 └── register-content.ts  ← wires content/adapters/inbound/jobs and event-handlers to the queue and outbox
 ```
