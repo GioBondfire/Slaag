@@ -5,11 +5,12 @@ The planned source layout for the Content context, file by file. It follows the 
 ## Rules this layout enforces
 
 - **Dependencies point inward:** `domain` imports nothing outside `domain`; `application` imports `domain`; `adapters` import `application` and `domain`. Checked by a dependency-rule lint in CI.
-- **Only `content/public/` is visible outside the context.** Prep and Family import `@slaag/core/content` (the `public/` barrel) and nothing else from `content/`.
+- **Only `content/public/` is visible outside the context.** Prep and Account import `@slaag/core/content` (the `public/` barrel) and nothing else from `content/`.
 - **One use case per file**, named after the operation. One query service per file.
 - **Inbound adapters are one thin step:** validate input, **authenticate** (resolve the request context: who is calling, with which role), call one use case or query, present the result.
 - **Use cases authorise.** Each use case receives the actor and enforces its own permission rule (e.g. only a system administrator may grant a brand licence; only curators may approve). The rule lives once, next to the operation, and holds however the use case is called: server function, REST route, job or script.
 - **Framework-bound inbound adapters live in the app; framework-free ones live with the context.** TanStack Start server functions only work inside the app that serves them, so they sit in `apps/backoffice`; `packages/core` stays free of the framework (TECH-STACK.md). Job and event handlers use only the framework-free job service, so they sit in `content/adapters/inbound/` and `apps/worker` registers them.
+- **Each app owns its server functions.** `apps/web` (parents and children) and `apps/backoffice` (staff) never share a server function, even when both call the same use case: each app has its own authentication, its own input and output shapes and its own exposure. What is shared is the use cases (`packages/core`), the Zod input and output schemas (`packages/contracts`) and small helpers (for example error mapping). The duplication is a few lines per function.
 - **Inbound adapters receive the use cases they call through the composition root, never by importing them.** A server function or handler calls `deps.content.mergeFacts(...)`, where `deps.content` is an object of Content's use cases and queries, handed in at startup exactly like the ports. Today the composition root fills it with the in-process use cases. If Content is ever split into its own service, it fills it with a `ContentClient` of the same shape that calls that service over HTTP; only the composition root changes, not the ~75 server functions.
 - **Provider IDs, prompts and payload formats live only in outbound adapters.**
 - **Tests sit next to what they test** (`*.test.ts`); adapter contract suites run against both the fake and the real adapter.
@@ -343,18 +344,23 @@ Server functions are here rather than in `packages/core` because they are bound 
 ```ts
 // apps/backoffice/src/server/content/facts.functions.ts
 export const mergeFactsFn = createServerFn({ method: "POST" })
+  .middleware([staffAuth])                                     // authenticate: puts the staff actor on context
   .validator(MergeFactsInput)                                  // input shape (Zod, packages/contracts)
-  .handler(async ({ data }) => {
-    const actor = await currentStaffUser();                    // authenticate
-    return deps.content.mergeFacts({ ...data, actor });        // the use case authorises and does the work
-  });
+  .handler(async ({ data, context }) =>
+    deps.content.mergeFacts({ ...data, actor: context.actor }) // the use case authorises and does the work
+  );
 ```
+
+**Authentication is server-function middleware.** `server/middleware/staff-auth.ts` (TanStack Start `createMiddleware`) resolves the signed-in staff user and role once and puts the actor on the context; every staff server function attaches it. Middleware authenticates; the use case authorises.
+
+**The composition root is server-only.** TanStack Start has no convention for a composition root, so `server/composition.ts` is an ordinary module, kept out of the browser bundle (marked server-only and imported only from server functions and middleware), because it creates database connections and holds provider credentials. It builds `deps` once per server process.
 
 `server/composition.ts` builds `deps` once at startup: the outbound adapters (`DrizzleUnitOfWork` given `contentRepositories`, `RoutingContentAI` holding one adapter per configured provider, R2, Drive, clock), and `deps.content`, Content's use cases and queries bound to those adapters (`createContentApplication(adapters)`, exported by `packages/core/src/content`). Splitting Content into its own service later would replace `createContentApplication(adapters)` with `new ContentClient(url)` here and nowhere else.
 
 ```
 src/
-├── server/composition.ts          ← composition root: outbound adapters + deps.content (use cases bound to them)
+├── server/composition.ts          ← composition root (server-only): outbound adapters + deps.content
+├── server/middleware/staff-auth.ts← authenticates the staff user; actor on the server-function context
 ├── server/content/                ← server functions: one thin call per use case or query
 │   ├── sources.functions.ts       ← series, textbooks, openness, index tree, standard mapping
 │   ├── standards.functions.ts
@@ -380,6 +386,9 @@ src/
     ├── ai-routing/                ← route per task kind, shadow route and rate, provider comparison
     └── reports/                   ← coverage, spot-check error rate
 ```
+
+
+**Later: support and assurance.** When the back office supports customers (for example helping a parent recover their login), it grows beside Content: `server/support/` and `routes/support/`, calling `deps.identity` and `deps.account`, which the composition root adds with `createIdentityApplication(adapters)` and `createAccountApplication(adapters)`. The use cases live in those contexts and authorise a future staff role (for example *support agent*); every support action is audited (who, when, why), staff never see passwords, and acting as a customer is avoided or tightly limited.
 
 ## `evals/content/` (developer tool, outside the product code)
 
