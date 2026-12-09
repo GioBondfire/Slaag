@@ -308,8 +308,11 @@ Reading (queries):
 content/
 ├── sources.ts           ← series, source_documents, textbooks, uploads, pages, page_versions, brand_content_licences
 ├── index-trees.ts       ← index_trees, index_nodes, index_node_standard_maps
-├── standards.ts         ← standards, standard_nodes, standard_node_texts (per language)
-├── ingestion.ts         ← ai_tasks, fact_candidates, reconciliation_proposals, pipeline_pauses
+├── standards.ts         ← standards, standard_nodes, standard_node_texts (per language), standard_node_candidates
+├── ingestion.ts         ← ai_tasks (with provenance: provider, model, prompt version, route, cost),
+│                          fact_candidates, reconciliation_proposals, pipeline_pauses
+├── ai-routing.ts        ← ai_routes (per task kind: route + shadow route and rate), shadow_results,
+│                          eval_runs (route, task kind, scores, cost; written by evals/content)
 ├── facts.ts             ← facts, fact_core_versions, fact_lineage, source_anchors, anchor_versions,
 │                          fact_link_sets, link_set_versions, exhibits, exhibit_alternatives
 ├── questions.ts         ← questions, question_versions (model answer + rubric), generation_runs
