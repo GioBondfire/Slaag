@@ -304,22 +304,28 @@ Reading (queries):
 
 ## `packages/db/src/schema/content/`
 
-All of these tables live in the PostgreSQL schema **`content`** (declared once with Drizzle `pgSchema("content")`), so they are written `content.facts`, `content.source_anchors` and so on, with no prefix. The files split the tables by module for readability; they are one schema. The outbox and pg-boss tables are in `packages/db/src/schema/shared/` (schemas `shared` and `pgboss`).
+All of these tables live in the PostgreSQL schema **`content`** (declared once with Drizzle `pgSchema("content")`), so they are written `content.facts`, `content.source_anchors` and so on, with no prefix. The files split the tables by module for readability; they are one schema.
+
+**Relational spine, JSONB bodies.** Columns hold everything that is filtered, joined, constrained or updated on its own: IDs, states, availability, version counters, who and when, and the links between items (anchor → fact, question → anchors, fact → page). Each version's **body**, which is always read and written whole, is one `jsonb` column: a fact core's statement, paraphrases and key terms; an anchor's verbatim text, region and importance; a link set's links; a question's prompt, options, model answer and rubric. The live catalogue stores ready-made `LiveQuestion` and `FactRef` snapshots as `jsonb`, so `sessionBundle` is one indexed read with no joins. Every body carries a `bodyVersion` and is validated with Zod in the repository mapper on write and read; a body format change is upgraded in the mapper or by a data migration. A field needed for search (fact key terms for the reconciliation shortlist) gets a generated, indexed column. The outbox and pg-boss tables are in `packages/db/src/schema/shared/` (schemas `shared` and `pgboss`).
 
 ```
 content/
 ├── sources.ts           ← series, source_documents, textbooks, uploads, pages, page_versions, brand_content_licences
 ├── index-trees.ts       ← index_trees, index_nodes, index_node_standard_maps
 ├── standards.ts         ← standards, standard_nodes, standard_node_texts (per language), standard_node_candidates
-├── ingestion.ts         ← ai_tasks (with provenance: provider, model, prompt version, route, cost),
-│                          fact_candidates, reconciliation_proposals, pipeline_pauses
+├── ingestion.ts         ← ai_tasks (provenance columns; output as jsonb), fact_candidates (body jsonb),
+│                          reconciliation_proposals (detail jsonb), pipeline_pauses
 ├── ai-routing.ts        ← ai_routes (per task kind: route + shadow route and rate), shadow_results,
 │                          eval_runs (route, task kind, scores, cost; written by evals/content)
-├── facts.ts             ← facts, fact_core_versions, fact_lineage, source_anchors, anchor_versions,
-│                          fact_link_sets, link_set_versions, exhibits, exhibit_alternatives
-├── questions.ts         ← questions, question_versions (model answer + rubric), generation_runs
+├── facts.ts             ← facts, fact_core_versions (body jsonb: statement, paraphrases, key terms;
+│                          + generated search column for key-term matching), fact_lineage,
+│                          source_anchors, anchor_versions (body jsonb), fact_link_sets,
+│                          link_set_versions (body jsonb: the links), exhibits, exhibit_alternatives
+├── questions.ts         ← questions, question_versions (body jsonb: prompt, options, model answer,
+│                          rubric v1), generation_runs (options and counts as jsonb)
 ├── review.ts            ← holds, review_batches, spot_checks, problem_reports, transition_log
-├── catalogue.ts         ← live_catalogue projection tables (liveness stored)
+├── catalogue.ts         ← live catalogue projection: liveness stored, plus ready-made snapshots as jsonb
+│                          (LiveQuestion per live question, FactRef per live fact) for Prep's reads
 └── index.ts
 migrations/              ← Drizzle Kit SQL, version-controlled (shared folder for all contexts)
 ```
