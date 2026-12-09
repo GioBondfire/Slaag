@@ -7,7 +7,9 @@ The planned source layout for the Content context, file by file. It follows the 
 - **Dependencies point inward:** `domain` imports nothing outside `domain`; `application` imports `domain`; `adapters` import `application` and `domain`. Checked by a dependency-rule lint in CI.
 - **Only `content/public/` is visible outside the context.** Prep and Family import `@slaag/core/content` (the `public/` barrel) and nothing else from `content/`.
 - **One use case per file**, named after the operation. One query service per file.
-- **Inbound adapters are one thin step:** validate input, resolve the request context, call one use case or query, present the result.
+- **Inbound adapters are one thin step:** validate input, **authenticate** (resolve the request context: who is calling, with which role), call one use case or query, present the result.
+- **Use cases authorise.** Each use case receives the actor and enforces its own permission rule (e.g. only a system administrator may grant a brand licence; only curators may approve). The rule lives once, next to the operation, and holds however the use case is called: server function, REST route, job or script.
+- **Framework-bound inbound adapters live in the app; framework-free ones live with the context.** TanStack Start server functions only work inside the app that serves them, so they sit in `apps/backoffice`; `packages/core` stays free of the framework (TECH-STACK.md). Job and event handlers use only the framework-free job service, so they sit in `content/adapters/inbound/` and `apps/worker` registers them.
 - **Provider IDs, prompts and payload formats live only in outbound adapters.**
 - **Tests sit next to what they test** (`*.test.ts`); adapter contract suites run against both the fake and the real adapter.
 
@@ -19,7 +21,7 @@ slaag/
 │   ├── core/src/
 │   │   ├── content/                 ← the Content context (sections below)
 │   │   ├── usage-limits/            ← generic module used by Content's callers (Prep) — see end
-│   │   └── shared/                  ← job service, outbox, clock, ids, Result types (all contexts)
+│   │   └── shared/                  ← UnitOfWork, job service, outbox, clock, ids, Result types (all contexts)
 │   ├── db/src/schema/content/       ← Drizzle tables for Content (+ migrations/)
 │   └── contracts/src/content/       ← Zod schemas the back office and mobile API share (only what crosses HTTP)
 ├── apps/
@@ -122,8 +124,12 @@ content/
 │   │   ├── content-ai.ts                     ← submit(task, urgency) / collect(); task kinds
 │   │   ├── source-repository.ts              ← fetch(fileId, revision)
 │   │   ├── media-store.ts                    ← put, urlFor(ref, audience)
-│   │   ├── repositories.ts                   ← one interface per aggregate, optimistic version checks
-│   │   └── (JobQueue, EventPublisher, Clock come from shared/)
+│   │   ├── repositories.ts                   ← WRITE side: one interface per aggregate (load, save with
+│   │   │                                       optimistic version check, nextId); domain types only
+│   │   ├── read-models.ts                    ← READ side: one read port per query service, returning flat,
+│   │   │                                       screen-shaped rows (e.g. ReviewQueueReads, CoverageReads,
+│   │   │                                       PipelineStatusReads, CatalogueReads); no aggregates, no domain
+│   │   └── (UnitOfWork, JobQueue, EventPublisher, Clock come from shared/)
 │   │
 │   ├── use-cases/
 │   │   ├── sources/
@@ -209,7 +215,8 @@ content/
 │   │       ├── update-live-catalogue.ts      ← recalculates liveness of an item and its dependants
 │   │       └── rebuild-live-catalogue.ts
 │   │
-│   └── queries/                              ← back-office read models (no aggregates loaded)
+│   └── queries/                              ← back-office read models (no aggregates loaded); each calls
+│                                               its read port in ports/read-models.ts
 │       ├── pipeline-status.ts
 │       ├── review-queue.ts
 │       ├── work-queues.ts                    ← page number, unplaced, re-photograph
@@ -256,9 +263,26 @@ content/
         ├── google-drive-source-repository.ts
         ├── r2-media-store.ts
         ├── drizzle-repositories/             ← one file per aggregate repository
-        ├── drizzle-queries/                  ← read-model queries for application/queries
+        ├── drizzle-queries/                  ← implement ports/read-models.ts (SQL with joins, flat rows)
         └── fakes/                            ← in-memory fakes; same contract suites as the real adapters
 ```
+
+### Writing and reading, and who imports whom
+
+```
+Writing (use cases):
+  use case ──load──▶ Facts port (ports/repositories.ts) ◀─implements── DrizzleFacts (drizzle-repositories/) ──▶ @slaag/db tables
+     ├──▶ Fact.merge(…)        domain: pure rules, in memory, no notion of storage
+     └──save──▶ Facts port
+
+Reading (queries):
+  query ──▶ ReviewQueueReads port (ports/read-models.ts) ◀─implements── drizzle-queries/ ──▶ @slaag/db tables
+```
+
+- The use case **orchestrates**: load through a repository port → call the domain → save through the port and publish events, in one transaction, opened through the **`UnitOfWork`** port (the Unit of Work pattern: everything one operation changes is committed together or rolled back together). `UnitOfWork.run(work)` hands `work` repositories and an event publisher bound to one database transaction; the Drizzle implementation commits when `work` returns and rolls back if it throws. The domain never calls a port.
+- Queries skip the domain: a read port returns screen-shaped rows directly.
+- **Imports point inward only.** `drizzle-repositories/` and `drizzle-queries/` import the port interfaces (to implement them) and `@slaag/db`. Nothing in `application/` or `domain/` imports an adapter or `@slaag/db`. Each app's composition root creates the concrete adapters and hands them to the use cases and queries; tests hand in the in-memory fakes.
+- **One repository per aggregate:** an aggregate is the unit that is loaded, checked and saved as a whole (its invariants hold inside it; its version number guards concurrent edits). Other aggregates are referenced by ID only.
 
 ## `packages/db/src/schema/content/`
 
@@ -279,6 +303,8 @@ migrations/              ← Drizzle Kit SQL, version-controlled (shared folder 
 
 ## `apps/backoffice/src/` (curator and administrator inbound adapters)
 
+Server functions are here rather than in `packages/core` because they are bound to TanStack Start (the app's build turns each into an RPC endpoint). Each one authenticates the staff user, passes the actor to one use case or query, and returns the result; it holds no permission rules of its own.
+
 ```
 src/
 ├── server/content/                ← server functions: one thin call per use case or query
@@ -290,7 +316,7 @@ src/
 │   ├── facts.functions.ts
 │   ├── exhibits.functions.ts
 │   ├── generation.functions.ts
-│   ├── licensing.functions.ts     ← system administrator only
+│   ├── licensing.functions.ts     ← brand licences (the use case allows system administrators only)
 │   └── reports.functions.ts       ← coverage, error rate, run log, history, traceability
 └── routes/content/                ← UI (TanStack Start + Mantine)
     ├── sources/                   ← list, detail, index tree editor, standard mapping
