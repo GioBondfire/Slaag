@@ -37,6 +37,8 @@ Adopted 2026-11-24. A fixed, growing set of inputs with gold outputs for every A
 
 Targets are starting values, adjusted after the first run.
 
+**Comparing providers.** An eval run is keyed by route (provider, model, prompt version), so the same gold set can be run against several routes for a task kind. The `ProviderComparison` report shows, per task kind, each route's scores, cost per page or per question, and time; the cheapest route meeting every target is the candidate for production. A route can be set live only with a passing eval run. For evidence on real pages, a **shadow route** sends a sample of production tasks (rate set per task kind, default 0%) to a challenger as well; its output is stored beside the champion's, compared with it and with the curator's later decisions, and never applied.
+
 **The set:**
 - **First gold set, ready before the first real textbook is ingested:** about **30 pages** across 3 subjects and several grades, chosen for variety (margin keyword boxes, tables, maps, lists, a blurry photo, a two-page spread), plus **3 tables of contents** and **one section of a CAPS document** (about 600 gold facts).
 - **Labelling:** the curator corrects AI drafts; **5 pages are labelled from scratch** to measure how much correcting drafts biases the labels.

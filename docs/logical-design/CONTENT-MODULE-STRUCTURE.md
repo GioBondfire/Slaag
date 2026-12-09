@@ -10,6 +10,7 @@ The planned source layout for the Content context, file by file. It follows the 
 - **Inbound adapters are one thin step:** validate input, **authenticate** (resolve the request context: who is calling, with which role), call one use case or query, present the result.
 - **Use cases authorise.** Each use case receives the actor and enforces its own permission rule (e.g. only a system administrator may grant a brand licence; only curators may approve). The rule lives once, next to the operation, and holds however the use case is called: server function, REST route, job or script.
 - **Framework-bound inbound adapters live in the app; framework-free ones live with the context.** TanStack Start server functions only work inside the app that serves them, so they sit in `apps/backoffice`; `packages/core` stays free of the framework (TECH-STACK.md). Job and event handlers use only the framework-free job service, so they sit in `content/adapters/inbound/` and `apps/worker` registers them.
+- **Inbound adapters receive the use cases they call through the composition root, never by importing them.** A server function or handler calls `deps.content.mergeFacts(...)`, where `deps.content` is an object of Content's use cases and queries, handed in at startup exactly like the ports. Today the composition root fills it with the in-process use cases. If Content is ever split into its own service, it fills it with a `ContentClient` of the same shape that calls that service over HTTP; only the composition root changes, not the ~75 server functions.
 - **Provider IDs, prompts and payload formats live only in outbound adapters.**
 - **Tests sit next to what they test** (`*.test.ts`); adapter contract suites run against both the fake and the real adapter.
 
@@ -21,7 +22,7 @@ slaag/
 │   ├── core/src/
 │   │   ├── content/                 ← the Content context (sections below)
 │   │   ├── usage-limits/            ← generic module used by Content's callers (Prep) — see end
-│   │   └── shared/                  ← UnitOfWork, job service, outbox, clock, ids, Result types (all contexts)
+│   │   └── shared/                  ← shared ports (UnitOfWork, EventPublisher, JobQueue, Clock) and their adapters; ids, Result types — see end
 │   ├── db/src/schema/content/       ← Drizzle tables for Content (+ migrations/)
 │   └── contracts/src/content/       ← Zod schemas the back office and mobile API share (only what crosses HTTP)
 ├── apps/
@@ -36,7 +37,7 @@ slaag/
 
 ```
 content/
-├── index.ts                                  ← re-exports public/ only
+├── index.ts                                  ← re-exports public/, plus createContentApplication(adapters) for composition roots
 │
 ├── public/                                   ← PUBLISHED INTERFACE (the only import path for other contexts)
 │   ├── content-catalogue.ts                  ← ContentCatalogue: resolveScope, sessionBundle, lineage, reportProblem
@@ -76,7 +77,9 @@ content/
 │   │   ├── reconciliation-order.ts           ← shortlist: old page anchors → same standard node → key-term trim
 │   │   ├── retry-policy.ts                   ← free steps auto; transient AI auto; charged bad output manual; pause
 │   │   ├── importance-proposal-policy.ts     ← textbook signal → proposed tier + weight
-│   │   ├── provenance.ts                     ← model, prompt version, cost, attempt
+│   │   ├── provenance.ts                     ← provider, model, prompt version, route, cost, attempt
+│   │   ├── ai-routing-table.ts               ← task kind → route (provider, model, prompt version) + optional
+│   │   │                                       shadow route and rate; a route must have a passing eval run
 │   │   └── *.test.ts
 │   │
 │   ├── facts/                                ← CORE DOMAIN
@@ -157,6 +160,9 @@ content/
 │   │   │   ├── record-page-reading.ts        ← quality policy; exhibits recorded
 │   │   │   ├── collect-ai-results.ts
 │   │   │   ├── retry-failed-step.ts          ← shows estimated cost for manual retries
+│   │   │   ├── set-ai-route.ts               ← system administrator; refused without a passing eval run
+│   │   │   ├── set-shadow-route.ts           ← system administrator; challenger route + sample rate (default 0%)
+│   │   │   └── record-shadow-result.ts       ← stores a challenger's output beside the champion's; never applied
 │   │   │   ├── pause-source-pipeline.ts
 │   │   │   └── resume-source-pipeline.ts
 │   │   ├── placement/
@@ -222,6 +228,7 @@ content/
 │       ├── work-queues.ts                    ← page number, unplaced, re-photograph
 │       ├── coverage.ts
 │       ├── spot-check-error-rate.ts
+│       ├── provider-comparison.ts            ← per task kind and route: eval scores, shadow agreement, cost
 │       ├── generation-run-log.ts
 │       ├── item-history.ts
 │       ├── traceability.ts
@@ -244,25 +251,36 @@ content/
     │       └── on-catalogue-change.ts        ← UpdateLiveCatalogue (held, released, retired, licence, exhibit)
     │
     └── outbound/
-        ├── anthropic-content-ai/             ← ContentAI: batch vs real time, prompt caching, translation
-        │   ├── anthropic-content-ai.ts
-        │   ├── prompts/                      ← versioned prompt files per task kind
-        │   │   ├── page-reading.v1.md
-        │   │   ├── candidate-extraction.v1.md
-        │   │   ├── match-judgement.v1.md
-        │   │   ├── index-proposal.v1.md
-        │   │   ├── standard-extraction.v1.md
-        │   │   ├── standard-node-match.v1.md
-        │   │   ├── question-generation.v1.md
-        │   │   ├── model-answer-check.v1.md
-        │   │   ├── duplicate-question-check.v1.md
-        │   │   ├── ai-review.v1.md
-        │   │   └── regeneration.v1.md
-        │   ├── translate.ts                  ← provider output → Content draft types (anti-corruption)
-        │   └── anthropic-content-ai.contract.test.ts
+        ├── content-ai/                       ← ContentAI, provider-neutral from the start
+        │   ├── routing-content-ai.ts         ← implements ContentAI; routes each task kind to its route
+        │   │                                   (provider, model, prompt version) from the AI routing table;
+        │   │                                   optional shadow route; tickets carry the provider for collect()
+        │   ├── task-schemas/                 ← ONE output schema per task kind, shared by every provider
+        │   │   └── page-reading.schema.ts, candidate-extraction.schema.ts, …
+        │   ├── pricing.ts                    ← price per model (input, output, cached, batch) → cost in USD
+        │   ├── content-ai.contract.test.ts   ← one suite, run against every provider adapter and the fake
+        │   ├── anthropic/                    ← one folder per provider, same shape
+        │   │   ├── anthropic-content-ai.ts   ← batch vs real time, prompt caching, Anthropic payloads
+        │   │   ├── prompts/                  ← versioned prompt files per task kind, tuned for this provider
+        │   │   │   ├── page-reading.v1.md
+        │   │   │   ├── candidate-extraction.v1.md
+        │   │   │   ├── match-judgement.v1.md
+        │   │   │   ├── index-proposal.v1.md
+        │   │   │   ├── standard-extraction.v1.md
+        │   │   │   ├── standard-node-match.v1.md
+        │   │   │   ├── question-generation.v1.md
+        │   │   │   ├── model-answer-check.v1.md
+        │   │   │   ├── duplicate-question-check.v1.md
+        │   │   │   ├── ai-review.v1.md
+        │   │   │   └── regeneration.v1.md
+        │   │   └── translate.ts              ← Anthropic output → task schema → Content draft types (anti-corruption)
+        │   └── <provider>/                   ← e.g. openai/, google/: added when a provider is tested;
+        │                                       own adapter, prompts/ and translate.ts; no batch API → real time
         ├── google-drive-source-repository.ts
         ├── r2-media-store.ts
         ├── drizzle-repositories/             ← one file per aggregate repository
+        │   └── index.ts                      ← contentRepositories(tx): builds Content's repositories on one
+        │                                       transaction; the composition root hands it to DrizzleUnitOfWork
         ├── drizzle-queries/                  ← implement ports/read-models.ts (SQL with joins, flat rows)
         └── fakes/                            ← in-memory fakes; same contract suites as the real adapters
 ```
@@ -286,27 +304,57 @@ Reading (queries):
 
 ## `packages/db/src/schema/content/`
 
+All of these tables live in the PostgreSQL schema **`content`** (declared once with Drizzle `pgSchema("content")`), so they are written `content.facts`, `content.source_anchors` and so on, with no prefix. The files split the tables by module for readability; they are one schema.
+
+**Relational by default; JSONB in three places.** Fact cores, anchors and links are fully relational: typed columns, `text[]` for paraphrases and key terms, and one row per link so a merge can find every link pointing at a fact and liveness can check both ends. `jsonb` is used only where the shape varies by type, the data is a read-model snapshot, or it is an AI record:
+1. **Question bodies:** prompt, options, model answer and rubric (rubric format v1), whose shape differs by question type and which are always read whole.
+2. **Catalogue snapshots:** ready-made `LiveQuestion` and `FactRef` per live item, so `sessionBundle` is one indexed read with no joins; rebuildable.
+3. **AI records:** raw outputs, proposal details, provenance details and eval scores; fields that are filtered (provider, model, cost, task kind) stay columns.
+
+Each `jsonb` value carries a format version and is validated with Zod in the repository mapper on write and read; a format change is upgraded in the mapper or by a data migration. The outbox and pg-boss tables are in `packages/db/src/schema/shared/` (schemas `shared` and `pgboss`).
+
 ```
 content/
 ├── sources.ts           ← series, source_documents, textbooks, uploads, pages, page_versions, brand_content_licences
 ├── index-trees.ts       ← index_trees, index_nodes, index_node_standard_maps
-├── standards.ts         ← standards, standard_nodes, standard_node_texts (per language)
-├── ingestion.ts         ← ai_tasks, fact_candidates, reconciliation_proposals, pipeline_pauses
-├── facts.ts             ← facts, fact_core_versions, fact_lineage, source_anchors, anchor_versions,
-│                          fact_link_sets, link_set_versions, exhibits, exhibit_alternatives
-├── questions.ts         ← questions, question_versions (model answer + rubric), generation_runs
+├── standards.ts         ← standards, standard_nodes, standard_node_texts (per language), standard_node_candidates
+├── ingestion.ts         ← ai_tasks (provenance columns; output as jsonb), fact_candidates,
+│                          reconciliation_proposals (AI detail as jsonb), pipeline_pauses
+├── ai-routing.ts        ← ai_routes (per task kind: route + shadow route and rate), shadow_results,
+│                          eval_runs (route, task kind, scores, cost; written by evals/content)
+├── facts.ts             ← facts, fact_core_versions (statement; paraphrases and key terms as text[],
+│                          key terms indexed for matching), fact_lineage, source_anchors,
+│                          anchor_versions (verbatim, region, tier, weight as columns), fact_link_sets,
+│                          link_set_versions, fact_links (one row per link; indexed both ends),
+│                          exhibits, exhibit_alternatives
+├── questions.ts         ← questions, question_versions (body jsonb: prompt, options, model answer,
+│                          rubric v1), generation_runs (options and counts as jsonb)
 ├── review.ts            ← holds, review_batches, spot_checks, problem_reports, transition_log
-├── catalogue.ts         ← live_catalogue projection tables (liveness stored)
+├── catalogue.ts         ← live catalogue projection: liveness stored, plus ready-made snapshots as jsonb
+│                          (LiveQuestion per live question, FactRef per live fact) for Prep's reads
 └── index.ts
 migrations/              ← Drizzle Kit SQL, version-controlled (shared folder for all contexts)
 ```
 
 ## `apps/backoffice/src/` (curator and administrator inbound adapters)
 
-Server functions are here rather than in `packages/core` because they are bound to TanStack Start (the app's build turns each into an RPC endpoint). Each one authenticates the staff user, passes the actor to one use case or query, and returns the result; it holds no permission rules of its own.
+Server functions are here rather than in `packages/core` because they are bound to TanStack Start (the app's build turns each into an RPC endpoint). Each one authenticates the staff user, passes the actor to one use case or query, and returns the result; it holds no permission rules of its own. It reaches the use case through `deps.content`, never by importing it:
+
+```ts
+// apps/backoffice/src/server/content/facts.functions.ts
+export const mergeFactsFn = createServerFn({ method: "POST" })
+  .validator(MergeFactsInput)                                  // input shape (Zod, packages/contracts)
+  .handler(async ({ data }) => {
+    const actor = await currentStaffUser();                    // authenticate
+    return deps.content.mergeFacts({ ...data, actor });        // the use case authorises and does the work
+  });
+```
+
+`server/composition.ts` builds `deps` once at startup: the outbound adapters (`DrizzleUnitOfWork` given `contentRepositories`, `RoutingContentAI` holding one adapter per configured provider, R2, Drive, clock), and `deps.content`, Content's use cases and queries bound to those adapters (`createContentApplication(adapters)`, exported by `packages/core/src/content`). Splitting Content into its own service later would replace `createContentApplication(adapters)` with `new ContentClient(url)` here and nowhere else.
 
 ```
 src/
+├── server/composition.ts          ← composition root: outbound adapters + deps.content (use cases bound to them)
 ├── server/content/                ← server functions: one thin call per use case or query
 │   ├── sources.functions.ts
 │   ├── standards.functions.ts
@@ -354,8 +402,35 @@ evals/content/
 ```
 src/
 ├── main.ts              ← starts the job service; registers handlers from all contexts
+├── composition.ts       ← composition root: the same createContentApplication(adapters) as the back office
 └── register-content.ts  ← wires content/adapters/inbound/jobs and event-handlers to the queue and outbox
 ```
+
+## `packages/core/src/shared/` (used by every context)
+
+The ports every context needs, and their adapters. They are not Content's, but Content's use cases depend on them, and each app's composition root creates the adapters once and hands them to every context.
+
+```
+shared/
+├── ports/
+│   ├── unit-of-work.ts          ← UnitOfWork.run(work): repositories + EventPublisher bound to one transaction
+│   ├── event-publisher.ts       ← publish(events): written to the outbox inside the current transaction
+│   ├── job-queue.ts             ← enqueue / schedule, with a de-duplication key
+│   └── clock.ts                 ← now()
+├── kernel/                      ← IDs, Result types, Actor (user or SYSTEM), money, dates
+└── adapters/
+    ├── drizzle-unit-of-work.ts  ← opens a Drizzle transaction; builds each context's repositories on it;
+    │                              commits when work returns, rolls back if it throws
+    ├── outbox-event-publisher.ts← inserts events into the outbox table in the same transaction
+    ├── outbox-relay.ts          ← (worker) reads committed outbox rows and dispatches them to event handlers;
+    │                              at-least-once, so handlers are idempotent
+    ├── pg-boss-job-queue.ts     ← JobQueue on pg-boss (same PostgreSQL)
+    ├── system-clock.ts          ← Clock on the real time
+    └── fakes/                   ← in-memory UnitOfWork (no real transaction), recording EventPublisher,
+                                   JobQueue and a fixed Clock for tests; same contract suites as the real ones
+```
+
+`DrizzleUnitOfWork` needs each context's repository classes to build them on the transaction. It receives them from the composition root (for example `{ content: contentRepositories, prep: prepRepositories }`) rather than importing the contexts, so `shared/` still depends on no context. The outbox and pg-boss tables live in `packages/db/src/schema/shared/`.
 
 ## `packages/core/src/usage-limits/` (generic module, for reference)
 
