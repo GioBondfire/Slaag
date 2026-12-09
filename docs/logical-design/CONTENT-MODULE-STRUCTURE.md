@@ -21,7 +21,7 @@ slaag/
 │   ├── core/src/
 │   │   ├── content/                 ← the Content context (sections below)
 │   │   ├── usage-limits/            ← generic module used by Content's callers (Prep) — see end
-│   │   └── shared/                  ← job service, outbox, clock, ids, Result types (all contexts)
+│   │   └── shared/                  ← UnitOfWork, job service, outbox, clock, ids, Result types (all contexts)
 │   ├── db/src/schema/content/       ← Drizzle tables for Content (+ migrations/)
 │   └── contracts/src/content/       ← Zod schemas the back office and mobile API share (only what crosses HTTP)
 ├── apps/
@@ -129,7 +129,7 @@ content/
 │   │   ├── read-models.ts                    ← READ side: one read port per query service, returning flat,
 │   │   │                                       screen-shaped rows (e.g. ReviewQueueReads, CoverageReads,
 │   │   │                                       PipelineStatusReads, CatalogueReads); no aggregates, no domain
-│   │   └── (JobQueue, EventPublisher, Clock come from shared/)
+│   │   └── (UnitOfWork, JobQueue, EventPublisher, Clock come from shared/)
 │   │
 │   ├── use-cases/
 │   │   ├── sources/
@@ -279,7 +279,7 @@ Reading (queries):
   query ──▶ ReviewQueueReads port (ports/read-models.ts) ◀─implements── drizzle-queries/ ──▶ @slaag/db tables
 ```
 
-- The use case **orchestrates**: load through a repository port → call the domain → save through the port and publish events, in one transaction. The domain never calls a port.
+- The use case **orchestrates**: load through a repository port → call the domain → save through the port and publish events, in one transaction, opened through the **`UnitOfWork`** port (the Unit of Work pattern: everything one operation changes is committed together or rolled back together). `UnitOfWork.run(work)` hands `work` repositories and an event publisher bound to one database transaction; the Drizzle implementation commits when `work` returns and rolls back if it throws. The domain never calls a port.
 - Queries skip the domain: a read port returns screen-shaped rows directly.
 - **Imports point inward only.** `drizzle-repositories/` and `drizzle-queries/` import the port interfaces (to implement them) and `@slaag/db`. Nothing in `application/` or `domain/` imports an adapter or `@slaag/db`. Each app's composition root creates the concrete adapters and hands them to the use cases and queries; tests hand in the in-memory fakes.
 - **One repository per aggregate:** an aggregate is the unit that is loaded, checked and saved as a whole (its invariants hold inside it; its version number guards concurrent edits). Other aggregates are referenced by ID only.

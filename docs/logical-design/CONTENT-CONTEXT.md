@@ -368,6 +368,7 @@ Read models, not use cases; they don't load aggregates or call the domain. Each 
 | `MediaStore` | `put(content) → contentHashedRef`; `urlFor(ref, audience)`; crop storage | Partial |
 | Read ports (query services) | One per query service, returning flat, screen-shaped rows; no aggregates or domain: `PipelineStatusReads`, `ReviewQueueReads`, `WorkQueueReads`, `CoverageReads`, `SpotCheckReads`, `RunLogReads`, `ItemHistoryReads`, `TraceabilityReads`, `BrandContentReads`, `ExhibitReads`, `CatalogueReads` (resolveScope, sessionBundle, lineage) | Full |
 | Repositories | One per aggregate: `SourceDocuments`, `IndexTrees`, `Uploads`, `Pages`, `FactCandidates`, `Facts`, `SourceAnchors`, `FactLinkSets`, `Questions`, `GenerationRuns`, `ReviewBatches`, `ProblemReports`; each with optimistic version checks | Full |
+| `UnitOfWork` | `run(work)`: gives `work` repositories and an `EventPublisher` bound to one database transaction; commits when it returns, rolls back if it throws (Unit of Work pattern) | Shared |
 | `JobQueue` | `enqueue(job, key)`, `schedule(job, when)`; idempotency key per job | Shared job service |
 | `EventPublisher` | `publish(event)` inside the same transaction (outbox) | Shared |
 | `Clock` | `now()` | Partial |
@@ -396,6 +397,7 @@ Each one translates input, **authenticates** (resolves the request context: acto
 | `SourceRepository` | Source document repository | Google Drive (Shared Drive), service account |
 | `MediaStore` | Object storage + CDN | Cloudflare R2 + CDN |
 | Repositories, projection | System of record | PostgreSQL |
+| `UnitOfWork` | Database transaction | Drizzle transaction over PostgreSQL |
 | `JobQueue` | Queue and scheduler | pg-boss, separate worker process |
 | `EventPublisher` | Transactional outbox | PostgreSQL outbox |
 
