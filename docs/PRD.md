@@ -332,10 +332,10 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-X1: Every user-facing string (web, apps, emails, push, digest, help pages, praise and humour, grader feedback) comes from per-language resources; an automated check finds no hard-coded user-facing text.
 - [ ] AC-X2: Supported languages are `af` and `en`; only `af` is enabled in year 1, and enabling `en` is a configuration change, not a code change.
 - [ ] AC-X3: The language is resolved as explicit choice > entry point (landing-page path or landing-link tag) > default `af`, and the result stays the same from the landing page through sign-up and the first app session.
-- [ ] AC-X4: At registration the resolved language is saved on the account; all children in the account use it; the parent can change it in settings, and the change applies to the UI, emails and push.
-- [ ] AC-X5: Every textbook, index node, fact, paraphrase, question and model answer has a language tag; a child only ever sees content in the account's language.
+- [ ] AC-X4: At registration the resolved language is saved on the account's **brand membership** (each brand has its own allowed languages); all children use it within that brand, and it drives the UI, emails and push. **Slaag supports only Afrikaans**, so there is no language choice in Slaag; changing language within a brand that allows several is deferred until such a brand exists.
+- [ ] AC-X5: Every textbook, index node, fact, paraphrase, question and model answer has a language tag; a child only ever sees content in the brand membership's language, **except for a language subject**, whose content is in that language (e.g. English as a subject is in English, while Slaag's screens stay Afrikaans). Children are assumed to take every other subject in Afrikaans.
 - [ ] AC-X6: Landing pages, app store listings and notification templates exist for each enabled language.
-- [ ] AC-X7: Before the PayFast payment window and the Google sign-in screen, Slaag shows a short Afrikaans explanation of the step.
+- [ ] AC-X7: Before the PayFast payment window and the Google sign-in screen, Slaag shows a short explanation of the step in the **resolved language** (Afrikaans in Slaag).
 - [ ] AC-X8: Grader feedback and the model answers shown are in the account's language.
 
 ### Multi-brand
@@ -344,6 +344,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-B3: Language is resolved **within** the brand (AC-X3) and limited to that brand's allowed languages.
 - [ ] AC-B4: Each brand ships its own Android app from the same codebase, using per-brand build config.
 - [ ] AC-B5: A parent who signs in with the same Google account or email and password on a second brand is recognised as the same person. They can use that brand after subscribing to it; each brand's subscription is billed by that brand's PayFast merchant.
+- [ ] AC-B5a: **Shared across brands:** the account and its users, and children's basic profiles (name, grade, school, province). **Per brand:** textbook enrolments, tests and their plans, mastery (facts are language-specific), credits, rewards and reward goals, and linked devices (each brand has its own app).
 - [ ] AC-B6: Every message, email, page and screen shown to a user carries only the branding of the brand they're currently using.
 - [ ] AC-B7: The engine and content back office are shared; a content set can be enabled for any brand that allows its language.
 - [ ] AC-B8: A test (non-production) second brand with its own domain can be set up purely through configuration and per-brand app builds, proving AC-B1–B7 before launch. ***Staging:** the test second-brand rehearsal moves to after launch (D5); brand configuration and the hard-coded-brand check stay in v1. See [Architecture → Debt Ledger](logical-design/ARCHITECTURE.md#debt-ledger).*
@@ -546,6 +547,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-10 | **Quality gates** (PRD review, clarify 5): grader agreement sampled to include every partial and close answer, reported by verdict, type and grade, close excluded and tracked, weekly disagreement review (AC-E9); content AI gate is meet-targets-without-regression, judged on the held-out part; production corrections go to the tuning part only (AC-C36). |
 | 2026-12-10 | **Billing wording** (PRD review, clarify 6): paid-through rule stated (AC-A3) and used for cancelling, including immediate cancellation while Overdue or Suspended (AC-A22); ontology updated for one subscription per product for life and replaceable payment mandates; offer discounts are a fixed price for the period and once per product per brand (AC-A32, A34). |
 | 2026-12-10 | **Parent authority** (PRD review, clarify 7): automatic linking only on a verified email (AC-A1b); account owner and other parents, second-parent invitations from the start (AC-A1c); re-authentication for sensitive actions (AC-A1d). Tech stack's "explicit linking" replaced. |
+| 2026-12-10 | **Brand and language** (PRD review, clarify 8): language lives on the brand membership, and Slaag is Afrikaans only (AC-X4); language subjects use their own language (AC-X5); explanations follow the resolved language (AC-X7); what is shared across brands and what is per brand (AC-B5a). |
 
 ## Interview Transcript
 <details>
