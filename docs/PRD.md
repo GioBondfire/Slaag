@@ -355,8 +355,10 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-L1b: **Release gate** for public checkout and the campaign start, all true on production: PayFast contract tests and Safety Net Map #4 green; a staff member completes a real paid sign-up, cancellation and refund; every Core fact in Term 1 scope of the early-access textbooks has live questions; grading works end to end, including escalation and the "close" queue; privacy notice, consent and Meta events verified; device linking works on Android and web.
 - [ ] AC-L1c: **If the start slips,** the Term 1 target date stays 19 March 2027 (end of term), the campaign's warning lines move with the actual start, and the owner reviews the 250 target if the slip is more than 2 weeks.
 - [ ] AC-L2: **Full launch** in **February 2027**, with all Term 1 launch textbooks.
-- [ ] AC-L3: Parent **NPS ≥ 40**.
-- [ ] AC-L4 *(assumed)*: ≥ 60% of tests added get ≥ 1 completed session; ≥ 70% of paying accounts renew in month 2; **250 sign-ups by the end of Term 1 2027** from the first marketing campaign (business target set 2026-11-24; see [CAMPAIGN-PLAN.md](marketing/CAMPAIGN-PLAN.md)).
+> These are **year-1 goals, not release gates**; the only release gate is AC-L1b.
+
+- [ ] AC-L3: Parent **NPS ≥ 40**. The survey goes to parents **30 days after sign-up** and **at the end of each term**, and is judged per term once there are at least **30 responses**.
+- [ ] AC-L4 *(decided 2026-12-10)*: **≥ 60%** of tests get at least one completed full system session (counting tests whose date has passed and that were added at least 2 days before it; ad-hoc sessions don't count); **≥ 70%** of sign-ups renew in month 2 (their **second recurring collection** after activation succeeds; cooling-off refunds excluded from both sides); **250 sign-ups by 19 March 2027**, the end of Term 1, from the first marketing campaign (business target set 2026-11-24; see [CAMPAIGN-PLAN.md](marketing/CAMPAIGN-PLAN.md)).
 
 ## Assumptions Exposed & Resolved
 | Assumption | Challenge | Resolution |
@@ -381,7 +383,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - **Province:** assumed reporting-only, with the national school calendar (the user expanded scope to school selection without stating province's purpose). The school list could fill in province automatically.
 - **Custom school names:** assumed saved as entered and flagged for staff to add to the master list. Not confirmed.
 - **School list source:** where the ~2,000 schools come from (e.g. Department of Basic Education school master list, filtered to Afrikaans/dual-medium) is to be confirmed.
-- **KPIs other than NPS:** proposed in R17 but not explicitly confirmed (AC-L4).
+- ~~**KPIs other than NPS:** proposed in R17 but not explicitly confirmed (AC-L4).~~ Confirmed 2026-12-10.
 - **Textbook copyright:** AI extraction from photographed copies Slaag owns needs legal review. Paraphrased statements (AC-C8, C14) are a partial buffer, not a legal clearance. **Deferred by the owner (2026-12-10, PRD review point 3):** no rights record, rights gates or source withdrawal before launch; revisit when a publisher makes contact or before a legal review.
 - **Importance defaults:** the tier signals (AC-C26), default weights, question counts per tier and the readiness threshold are set and tuned during early access.
 - **Content ingestion assumptions:** only Slaag content staff upload; a textbook is identified by edition/ISBN as well as title; the quality bar for fact extraction (e.g. share of facts approved without edits) is set during early access.
@@ -549,6 +551,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-10 | **Parent authority** (PRD review, clarify 7): automatic linking only on a verified email (AC-A1b); account owner and other parents, second-parent invitations from the start (AC-A1c); re-authentication for sensitive actions (AC-A1d). Tech stack's "explicit linking" replaced. |
 | 2026-12-10 | **Brand and language** (PRD review, clarify 8): language lives on the brand membership, and Slaag is Afrikaans only (AC-X4); language subjects use their own language (AC-X5); explanations follow the resolved language (AC-X7); what is shared across brands and what is per brand (AC-B5a). |
 | 2026-12-10 | **Marketing measurement** (PRD review, clarify 9): last tagged touch within 30 days, same-device linking only (AC-M4); Overdue in the active audience and Cancelling in the cancelled audience (AC-M7); weekly spend script first, daily import by full launch (AC-M9). |
+| 2026-12-10 | **Success metrics confirmed** (PRD review, clarify 10): goals, not release gates; NPS survey timing and minimum responses (AC-L3); 60% and 70% targets decided with their definitions (AC-L4). |
 
 ## Interview Transcript
 <details>
