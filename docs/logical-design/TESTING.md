@@ -44,7 +44,7 @@ Targets are starting values, adjusted after the first run.
 - **Labelling:** the curator corrects AI drafts; **5 pages are labelled from scratch** to measure how much correcting drafts biases the labels.
 - **Planted errors:** about 200 deliberately wrong candidates and questions of known kinds (wrong word in verbatim text, wrong tier, invented fact, ambiguous question), to measure the AI reviewer.
 - **Growth from real work:** any curator edit, rejection or spot-check result can be added to the set **with one click, by the curator's choice**, tagged with the error type.
-- **Held out:** about a third of the pages are never looked at while tuning prompts.
+- **Held out:** about a third of the pages are never looked at while tuning prompts. Production corrections added by curators go to the tuning part only; the held-out part grows only from new, untuned pages.
 - Stored privately like other source material (closed textbook content).
 
 **Use:**
