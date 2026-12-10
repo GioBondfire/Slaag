@@ -284,10 +284,10 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.9 Question generation
 | Use case | Actor | Does |
 |---|---|---|
-| `PreviewGeneration` | Curator | Resolves the `FactSelection` and shows defaults per fact (effective importance, fact type) |
-| `StartGenerationRun` | Curator | Fixes selection, mode, overrides and urgency; submits `QuestionGeneration` tasks per fact or fact group per anchor source |
-| `RecordGeneratedQuestions` | Job (AI result) | Validates schema; checks model answers against source facts; derives mechanical rubrics; drops duplicates (one cheap-model `DuplicateQuestionCheck` per fact against its existing questions, rejected included); creates question drafts |
-| `CompleteGenerationRun` | Job | Records counts and cost; emits `GenerationRunCompleted` |
+| `PreviewGeneration` | Curator | Resolves the `FactSelection` and shows defaults per fact (effective importance, fact type); counts are **estimates** (the run shows actual counts) |
+| `StartGenerationRun` | Curator | Fixes selection, mode, overrides and urgency, and **pins a manifest**: the exact fact-core and anchor versions and each source's openness at the start (R11); submits `QuestionGeneration` tasks per fact or fact group per anchor source |
+| `RecordGeneratedQuestions` | Job (AI result) | Validates schema; **compares with the manifest**: a draft whose fact or anchor is no longer live or has a newer version, or a verbatim draft whose source is now closed, is discarded and logged (R11); derives mechanical rubrics; creates question drafts and submits each draft's **`ModelAnswerCheck`**, then its **`DuplicateQuestionCheck`** (against the fact's existing questions, rejected included), each its own AI task. Only a draft that passes both goes to AI review or Gate 2 |
+| `CompleteGenerationRun` | Job | When every draft has been through its checks: records counts and cost; ends the run as **completed**, **completed with failures** (failed facts listed for manual retry) or **cancelled**; emits `GenerationRunCompleted` |
 
 ### 6.10 Gate 2
 | Use case | Actor | Does |
@@ -334,7 +334,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 |---|---|---|
 | `SetReviewerMode` | Curator | AI review (year-1 default) or curator review, per textbook or subject |
 | `SubmitAiReview` | Job | Submits an independent AI check for each new or changed item (fact candidate, anchor, link set, question) |
-| `RecordAiReview` | Job (AI result) | Confident → approves (auto-approval logged as AI); doubtful → curator queue with reasons |
+| `RecordAiReview` | Job (AI result) | Applies only to the **exact draft version** it reviewed: if a curator edited the draft meanwhile, the verdict is discarded and the edited draft goes to the curator or a fresh AI review (R11). Confident → approves (auto-approval logged as AI); doubtful → curator queue with reasons |
 | `DrawSpotCheckSample` | Scheduled job | Samples auto-approved items at the configured rate into the curator's spot-check queue |
 | `AddToEvalSet` | Curator | Adds a production item (an edit, rejection or spot-check result, with its input) to the Content AI evaluation set, tagged with the error type ([TESTING.md › Content AI evaluation](TESTING.md#content-ai-evaluation)) |
 | `SetAiRoute` | System administrator | Points a task kind at a route (provider, model, prompt version); refused unless that route has a passing eval run for the task kind |
@@ -510,6 +510,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R8 | A page gets its number before Slaag knows it | Splitting the PDF creates page versions identified by upload, position and spread side only; `ClaimPage` attaches them to a page once the number is read (or entered by a curator); unclear numbers and duplicates go to the work queue; concurrent claims ordered by a constraint. A new version becomes current only after passing quality and extraction; a blurry one never supersedes. Tests: blurry replacement, unreadable number, two uploads of page 60, duplicate page in one PDF |
 | R9 | Placement doesn't fit the forward-only pipeline | Placement removed from the pipeline sequence; separate placement status per page version keyed to an index-tree revision; runs after `ClaimPage` and on every tree confirmation or correction; stale results discarded; manual placements locked. Tests: page uploaded after confirmation, old job after a newer correction, correction conflicting with a manual placement |
 | R10 | AI tasks can be lost or applied twice after a crash | `AiTask` recorded before sending, with Slaag's own ID, target, input revision, route and attempt; the ID travels with the task so a recovery job can find a lost ticket at the provider; result saved, then applied once in its own transaction; stale results discarded by input revision; unknown outcomes checked with the provider after its window, then failed for manual retry (§7). Tests: crash after sending, crash after collecting, result for a re-photographed page, the same result collected twice |
+| R11 | Generation and review don't re-check their inputs | Runs pin a manifest (versions, openness); drafts are discarded when their inputs changed; AI review applies only to the exact draft version; preview counts are estimates; run end states completed / completed with failures / cancelled; per draft: generated → model-answer check → duplicate check → AI review or Gate 2. Tests: fact retired mid-run, source closed during a verbatim run, curator edit before AI review, partial provider failure |
 
 ### Still open
 | # | Open point | Suggested direction |
