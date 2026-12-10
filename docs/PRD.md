@@ -48,7 +48,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 **Platform & tech**
 - Two client surfaces: a **web app**, responsive for laptop and mobile browsers, and an **Android app on Google Play** with the same features for parents and children. Technology and framework choices are defined in a separate architecture document. **No iOS app in year 1**: iPhone and iPad users, parents and children alike, use the web app in their browser, which must work well on mobile and desktop.
 - Push notifications to parents and children come through the Android app; parents also get email. Web-only users (e.g. iPhone) receive **email** (parents) and in-app reminders when they open the web app. **No WhatsApp.**
-- Runs smoothly on 2 GB RAM Android phones; a 15-min session uses < 5 MB of data.
+- Runs smoothly on 2 GB RAM Android phones (measured as in AC-G7); a 15-min session uses < 5 MB of data (AC-G8).
 - **Hosting may be in South Africa or international** (no South African data-residency requirement). If personal information, including children's data, is stored or processed outside South Africa, the transfer must meet POPIA's cross-border conditions (section 72): the hosting provider is bound by adequate data-protection law (e.g. GDPR) or a binding agreement (a data processing agreement), and the privacy notice says where data is held and lists the processors.
 
 **Accounts & billing**
@@ -319,13 +319,15 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 ### Child Experience & Gamification
 - [ ] AC-G1: All child-facing text is in Afrikaans, at a reading level suitable for Grade 4.
 - [ ] AC-G2: Wrong answers never produce negative or shaming language; the child sees an encouraging line plus the model answer. For a partial answer, the child sees what they got right and which key point was missing.
-- [ ] AC-G3: Every completed session ends with a celebration animation, praise, and the credits earned.
+- [ ] AC-G3: Every completed session ends with a celebration animation, praise, and the credits earned. Celebrations can always be skipped, and a **reduce-motion** setting (also following the device's own setting) replaces them with a static screen.
 - [ ] AC-G4: Credits are earned only in the app (no money value, no shop), for adding a test, completing a session, finishing early, keeping a streak and entering a post-test mark, according to a parent-visible credit table.
 - [ ] AC-G5: Credits unlock levels, badges and cosmetic items.
 - [ ] AC-G6: A parent can optionally set a real-life reward at a credit target. Slaag tracks progress towards it; the parent provides the reward.
-- [ ] AC-G7: Animations run smoothly on a 2 GB RAM Android device.
+- [ ] AC-G7: **Runs smoothly,** measured on a reference phone (2 GB RAM, Android 10, entry-level Samsung Galaxy A0x class) over throttled 3G: app start **≤ 4 seconds**, moving to the next question **≤ 300 ms**, and no crash in a 15-minute session.
 - [ ] AC-G7a: Every parent and child journey works in the web app on current mobile browsers (Chrome on Android, Safari on iPhone) and desktop browsers (Chrome, Edge, Safari, Firefox), with layouts that suit phone and desktop screens.
-- [ ] AC-G8: A 15-minute session uses < 5 MB of mobile data.
+- [ ] AC-G8: A 15-minute session uses < 5 MB of mobile data, including question prefetch, open exhibits, answer syncing and retries; installing or updating the app and the web app's first (then cached) load are excluded.
+- [ ] AC-G8a: **Interruptions:** on Android, answers are saved on the phone, sync when it is back online, and the session can be resumed; on the web, unsent answers are kept in memory only, so a reload resumes from the last synced answer; grading that is cut off falls back to "close" (AC-E8).
+- [ ] AC-G8b: **Accessibility** (aiming at WCAG 2.2 AA on the web): full keyboard use, screen-reader labels on every control, text enlargeable to 200% without broken layouts, and AA colour contrast.
 - [ ] AC-G9: Streaks are visible to the child and shown on the parent dashboard.
 
 ### Language
@@ -552,6 +554,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-10 | **Brand and language** (PRD review, clarify 8): language lives on the brand membership, and Slaag is Afrikaans only (AC-X4); language subjects use their own language (AC-X5); explanations follow the resolved language (AC-X7); what is shared across brands and what is per brand (AC-B5a). |
 | 2026-12-10 | **Marketing measurement** (PRD review, clarify 9): last tagged touch within 30 days, same-device linking only (AC-M4); Overdue in the active audience and Cancelling in the cancelled audience (AC-M7); weekly spend script first, daily import by full launch (AC-M9). |
 | 2026-12-10 | **Success metrics confirmed** (PRD review, clarify 10): goals, not release gates; NPS survey timing and minimum responses (AC-L3); 60% and 70% targets decided with their definitions (AC-L4). |
+| 2026-12-10 | **Low-end, interrupted and accessible use** (PRD review, clarify 11): measurable performance on a reference phone (AC-G7); what the 5 MB covers (AC-G8); interruptions on Android and web (AC-G8a); accessibility baseline (AC-G8b) and skippable, reduce-motion celebrations (AC-G3). |
 
 ## Interview Transcript
 <details>
