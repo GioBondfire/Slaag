@@ -42,7 +42,7 @@ Confirmed in Round 0 (2026-11-10). Platform note: native store apps were first d
 ## Goal
 Slaag ("pass/succeed") is the first business of Slaag Group, a platform for Afrikaans-speaking families in South Africa. In year 1, Slaag helps parents of Grade 4–7 children prepare their children for school **tests** (small, during term) and **exams** (end of term, consolidated), replacing last-minute, stressful manual quizzing from the textbook.
 
-A parent subscribes on the web (PayFast) and enrols up to 3 children with their school, grade, province and the textbook for each subject. The parent or child adds an upcoming test or exam with its date and scope (content-tree selection or page ranges). Slaag suggests the next prep session one at a time. An adaptive engine diagnoses gaps and drills the child towards mastery, using multiple-choice and written questions graded instantly against curator-approved model answers and marking rubrics (correct / partial / incorrect). Parents get honest visibility into planned, missed and completed sessions and readiness. Children get a fun, encouraging, gamified experience. Content is produced through an AI-drafting, teacher-review back office. The closed pilot is in **January 2027** and the production launch in **February 2027**. When a test is added early enough, Slaag can offer an incremental strategy (learn and prep portion by portion, with earlier progress to the parent). The platform is language-driven (Afrikaans only in year 1, English ready) and multi-brand, so a future English offering can run under its own brand and domain on the same engine. Families are acquired through **marketing campaigns that follow the school term** (paid Meta ads, organic social media, email, community groups, media and teacher referrals), measured end to end from ad to sign-up. The platform also supports **partner organisations** (e.g. AfriForum, Solidariteit, OUTA) whose members get a discounted subscription for a fixed period through an **offer**, after which the price reverts to standard automatically; partners and offers come **after launch** and are not a key channel for the first campaign.
+A parent subscribes on the web (PayFast) and enrols up to 3 children with their school, grade, province and the textbook for each subject. The parent or child adds an upcoming test or exam with its date and scope (content-tree selection or page ranges). Slaag suggests the next prep session one at a time. An adaptive engine diagnoses gaps and drills the child towards mastery, using multiple-choice and written questions graded instantly against curator-approved model answers and marking rubrics (correct / partial / incorrect). Parents get honest visibility into planned, missed and completed sessions and readiness. Children get a fun, encouraging, gamified experience. Content is produced through an AI-drafting, teacher-review back office. Early access opens in **January 2027** and the full launch is in **February 2027**. When a test is added early enough, Slaag can offer an incremental strategy (learn and prep portion by portion, with earlier progress to the parent). The platform is language-driven (Afrikaans only in year 1, English ready) and multi-brand, so a future English offering can run under its own brand and domain on the same engine. Families are acquired through **marketing campaigns that follow the school term** (paid Meta ads, organic social media, email, community groups, media and teacher referrals), measured end to end from ad to sign-up. The platform also supports **partner organisations** (e.g. AfriForum, Solidariteit, OUTA) whose members get a discounted subscription for a fixed period through an **offer**, after which the price reverts to standard automatically; partners and offers come **after launch** and are not a key channel for the first campaign.
 
 ## Constraints
 **Platform & tech**
@@ -99,7 +99,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - **Year 1:** only the Slaag brand exists, but no code may assume "Slaag". Adding a brand requires configuration plus building its apps, with no other code changes.
 
 **Delivery**
-- **Closed pilot: January 2027. Production launch: February 2027.**
+- **Early access: January 2027** (public and paid, for the textbooks already loaded). **Full launch: February 2027** (all Term 1 launch textbooks). There is no closed pilot: early access is the first real use (AC-L1).
 
 ## Non-Goals (Year 1)
 - Schools as customers, group subscriptions, teachers in the classroom, tutors.
@@ -117,7 +117,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 
 ## Acceptance Criteria
 
-> **Staging and deferrals:** these criteria describe the full product. Which capabilities ship in the January 2027 pilot, by the February 2027 launch, or later (deferred with revisit triggers) is defined in the architecture document: [v1 Scope & Staging](logical-design/ARCHITECTURE.md#v1-scope--staging) and the [Debt Ledger](logical-design/ARCHITECTURE.md#debt-ledger). Criteria affected by a deferral carry a *Staging* note. Where the two differ on timing, the architecture document wins; the requirement itself stays here.
+> **Staging and deferrals:** these criteria describe the full product. Which capabilities ship in January 2027 early access, by the February 2027 full launch, or later (deferred with revisit triggers) is defined in the architecture document: [v1 Scope & Staging](logical-design/ARCHITECTURE.md#v1-scope--staging) and the [Debt Ledger](logical-design/ARCHITECTURE.md#debt-ledger). Criteria affected by a deferral carry a *Staging* note. Where the two differ on timing, the architecture document wins; the requirement itself stays here.
 
 ### Accounts & Billing
 
@@ -272,10 +272,10 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-E6: The engine uses retrieval practice, spaced repetition at increasing intervals, error-based remediation, and interleaving.
 - [ ] AC-E7: Before the test date, the plan covers every in-scope **Core and Supporting** fact **at least once** and every weak **Core** fact **at least twice**. Peripheral facts are included only when the runway allows.
 - [ ] AC-E8: Written answers are assessed **directly by a language model** against the question's model answer and rubric, which judges **each key point** of the rubric as met, missed or uncertain, flags known misconceptions and reports a confidence level. The rubric's rules (required points, weights and thresholds) then decide **correct**, **partial** or **incorrect**. There is no keyword or similarity pre-check. When a required point is uncertain or confidence is below a configurable threshold, a second, more capable language model re-assesses **only the uncertain key points** with the same rubric. The grade records which key points were met or missed, so the child can be told what was missing. The model answer is always shown straight away. Partial answers earn partial mastery credit (configurable).
-- [ ] AC-E9: The grader's correct / partial / incorrect mark agrees with a **moderator** marking with the same rubric **≥ 90%** of the time on a reviewed sample (validated in the pilot).
+- [ ] AC-E9: The grader's correct / partial / incorrect mark agrees with a **moderator** marking with the same rubric **≥ 90%** of the time on a reviewed sample (measured during early access, AC-L1).
 - [ ] AC-E10: Results of ad-hoc sessions are included in the next system-generated session.
 - [ ] AC-E11: Grading respects a configurable cost cap per session. Once the cap is reached, low-confidence answers are not escalated and are marked "close".
-- [ ] AC-E12: Children's Afrikaans spelling slips don't by themselves make an answer wrong. Answers the grader can't decide are marked **"close"**, never wrong, and are queued for a **moderator** to mark with the rubric during the pilot. Fill-in-the-blank answers are checked by spelling-tolerant matching; one that is neither a near match nor clearly wrong is marked "close".
+- [ ] AC-E12: Children's Afrikaans spelling slips don't by themselves make an answer wrong. Answers the grader can't decide are marked **"close"**, never wrong, and are queued for a **moderator** to mark with the rubric during early access. Fill-in-the-blank answers are checked by spelling-tolerant matching; one that is neither a near match nor clearly wrong is marked "close".
 
 #### Prep strategies
 - [ ] AC-E13: The runway ratio (prep days remaining ÷ count of Core and Supporting facts in the scope, weighted by importance and difficulty) is calculated when an assessment is added and recalculated whenever its date or scope changes or a day passes. It is never shown to users as a number.
@@ -336,8 +336,11 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-B8: A test (non-production) second brand with its own domain can be set up purely through configuration and per-brand app builds, proving AC-B1–B7 before launch. ***Staging:** the test second-brand rehearsal moves to after launch (D5); brand configuration and the hard-coded-brand check stay in v1. See [Architecture → Debt Ledger](logical-design/ARCHITECTURE.md#debt-ledger).*
 
 ### Launch & Year-1 Success
-- [ ] AC-L1: A closed pilot with Afrikaans families runs in **January 2027** and validates AC-E1, E2, E7 and E9.
-- [ ] AC-L2: Production launch in **February 2027**.
+- [ ] AC-L1: **Early access** opens in **January 2027**: public and paid, with the first marketing campaign (target 5 January). AC-E1, E2, E7 and E9 are measured on its first real use; there is no closed pilot.
+- [ ] AC-L1a: During early access, **checkout opens only for a child whose subject textbooks are all supported.** Otherwise the parent sees that their textbook is coming soon and can leave an email to be told when it's ready (a notify list, not a waitlist for access).
+- [ ] AC-L1b: **Release gate** for public checkout and the campaign start, all true on production: PayFast contract tests and Safety Net Map #4 green; a staff member completes a real paid sign-up, cancellation and refund; every Core fact in Term 1 scope of the early-access textbooks has live questions; grading works end to end, including escalation and the "close" queue; privacy notice, consent and Meta events verified; device linking works on Android and web.
+- [ ] AC-L1c: **If the start slips,** the Term 1 target date stays 19 March 2027 (end of term), the campaign's warning lines move with the actual start, and the owner reviews the 250 target if the slip is more than 2 weeks.
+- [ ] AC-L2: **Full launch** in **February 2027**, with all Term 1 launch textbooks.
 - [ ] AC-L3: Parent **NPS ≥ 40**.
 - [ ] AC-L4 *(assumed)*: ≥ 60% of tests added get ≥ 1 completed session; ≥ 70% of paying accounts renew in month 2; **250 sign-ups by the end of Term 1 2027** from the first marketing campaign (business target set 2026-11-24; see [CAMPAIGN-PLAN.md](marketing/CAMPAIGN-PLAN.md)).
 
@@ -366,15 +369,15 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - **School list source:** where the ~2,000 schools come from (e.g. Department of Basic Education school master list, filtered to Afrikaans/dual-medium) is to be confirmed.
 - **KPIs other than NPS:** proposed in R17 but not explicitly confirmed (AC-L4).
 - **Textbook copyright:** AI extraction from photographed copies Slaag owns needs legal review. Paraphrased statements (AC-C8, C14) are a partial buffer, not a legal clearance.
-- **Importance defaults:** the tier signals (AC-C26), default weights, question counts per tier and the readiness threshold are set and tuned during the pilot.
-- **Content ingestion assumptions:** only Slaag content staff upload; a textbook is identified by edition/ISBN as well as title; the quality bar for fact extraction (e.g. share of facts approved without edits) is set during the pilot.
+- **Importance defaults:** the tier signals (AC-C26), default weights, question counts per tier and the readiness threshold are set and tuned during early access.
+- **Content ingestion assumptions:** only Slaag content staff upload; a textbook is identified by edition/ISBN as well as title; the quality bar for fact extraction (e.g. share of facts approved without edits) is set during early access.
 - **Fee amount:** R149 per month per account (decided 2026-11-24); config value.
 - **Delivery risk, wider scope:** device linking, the language system, brand configuration (including a test second brand) and the strategy layer add to the 11-week build window above.
 - **Children across brands:** assumed shared with the parent identity, and can be enrolled under either brand.
 - **Language per brand:** the account's language is stored per brand membership, so one account can use Afrikaans on Slaag and English on another brand.
 - **POPIA for shared identity:** privacy notices must say that the operating company (Slaag Group) shares one sign-in across its brands; consent is recorded per brand.
 - **Strategy switching:** if the child switches strategy, the parent is alerted; if both change it, the parent's choice wins.
-- **Strategy cut-offs:** initial runway-ratio cut-offs and portion sizes are set during the January 2027 pilot.
+- **Strategy cut-offs:** initial runway-ratio cut-offs and portion sizes are set during January 2027 early access.
 - **PayFast capabilities:** the billing flow assumes PayFast notifies Slaag of failed attempts (possibly every attempt) and reports the subscription's status (active/paused) in the notification or through its API, and sends webhooks for card nearing expiry and successful payment, and supports reactivating a paused subscription through a new checkout. Check this against PayFast's subscription API early in planning.
 - **Apple sign-in rule (future):** if an iOS app is added later, Apple's guideline 4.8 may require Sign in with Apple alongside Google; this must be checked then. It doesn't apply in year 1 (no iOS app).
 - **Reactivation charge:** assumed to work like a first checkout, with a pro-rata charge to the next 2nd of the month.
@@ -512,6 +515,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-11-24 | **Regenerate with feedback** kept as a curator tool (AC-C37). |
 | 2026-12-03 | **Series instead of publisher:** textbooks belong to a series (Platinum, Kollig, Via Afrika…); the publisher is no longer recorded; back-office lists filter by series (AC-C1; Ontology). |
 | 2026-12-09 | **Multi-provider content AI:** each AI task kind routed to a provider and model; routes compared on the evaluation set and by optional shadow sampling (AC-C36). |
+| 2026-12-10 | **Early access instead of a closed pilot** (PRD review point 1): January 2027 is public and paid, limited to supported textbooks (AC-L1a), behind a release gate (AC-L1b); slip rule for the Term 1 target (AC-L1c); February is the full launch (AC-L2). AC-E1, E2, E7 and E9 are measured during early access. |
 
 ## Interview Transcript
 <details>
