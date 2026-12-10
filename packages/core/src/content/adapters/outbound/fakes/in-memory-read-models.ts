@@ -153,9 +153,9 @@ export function inMemoryReadModels(t: InMemoryTables): ContentReadModels {
           .map((x) => ({
             sourceDocumentId: x.sourceDocumentId,
             itemKind: x.itemKind,
-            checks: x.lifetime.passed + x.lifetime.failed,
-            failed: x.lifetime.failed,
-            errorRate: x.lifetime.passed + x.lifetime.failed === 0 ? 0 : x.lifetime.failed / (x.lifetime.passed + x.lifetime.failed),
+            checks: x.recent.length,
+            failed: x.recent.filter((v) => v === "fail").length,
+            errorRate: x.recent.length === 0 ? 0 : x.recent.filter((v) => v === "fail").length / x.recent.length,
             autoApprovalPaused: x.autoApprovalPaused !== null,
           }));
       },

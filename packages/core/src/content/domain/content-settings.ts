@@ -28,8 +28,9 @@ export const ContentSettings = {
       exhibit_alternative: 0.1,
     } as Record<ItemKind, number>,
     spotCheckRateWrittenQuestions: 0.2,
-    /** Auto-approval pauses above this error rate over at least `pauseMinimumChecks` checks (AC-C34). */
+    /** Auto-approval pauses above this error rate, counted over the last `errorRateWindow` checks, with at least `pauseMinimumChecks` (AC-C34, R13). */
     pauseErrorRate: 0.05,
+    errorRateWindow: 50,
     pauseMinimumChecks: 20,
     problemReportHoldThreshold: 3,
   },

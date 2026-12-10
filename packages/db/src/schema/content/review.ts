@@ -69,8 +69,9 @@ export const spotCheckTallies = content.table("spot_check_tallies", {
   itemKind: text("item_kind").notNull(),
   lifetimePassed: integer("lifetime_passed").notNull(),
   lifetimeFailed: integer("lifetime_failed").notNull(),
-  windowPassed: integer("window_passed").notNull(),
-  windowFailed: integer("window_failed").notNull(),
+  /** The last 50 verdicts since auto-approval was last resumed, newest last (R13). */
+  recent: jsonb("recent").notNull().default([]),
+  lastHealthyAt: ts("last_healthy_at"),
   pausedBy: text("paused_by"),
   pausedAt: ts("paused_at"),
   revision: revision(),

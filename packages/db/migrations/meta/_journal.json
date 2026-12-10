@@ -22,6 +22,13 @@
       "when": 1796938910408,
       "tag": "0002_drop_eval_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796939049195,
+      "tag": "0003_spot_check_window",
+      "breakpoints": true
     }
   ]
 }

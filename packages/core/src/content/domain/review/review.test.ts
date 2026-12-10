@@ -53,7 +53,26 @@ describe("SpotCheckTally (AC-C34)", () => {
     t.resume(T0);
     t.record("fail", T0);
     expect(t.paused).toBe(false);
-    expect(t.errorRate).toBeCloseTo(3 / 21);
+    expect(t.checksInWindow).toBe(1);
+  });
+
+  it("counts the error rate over the last 50 checks only (R13)", () => {
+    const t = SpotCheckTally.start("src", "question");
+    for (let i = 0; i < 3; i++) t.record("fail", T0);
+    expect(t.paused).toBe(false); // fewer than 20 checks
+    for (let i = 0; i < 50; i++) t.record("pass", T0);
+    expect(t.errorRate).toBe(0); // the 3 failures fell out of the window
+    expect(t.checksInWindow).toBe(50);
+  });
+
+  it("remembers when the rate was last healthy", () => {
+    const t = SpotCheckTally.start("src", "question");
+    const T1 = new Date(T0.getTime() + 1000);
+    for (let i = 0; i < 19; i++) t.record("pass", T0);
+    t.record("fail", T1);
+    t.record("fail", new Date(T1.getTime() + 1000));
+    expect(t.paused).toBe(true);
+    expect(t.lastHealthyAt).toEqual(T1);
   });
 
   it("does not pause at exactly 5%", () => {
