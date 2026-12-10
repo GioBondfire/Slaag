@@ -108,7 +108,9 @@ describe.skipIf(!url)("Drizzle Content repositories (PostgreSQL)", () => {
     await h.settle();
     await h.content.grantBrandContentLicence({ actor: admin, brandId: "brand_1", sourceDocumentId });
     const q = batch.questionIds[0] as string;
-    await h.content.reportProblem({ actor: parent(), questionId: q, reason: "Die antwoord is verkeerd." }).catch(() => undefined);
+    await h.content
+      .reportProblem({ actor: parent(), reporter: { brand: "brand_1", accountId: "acc_1", childId: null }, servedIn: "ses_1", questionId: q, version: 1, clientReportId: "cr_1", reason: "Die antwoord is verkeerd." })
+      .catch(() => undefined);
 
     const uow = new DrizzleUnitOfWork(db!, contentRepositories, "content");
     let count = 0;

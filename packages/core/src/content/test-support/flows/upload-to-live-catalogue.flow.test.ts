@@ -66,7 +66,14 @@ describe("upload → Gate 1 → generation → Gate 2 → live catalogue (curato
 
     // Three problem reports hold the question in the same transaction.
     const reported = bundle[0]?.questionId as string;
-    for (const u of ["p1", "p2", "p3"]) await catalogue.reportProblem(parent(u), reported, "Die antwoord is verkeerd");
+    const report = (u: string, clientReportId = `cr_${u}`) =>
+      catalogue.reportProblem(parent(u), { reporter: { brand: "brand_1", accountId: `acc_${u}`, childId: null }, servedIn: "ses_1", questionId: reported, version: 1, clientReportId, reason: "Die antwoord is verkeerd" });
+    await report("p1");
+    await report("p1", "cr_p1"); // a retry: ignored
+    await report("p1", "cr_p1b"); // a second open report from the same account: ignored
+    await report("p2");
+    expect((await catalogue.sessionBundle("brand_1", sourceDocumentId, facts.map((f) => f.factId))).map((q) => q.questionId)).toContain(reported);
+    await report("p3"); // the third different account
     const after = await catalogue.sessionBundle("brand_1", sourceDocumentId, facts.map((f) => f.factId));
     expect(after.map((q) => q.questionId)).not.toContain(reported);
 

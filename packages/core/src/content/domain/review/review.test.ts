@@ -103,8 +103,19 @@ describe("ReviewPolicies", () => {
 });
 
 describe("ProblemReport", () => {
-  it("holds from the third open report", () => {
-    expect(ProblemReport.thresholdReached(2)).toBe(false);
-    expect(ProblemReport.thresholdReached(3)).toBe(true);
+  const file = (n: number, accountId: string, version = 1) =>
+    ProblemReport.file(`r${n}`, {
+      questionId: "q1",
+      questionVersion: version,
+      reporter: { brand: "b", accountId, childId: null, role: "parent" },
+      servedIn: "s",
+      clientReportId: `c${n}`,
+      reason: "wrong",
+      reportedAt: T0,
+    });
+  it("holds when open reports on one version come from 3 different accounts (R17)", () => {
+    expect(ProblemReport.thresholdReached([file(1, "a"), file(2, "a"), file(3, "b")], 1)).toBe(false);
+    expect(ProblemReport.thresholdReached([file(1, "a"), file(2, "b"), file(3, "c", 2)], 1)).toBe(false);
+    expect(ProblemReport.thresholdReached([file(1, "a"), file(2, "b"), file(3, "c")], 1)).toBe(true);
   });
 });

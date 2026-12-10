@@ -1,4 +1,5 @@
-import { index, integer, primaryKey, text, boolean } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { index, integer, primaryKey, text, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 import { jsonb } from "drizzle-orm/pg-core";
 import { actor, content, revision, ts } from "./common.js";
 import { questions } from "./questions.js";
@@ -81,8 +82,12 @@ export const problemReports = content.table("problem_reports", {
   id: text("id").primaryKey(),
   questionId: text("question_id").notNull().references(() => questions.id),
   questionVersion: integer("question_version").notNull(),
+  reporterBrand: text("reporter_brand").notNull(),
+  reporterAccountId: text("reporter_account_id").notNull(),
+  reporterChildId: text("reporter_child_id"),
   reporterRole: text("reporter_role").notNull(),
-  reporterId: text("reporter_id").notNull(),
+  servedIn: text("served_in").notNull(),
+  clientReportId: text("client_report_id").notNull(),
   reason: text("reason").notNull(),
   status: text("status").notNull(),
   reportedAt: ts("reported_at").notNull(),
@@ -90,4 +95,9 @@ export const problemReports = content.table("problem_reports", {
   resolvedAt: ts("resolved_at"),
   outcome: text("outcome"),
   revision: revision(),
-}, (t) => [index("problem_reports_open_idx").on(t.questionId, t.status)]);
+}, (t) => [
+  index("problem_reports_open_idx").on(t.questionId, t.status),
+  // R17: a retried report (same client ID) is stored once; one open report per account per version.
+  uniqueIndex("problem_reports_client_id_uq").on(t.reporterAccountId, t.clientReportId),
+  uniqueIndex("problem_reports_open_per_account_uq").on(t.questionId, t.questionVersion, t.reporterAccountId).where(sql`${t.status} = 'open'`),
+]);

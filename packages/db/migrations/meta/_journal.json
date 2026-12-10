@@ -29,6 +29,13 @@
       "when": 1796939049195,
       "tag": "0003_spot_check_window",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796939233078,
+      "tag": "0004_problem_report_reporter",
+      "breakpoints": true
     }
   ]
 }

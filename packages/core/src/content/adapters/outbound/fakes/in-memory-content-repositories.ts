@@ -144,7 +144,11 @@ export function inMemoryContentRepositories(t: InMemoryTables): ContentRepositor
       findForItem: async (kind, id, version) => (await spotChecks.filter((s) => s.itemKind === kind && s.itemId === id && s.version === version))[0],
     },
     spotCheckTallies: repo(table(t, "spot_check_tallies", SpotCheckTally.restore)),
-    problemReports: { ...repo(reports), listOpenByQuestion: (id) => reports.filter((p) => p.questionId === id && p.status === "open") },
+    problemReports: {
+      ...repo(reports),
+      listOpenByQuestion: (id) => reports.filter((p) => p.questionId === id && p.status === "open"),
+      findByClientReportId: async (accountId, clientId) => (await reports.filter((p) => p.reporter.accountId === accountId && p.clientReportId === clientId))[0],
+    },
     catalogue: new InMemoryCatalogueProjection(t),
   };
 }

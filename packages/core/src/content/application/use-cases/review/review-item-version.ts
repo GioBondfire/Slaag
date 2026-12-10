@@ -4,6 +4,8 @@ import type { ItemKind } from "../../../domain/review/versioned-item.js";
 import { commit, type Deps } from "../../deps.js";
 import { recalculate } from "../../services/catalogue-recalculation.js";
 import { loadVersioned } from "../../services/versioned-items.js";
+import { Question } from "../../../domain/questions/question.js";
+import { closeReportsFixedByNewVersion } from "../../services/problem-reports.js";
 
 /**
  * A curator's verdict on a version waiting in the curator queue (Gate 1 for fact cores, anchors,
@@ -31,6 +33,7 @@ export const reviewItemVersion =
           ...(d.edits !== undefined ? { edits: d.edits } : {}),
           ...(d.editImpact ? { editImpact: d.editImpact } : {}),
         });
+        if (item instanceof Question) await closeReportsFixedByNewVersion(ctx, item, by, deps.clock.now());
       } else {
         item.reject(input.version, by, deps.clock.now(), d.reason);
       }

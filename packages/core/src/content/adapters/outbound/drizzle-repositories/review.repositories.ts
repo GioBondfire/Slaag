@@ -3,7 +3,7 @@ import { asc, desc, isNotNull } from "@slaag/db/orm";
 import type { Db } from "../../../../shared/adapters/drizzle/types.js";
 import type { GenerationRunRepository, ProblemReportRepository, Repository, SpotCheckRepository } from "../../../application/ports/repositories.js";
 import { GenerationRun, type GenerationRunState } from "../../../domain/questions/generation-run.js";
-import { ProblemReport, type ProblemReportState } from "../../../domain/questions/problem-report.js";
+import { ProblemReport, type ProblemReportOutcome, type ProblemReportState } from "../../../domain/questions/problem-report.js";
 import { ReviewBatch, type ReviewBatchState } from "../../../domain/questions/review-batch.js";
 import { ReviewerMode, type ReviewerModeState } from "../../../domain/review/reviewer-mode.js";
 import { SpotCheck, type SpotCheckState, SpotCheckTally, type SpotCheckTallyState } from "../../../domain/review/spot-check.js";
@@ -165,15 +165,29 @@ export function problemReportRepository(db: Db): ProblemReportRepository {
     table: t,
     whereId: (id) => eq(t.id, id),
     idOf: (r) => r.id as string,
-    toRow: ({ resolution, ...s }) => ({ ...s, resolvedBy: resolution ? actorText(resolution.by) : null, resolvedAt: resolution?.at ?? null, outcome: resolution?.outcome ?? null }),
+    toRow: ({ resolution, reporter, ...s }) => ({
+      ...s,
+      reporterBrand: reporter.brand,
+      reporterAccountId: reporter.accountId,
+      reporterChildId: reporter.childId,
+      reporterRole: reporter.role,
+      resolvedBy: resolution ? actorText(resolution.by) : null,
+      resolvedAt: resolution?.at ?? null,
+      outcome: resolution?.outcome ?? null,
+    }),
     fromRow: (r) => {
-      const { resolvedBy, resolvedAt, outcome, revision: _r, ...rest } = r;
+      const { resolvedBy, resolvedAt, outcome, revision: _r, reporterBrand, reporterAccountId, reporterChildId, reporterRole, ...rest } = r;
       return {
-        ...(rest as unknown as ProblemReportState),
-        resolution: resolvedBy ? { by: actorRefOf(resolvedBy as string), at: resolvedAt as Date, outcome: outcome as "released" | "edited" | "retired" } : null,
+        ...(rest as unknown as Omit<ProblemReportState, "reporter" | "resolution">),
+        reporter: { brand: reporterBrand as string, accountId: reporterAccountId as string, childId: (reporterChildId as string | null) ?? null, role: reporterRole as "parent" | "child" },
+        resolution: resolvedBy ? { by: actorRefOf(resolvedBy as string), at: resolvedAt as Date, outcome: outcome as ProblemReportOutcome } : null,
       };
     },
     restore: ProblemReport.restore,
   });
-  return { ...base, listOpenByQuestion: (id) => base.findWhere(and(eq(t.questionId, id), eq(t.status, "open"))) };
+  return {
+    ...base,
+    listOpenByQuestion: (id) => base.findWhere(and(eq(t.questionId, id), eq(t.status, "open"))),
+    findByClientReportId: async (accountId, clientId) => (await base.findWhere(and(eq(t.reporterAccountId, accountId), eq(t.clientReportId, clientId))))[0],
+  };
 }

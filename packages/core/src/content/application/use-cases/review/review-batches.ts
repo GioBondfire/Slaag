@@ -5,6 +5,7 @@ import type { QuestionContent } from "../../../domain/questions/question.js";
 import { type Ctx, commit, type Deps } from "../../deps.js";
 import { SYSTEM_REF } from "../../services/ai-dispatch.js";
 import { recalculate } from "../../services/catalogue-recalculation.js";
+import { closeReportsFixedByNewVersion } from "../../services/problem-reports.js";
 
 /**
  * On GenerationRunCompleted: groups the run's questions waiting in the review-batch queue by
@@ -42,8 +43,10 @@ async function closeIfReady(ctx: Ctx, deps: Deps, batch: ReviewBatch): Promise<"
     const q = await r.questions.load(id);
     const v = q.item.openDraft;
     if (!v || v.state !== "in_review") continue;
-    if (outcome === "passed") q.approve(v.number, SYSTEM_REF, deps.clock.now(), { approval: "review_batch" });
-    else q.requeue(v.number, "curator_queue", SYSTEM_REF, deps.clock.now(), [`review_batch_failed:${batch.id}`]);
+    if (outcome === "passed") {
+      q.approve(v.number, SYSTEM_REF, deps.clock.now(), { approval: "review_batch" });
+      await closeReportsFixedByNewVersion(ctx, q, SYSTEM_REF, deps.clock.now());
+    } else q.requeue(v.number, "curator_queue", SYSTEM_REF, deps.clock.now(), [`review_batch_failed:${batch.id}`]);
     await commit(ctx, r.questions, q);
     if (outcome === "passed") await recalculate(ctx, deps, "question", id);
   }
@@ -74,8 +77,10 @@ export const reviewSampledQuestion =
       const q = await r.questions.load(input.questionId);
       const v = q.item.openDraft;
       invariant(v, "error.review_batch.question_not_open", { questionId: q.id });
-      if (input.verdict === "pass") q.approve(v.number, by, deps.clock.now(), { approval: "curator", ...(input.edits ? { edits: input.edits } : {}) });
-      else q.reject(v.number, by, deps.clock.now(), input.reason ?? "review_batch_sample_failed");
+      if (input.verdict === "pass") {
+        q.approve(v.number, by, deps.clock.now(), { approval: "curator", ...(input.edits ? { edits: input.edits } : {}) });
+        await closeReportsFixedByNewVersion(ctx, q, by, deps.clock.now());
+      } else q.reject(v.number, by, deps.clock.now(), input.reason ?? "review_batch_sample_failed");
       await commit(ctx, r.questions, q);
       if (input.verdict === "pass") await recalculate(ctx, deps, "question", q.id);
       return { batch: (await closeIfReady(ctx, deps, batch)) ?? "open" };

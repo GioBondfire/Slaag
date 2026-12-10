@@ -81,6 +81,8 @@ export interface GenerationRunRepository extends Repository<GenerationRun> {
 }
 export interface ProblemReportRepository extends Repository<ProblemReport> {
   listOpenByQuestion(questionId: string): Promise<ProblemReport[]>;
+  /** A report the same account already filed with this client report ID (a retry). */
+  findByClientReportId(accountId: string, clientReportId: string): Promise<ProblemReport | undefined>;
 }
 export interface StandardNodeRepository extends Repository<StandardNode> {
   listByStandard(standardId: string): Promise<StandardNode[]>;

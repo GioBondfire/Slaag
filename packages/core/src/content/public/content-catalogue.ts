@@ -20,8 +20,15 @@ export interface ContentCatalogue {
   sessionBundle(brandId: string, sourceDocumentId: string, factIds: readonly string[], constraints?: SessionConstraints): Promise<LiveQuestion[]>;
   /** Where retired facts went (merged into / split into), so Prep can carry learner state over. */
   lineage(factIds: readonly string[]): Promise<FactLineageRef[]>;
-  /** A parent or child reports a problem with a question (AC-C21). */
-  reportProblem(actor: Actor, questionId: string, reason: string): Promise<{ reportId: string }>;
+  /**
+   * A parent or child reports a problem with a question version served to that child in a Prep
+   * session (AC-C21, R15, R17). Prep vouches that the version was served; a retry with the same
+   * client report ID is ignored.
+   */
+  reportProblem(
+    actor: Actor,
+    report: { reporter: { brand: string; accountId: string; childId: string | null }; servedIn: string; questionId: string; version: number; clientReportId: string; reason: string },
+  ): Promise<{ reportId: string }>;
 }
 
 export function contentCatalogue(content: ContentApplication): ContentCatalogue {
@@ -29,8 +36,8 @@ export function contentCatalogue(content: ContentApplication): ContentCatalogue 
     resolveScope: (brandId, scope, preference) => content.catalogue.resolveScope(brandId, scope, preference),
     sessionBundle: (brandId, sourceDocumentId, factIds, constraints = {}) => content.catalogue.sessionBundle(brandId, sourceDocumentId, factIds, constraints),
     lineage: (factIds) => content.catalogue.lineage(factIds),
-    reportProblem: async (actor, questionId, reason) => {
-      const { reportId } = await content.reportProblem({ actor, questionId, reason });
+    reportProblem: async (actor, report) => {
+      const { reportId } = await content.reportProblem({ actor, ...report });
       return { reportId };
     },
   };

@@ -9,6 +9,8 @@ import { acceptCandidateMatch, approveCandidateAsNewFact } from "../../services/
 import { recalculate } from "../../services/catalogue-recalculation.js";
 import { autoApprovalPaused } from "../../services/review-routing.js";
 import { loadVersioned, maybeDrawSpotCheck } from "../../services/versioned-items.js";
+import { Question } from "../../../domain/questions/question.js";
+import { closeReportsFixedByNewVersion } from "../../services/problem-reports.js";
 
 /**
  * The independent AI check's verdict (AI-review mode). Confident (and auto-approval not paused):
@@ -69,6 +71,7 @@ export const recordAiReview =
         return finish("queued_for_curator");
       }
       item.approve(version, SYSTEM_REF, deps.clock.now(), { approval: "ai_review" });
+      if (item instanceof Question) await closeReportsFixedByNewVersion(ctx, item, SYSTEM_REF, deps.clock.now());
       await commit(ctx, repo, item);
       const questionType = kind === "question" ? (item.item.version(version).content as { type: never }).type : undefined;
       await maybeDrawSpotCheck(ctx, deps, { itemKind: kind, itemId, version, sourceDocumentId, ...(questionType ? { questionType } : {}) });
