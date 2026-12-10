@@ -42,13 +42,14 @@ describe.skipIf(!url)("upload → live catalogue on PostgreSQL", () => {
     await h!.settle();
 
     const catalogue = contentCatalogue(h!.content);
-    const facts = await catalogue.resolveScope("brand_1", { sourceDocumentId, kind: "index_nodes", nodeIds: [topicNodeId] });
+    const { status: scopeStatus, facts } = await catalogue.resolveScope("brand_1", { sourceDocumentId, kind: "index_nodes", nodeIds: [topicNodeId] });
+    expect(scopeStatus).toBe("covered");
     expect(facts).toHaveLength(2);
-    const pages = await catalogue.resolveScope("brand_1", { sourceDocumentId, kind: "page_ranges", ranges: [{ from: 2, to: 2 }] });
+    const pages = (await catalogue.resolveScope("brand_1", { sourceDocumentId, kind: "page_ranges", ranges: [{ from: 2, to: 2 }] })).facts;
     expect(pages).toHaveLength(1);
     const bundle = await catalogue.sessionBundle("brand_1", sourceDocumentId, facts.map((f) => f.factId), {});
     expect(bundle).toHaveLength(4);
-    expect(await catalogue.resolveScope("other_brand", { sourceDocumentId, kind: "index_nodes", nodeIds: [topicNodeId] })).toEqual([]);
+    expect((await catalogue.resolveScope("other_brand", { sourceDocumentId, kind: "index_nodes", nodeIds: [topicNodeId] })).status).toBe("unavailable");
 
     const history = await h!.content.queries.itemHistory({ actor: curator, itemKind: "question", itemId: bundle[0]!.questionId });
     expect(history?.versions[0]?.state).toBe("approved");

@@ -151,6 +151,8 @@ export function createContentApplication(deps: ContentAdapters) {
       exhibitsNeedingAlternatives: queries.exhibitsNeedingAlternatives(deps),
     },
     catalogue: queries.catalogueReads(deps),
+    /** The published resolveScope, with licence and per-part coverage (R2). */
+    resolveScope: queries.resolveScope(deps),
   };
 }
 

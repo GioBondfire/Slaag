@@ -10,3 +10,4 @@ export { brandContent } from "./brand-content.js";
 export { exhibitsNeedingAlternatives } from "./exhibits-needing-alternatives.js";
 export { workQueue } from "./work-queues.js";
 export { catalogueReads } from "./catalogue-reads.js";
+export { resolveScope } from "./resolve-scope.js";

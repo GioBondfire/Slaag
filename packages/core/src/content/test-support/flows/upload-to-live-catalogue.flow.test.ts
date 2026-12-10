@@ -56,13 +56,15 @@ describe("upload → Gate 1 → generation → Gate 2 → live catalogue (curato
 
     // Prep's view through the published interface.
     const catalogue = contentCatalogue(h.content);
-    const facts = await catalogue.resolveScope("brand_1", { sourceDocumentId, kind: "index_nodes", nodeIds: [topicNodeId] });
+    const resolution = await catalogue.resolveScope("brand_1", { sourceDocumentId, kind: "index_nodes", nodeIds: [topicNodeId, "node_missing"] });
+    expect(resolution).toMatchObject({ status: "partial", coveredParts: [{ kind: "index_node", nodeId: topicNodeId }], missingParts: [{ kind: "index_node", nodeId: "node_missing" }] });
+    const facts = resolution.facts;
     expect(facts).toHaveLength(2);
     expect(facts[0]?.effectiveImportance.tier).toBe("core");
     const bundle = await catalogue.sessionBundle("brand_1", sourceDocumentId, facts.map((f) => f.factId));
     expect(bundle).toHaveLength(4);
     expect(bundle.every((q) => q.exhibitUrl === null)).toBe(true);
-    expect(await catalogue.resolveScope("brand_2", { sourceDocumentId, kind: "index_nodes", nodeIds: [topicNodeId] })).toEqual([]);
+    expect(await catalogue.resolveScope("brand_2", { sourceDocumentId, kind: "index_nodes", nodeIds: [topicNodeId] })).toMatchObject({ status: "unavailable", reason: "not_licensed", facts: [] });
 
     // Three problem reports hold the question in the same transaction.
     const reported = bundle[0]?.questionId as string;
