@@ -105,7 +105,7 @@ VersionedItem<T>
 | **GenerationRun** | `GenerationRunId` | Curator, fact selection, mode (generate more / regenerate), options, urgency, per-source counts, provenance, cost, **replacement set** (regenerate mode: the anchors to regenerate and the drafts produced for them; outcome "no replacement" if all are rejected) | Started only by a curator; only approved facts with live anchors are generated from; **no regenerate run may start on anchors with an open regenerate run** (R7) |
 | **ReviewBatch** | (generation run, source document) | Mechanical questions of that run and source; sample; sample verdicts | 10% sample **rounded up, at least 5** (a batch of 5 or fewer is reviewed in full), ≥95% pass → every question in the batch approved whole (question, model answer, rubric); otherwise the whole batch goes to full review; a failed sample item is rejected or edited and never goes live; none live before the batch passes (AC-C18, R13) |
 | **AiRoutingTable** | one per environment | For each AI task kind: the route (provider, model, prompt version), optional shadow route and sample rate | Set freely by a system administrator (no evaluation gate, R14); changes apply to new submissions only (in-flight tasks finish on the route that started them) |
-| **ProblemReport** | `ProblemReportId` | Question + version, reporter role, reason, status | ≥3 open reports on one question place a hold; resolving the review releases it |
+| **ProblemReport** | `ProblemReportId` | Question + version, reporter (brand, account, child, role), client report ID, reason, status | Open reports from ≥3 **different accounts** on one question version place a hold; one open report per account per version; a retried report (same client ID) is ignored; approving a corrected version closes the old version's open reports as fixed; resolving the review releases the hold (R17) |
 
 ### 4.2 Value objects
 
@@ -304,7 +304,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.11 Holds and problem reports
 | Use case | Actor | Does |
 |---|---|---|
-| `ReportProblem` | **Prep** (parent or child) | Records a report on a question version from a reporter (brand, account, child) it was served to (R15); at 3 open reports, holds it (AC-C21) |
+| `ReportProblem` | **Prep** (parent or child) | Records a report on a question version from a reporter (brand, account, child) it was served to (R15); holds it when open reports come from 3 different accounts (AC-C21, R17) |
 | `ResolveProblemReports` | Curator | Reviews the question; releases the hold or edits/retires |
 | `HoldItem` / `ReleaseItem` | Policy / curator | Generic hold handling |
 
@@ -523,6 +523,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R14 | Routing promotion evidence is underspecified | **Evaluation dropped by the owner:** no evaluation set, gold labels, eval runs or gate; a system administrator switches routes freely; suitability judged by people from production signals per route (`RoutePerformance`), with optional side-by-side samples |
 | R15 | Interfaces lack the inputs to enforce their own permissions | Every catalogue call takes the brand (from the signed-in session); `reportProblem` carries the reporter and serving session and is accepted only for a question served to that child; back-office queries check the staff role; jobs run as the system actor; families see only their own child's past questions in their brand, staff see all brands; the app gets no model answer before answering and never the rubric (§9.1) |
 | R16 | Media path needs a private/public boundary | Two storage areas: private (uploads, page photos, closed crops; short-lived staff links after a role check; never on the CDN) and public (open, approved exhibits only, behind the CDN); unpublishing deletes the file and purges the CDN; the app stores only open exhibits (§9.1, §7) |
+| R17 | Concurrency rules need database enforcement | Five Content rows added to ARCHITECTURE.md › Paths that must not race (#19–23): one open draft per item, a candidate resolved once, one current page version, retirement serialised on the generation run, the report hold serialised on the question; 3 reports means 3 different accounts; race tests run on real PostgreSQL |
 
 ### Still open
 | # | Open point | Suggested direction |
