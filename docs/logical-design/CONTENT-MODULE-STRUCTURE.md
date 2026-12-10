@@ -5,13 +5,22 @@ The planned source layout for the Content context, file by file. It follows the 
 ## Rules this layout enforces
 
 - **Dependencies point inward:** `domain` imports nothing outside `domain`; `application` imports `domain`; `adapters` import `application` and `domain`. Checked by a dependency-rule lint in CI.
-- **Only `content/public/` is visible outside the context.** Prep and Account import `@slaag/core/content` (the `public/` barrel) and nothing else from `content/`.
+- **Three entry points, each for one kind of caller** (design review R19), enforced by the package's `exports` list and a lint rule:
+
+  | Import path | Contains | Who may import it |
+  |---|---|---|
+  | `@slaag/core/content` | `public/`: the `ContentCatalogue` and the catalogue contract (fact references, live questions, rubric format) | Any context (Prep, Account) |
+  | `@slaag/core/content/server` | `createContentApplication(adapters)`, `contentRepositories(tx)` | Only the apps' composition-root files |
+  | `@slaag/core/content/worker` | Content's job and event-handler registrations | Only `apps/worker` |
+
+  A test proves Prep fails to compile if it imports from `/server` or `/worker`. **Owners of data shapes:** the catalogue contract belongs to Content (`public/`); back-office screen inputs and outputs belong to `apps/backoffice`; AI provider request and response formats belong to Content's AI adapter (`adapters/outbound/content-ai/`).
+- **Good modularisation, but performance comes first** (owner's rule, R19): contexts stay in one process and one database, call each other in-process and may share a transaction where correctness or speed needs it (e.g. the catalogue update, R4). We do not design for splitting Content into its own service.
 - **One use case per file**, named after the operation. One query service per file.
 - **Inbound adapters are one thin step:** validate input, **authenticate** (resolve the request context: who is calling, with which role), call one use case or query, present the result.
 - **Use cases authorise.** Each use case receives the actor and enforces its own permission rule (e.g. only a system administrator may grant a brand licence; only curators may approve). The rule lives once, next to the operation, and holds however the use case is called: server function, REST route, job or script.
 - **Framework-bound inbound adapters live in the app; framework-free ones live with the context.** TanStack Start server functions only work inside the app that serves them, so they sit in `apps/backoffice`; `packages/core` stays free of the framework (TECH-STACK.md). Job and event handlers use only the framework-free job service, so they sit in `content/adapters/inbound/` and `apps/worker` registers them.
 - **Each app owns its server functions.** `apps/web` (parents and children) and `apps/backoffice` (staff) never share a server function, even when both call the same use case: each app has its own authentication, its own input and output shapes and its own exposure. What is shared is the use cases (`packages/core`), the Zod input and output schemas (`packages/contracts`) and small helpers (for example error mapping). The duplication is a few lines per function.
-- **Inbound adapters receive the use cases they call through the composition root, never by importing them.** A server function or handler calls `deps.content.mergeFacts(...)`, where `deps.content` is an object of Content's use cases and queries, handed in at startup exactly like the ports. Today the composition root fills it with the in-process use cases. If Content is ever split into its own service, it fills it with a `ContentClient` of the same shape that calls that service over HTTP; only the composition root changes, not the ~75 server functions.
+- **Inbound adapters receive the use cases they call through the composition root, never by importing them.** A server function or handler calls `deps.content.mergeFacts(...)`, where `deps.content` is an object of Content's use cases and queries, handed in at startup exactly like the ports, which keeps server functions free of import paths into Content's internals. (The earlier claim that a later split into a separate service would only change the composition root was removed, R19: a split would also need service-to-service authentication, network error handling, slower calls, a new channel for events and a different way to keep the catalogue in step.)
 - **Provider IDs, prompts and payload formats live only in outbound adapters.**
 - **Tests sit next to what they test** (`*.test.ts`); adapter contract suites run against both the fake and the real adapter.
 
@@ -38,7 +47,11 @@ slaag/
 
 ```
 content/
-├── index.ts                                  ← re-exports public/, plus createContentApplication(adapters) for composition roots
+├── index.ts                                  ← @slaag/core/content: re-exports public/ only (R19)
+├── server.ts                                 ← @slaag/core/content/server: createContentApplication, contentRepositories
+│                                               (composition roots only)
+├── worker.ts                                 ← @slaag/core/content/worker: job and event-handler registrations
+│                                               (apps/worker only)
 │
 ├── public/                                   ← PUBLISHED INTERFACE (the only import path for other contexts)
 │   ├── content-catalogue.ts                  ← ContentCatalogue: resolveScope, sessionBundle, lineage, reportProblem
@@ -364,7 +377,7 @@ export const mergeFactsFn = createServerFn({ method: "POST" })
 
 **The composition root is server-only.** TanStack Start has no convention for a composition root, so `server/composition.ts` is an ordinary module, kept out of the browser bundle (marked server-only and imported only from server functions and middleware), because it creates database connections and holds provider credentials. It builds `deps` once per server process.
 
-`server/composition.ts` builds `deps` once at startup: the outbound adapters (`DrizzleUnitOfWork` given `contentRepositories`, `RoutingContentAI` holding one adapter per configured provider, R2, Drive, clock), and `deps.content`, Content's use cases and queries bound to those adapters (`createContentApplication(adapters)`, exported by `packages/core/src/content`). Splitting Content into its own service later would replace `createContentApplication(adapters)` with `new ContentClient(url)` here and nowhere else.
+`server/composition.ts` builds `deps` once at startup: the outbound adapters (`DrizzleUnitOfWork` given `contentRepositories`, `RoutingContentAI` holding one adapter per configured provider, R2, Drive, clock), and `deps.content`, Content's use cases and queries bound to those adapters (`createContentApplication(adapters)`, imported from `@slaag/core/content/server`, R19).
 
 ```
 src/
@@ -407,7 +420,8 @@ src/
 ├── composition.ts       ← composition root (shared by all contexts in this process): the same
 │                          createContentApplication(adapters) as the back office, plus the other contexts'
 ├── content/
-│   └── register.ts      ← wires content/adapters/inbound/jobs and event-handlers to the queue and outbox
+│   └── register.ts      ← imports @slaag/core/content/worker and wires its jobs and event handlers to the queue
+│                          and outbox (never Content's internal folders, R19)
 ├── prep/
 │   └── register.ts      ← Prep's jobs and handlers (same pattern)
 └── …/register.ts        ← one folder per context that has background work
