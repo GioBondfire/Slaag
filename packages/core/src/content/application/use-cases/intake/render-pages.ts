@@ -17,7 +17,7 @@ export const renderPages =
     const file = await deps.sources.fetch(upload.sourceFileId, upload.revision);
     const images = await deps.renderer.render(file.bytes);
     const stored: { fileIndex: number; spreadHalf: "left" | "right" | null; ref: string }[] = [];
-    for (const img of images) stored.push({ fileIndex: img.fileIndex, spreadHalf: img.spreadHalf, ref: await deps.media.put(img.image, img.contentType) });
+    for (const img of images) stored.push({ fileIndex: img.fileIndex, spreadHalf: img.spreadHalf, ref: await deps.media.putPrivate(img.image, img.contentType) });
 
     const numbers = upload.snapshot().pageRanges.flatMap((r) => Array.from({ length: r.to - r.from + 1 }, (_, i) => r.from + i));
     const useNumbers = numbers.length === stored.length;

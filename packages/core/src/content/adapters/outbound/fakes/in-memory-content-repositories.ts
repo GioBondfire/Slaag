@@ -119,6 +119,7 @@ export function inMemoryContentRepositories(t: InMemoryTables): ContentRepositor
     exhibits: {
       ...repo(exhibits),
       listByPageVersion: (id) => exhibits.filter((e) => e.pageVersionId === id),
+      listBySource: (id) => exhibits.filter((e) => e.sourceDocumentId === id),
       listByFact: (id) => exhibits.filter((e) => e.linkedFactIds.includes(id)),
     },
     questions: {

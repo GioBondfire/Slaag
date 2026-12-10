@@ -68,6 +68,7 @@ export interface LinkSetRepository extends Repository<FactLinkSet> {
 }
 export interface ExhibitRepository extends Repository<Exhibit> {
   listByPageVersion(pageVersionId: string): Promise<Exhibit[]>;
+  listBySource(sourceDocumentId: string): Promise<Exhibit[]>;
   listByFact(factId: string): Promise<Exhibit[]>;
 }
 export interface QuestionRepository extends Repository<Question> {

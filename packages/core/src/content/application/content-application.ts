@@ -4,7 +4,7 @@ import * as queries from "./queries/index.js";
 import { regenerateWithFeedback, recordRegeneration } from "./use-cases/candidates/regenerate-with-feedback.js";
 import { approveCandidateAsNewFactUseCase, acceptCandidateMatchUseCase, rejectCandidateUseCase, editCandidate, combineCandidates } from "./use-cases/candidates/resolve-candidate.js";
 import { updateLiveCatalogue, rebuildLiveCatalogue } from "./use-cases/catalogue/live-catalogue.js";
-import { editExhibit, uploadExhibitAlternative } from "./use-cases/exhibits/exhibit-use-cases.js";
+import { editExhibit, syncExhibitMedia, uploadExhibitAlternative } from "./use-cases/exhibits/exhibit-use-cases.js";
 import { recordExtraction } from "./use-cases/extraction/record-extraction.js";
 import { recordMatchJudgement } from "./use-cases/extraction/record-match-judgement.js";
 import { reextractPages } from "./use-cases/extraction/reextract-pages.js";
@@ -62,6 +62,7 @@ export function createContentApplication(deps: ContentAdapters) {
     rebuildLiveCatalogue: rebuildLiveCatalogue(deps),
     editExhibit: editExhibit(deps),
     uploadExhibitAlternative: uploadExhibitAlternative(deps),
+    syncExhibitMedia: syncExhibitMedia(deps),
     recordExtraction: recordExtraction(deps),
     recordMatchJudgement: recordMatchJudgement(deps),
     reextractPages: reextractPages(deps),
@@ -144,6 +145,7 @@ export function createContentApplication(deps: ContentAdapters) {
       coverage: queries.coverage(deps),
       spotCheckErrorRates: queries.spotCheckErrorRates(deps),
       routePerformance: queries.routePerformance(deps),
+      staffMediaUrl: queries.staffMediaUrl(deps),
       generationRunLog: queries.generationRunLog(deps),
       itemHistory: queries.itemHistory(deps),
       traceability: queries.traceability(deps),

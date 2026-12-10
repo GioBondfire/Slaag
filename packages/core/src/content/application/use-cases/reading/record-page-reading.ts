@@ -6,6 +6,7 @@ import { loadForRecording, provenanceOf, SYSTEM_REF, withAiDispatch } from "../.
 import { attachToPage } from "../../services/page-attachment.js";
 import { recordStepSuccess } from "../../services/pipeline-steps.js";
 import { placePageVersion } from "../../services/placement.js";
+import { recalculate } from "../../services/catalogue-recalculation.js";
 
 /**
  * Stores a page reading: transcript with layout blocks, printed page number, quality (→ Read or
@@ -48,6 +49,8 @@ export const recordPageReading =
             mediaRef,
           });
           await commit(ctx, r.exhibits, exhibit);
+          // R16: an exhibit of an open source gets its public copy after commit.
+          if (doc.isOpen) await recalculate(ctx, deps, "exhibit_alternative", exhibit.id);
         }
       }
       await attachToPage(ctx, deps, pv);

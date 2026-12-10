@@ -21,9 +21,6 @@ export const setSourceOpenness =
       const doc = await ctx.repos.content.sourceDocuments.load(input.sourceDocumentId);
       doc.setOpenness(input.openness);
       await commit(ctx, ctx.repos.content.sourceDocuments, doc);
-      const pageVersions = await ctx.repos.content.pageVersions.listCurrentBySource(doc.id);
-      for (const pv of pageVersions) {
-        for (const ex of await ctx.repos.content.exhibits.listByPageVersion(pv.id)) await recalculate(ctx, deps, "exhibit_alternative", ex.id);
-      }
+      for (const ex of await ctx.repos.content.exhibits.listBySource(doc.id)) await recalculate(ctx, deps, "exhibit_alternative", ex.id);
     });
   };

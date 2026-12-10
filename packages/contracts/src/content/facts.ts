@@ -32,3 +32,6 @@ export const UploadExhibitAlternativeInput = z.object({
   contentType: z.enum(["image/png", "image/jpeg", "image/webp", "image/svg+xml"]),
   imageBase64: z.string().min(1),
 });
+
+/** A short-lived staff link to a private image (R16). */
+export const StaffMediaUrlInput = z.object({ ref: z.string().min(1) });

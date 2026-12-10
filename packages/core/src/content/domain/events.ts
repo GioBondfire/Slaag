@@ -48,6 +48,8 @@ export interface ContentEventPayloads {
   StandardTreeConfirmed: { standardId: string; sourceDocumentId: string; language: string };
   ExhibitChanged: { exhibitId: string };
   ExhibitAlternativeApproved: { exhibitId: string; version: number };
+  /** What learners may see of an exhibit may have changed; its public copy is synced after commit (R16). */
+  ExhibitMediaChanged: { exhibitId: string };
   BrandContentLicenceChanged: { brandId: string; sourceDocumentId: string; change: "granted" | "revoked" };
   AiReviewCompleted: { itemKind: ItemKind; itemId: string; version: number; verdict: "confident" | "doubtful"; reasons: string[] };
   AutoApprovalPaused: { sourceDocumentId: string; itemKind: ItemKind; errorRate: number; checks: number };

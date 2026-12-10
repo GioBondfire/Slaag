@@ -1,6 +1,7 @@
 import { LivenessRules } from "../../domain/catalogue/liveness-rules.js";
 import type { ItemKind } from "../../domain/review/versioned-item.js";
 import type { LiveQuestion } from "../../domain/catalogue/live-question.js";
+import { contentEvent } from "../../domain/events.js";
 import type { Ctx, Deps } from "../deps.js";
 
 /**
@@ -20,6 +21,8 @@ export async function recalculate(ctx: Ctx, deps: Deps, kind: ItemKind | "fact",
       return recalculateQuestion(ctx, deps, itemId);
     case "exhibit_alternative": {
       for (const q of await ctx.repos.content.questions.listByExhibit(itemId)) await recalculateQuestion(ctx, deps, q.id);
+      // R16: the public copy follows after commit (SyncExhibitMedia on this event).
+      await ctx.events.publish([contentEvent("ExhibitMediaChanged", deps.clock.now(), { exhibitId: itemId })]);
       return;
     }
   }
@@ -97,7 +100,7 @@ async function recalculateQuestion(ctx: Ctx, deps: Deps, questionId: string): Pr
     const exhibit = await r.exhibits.find(content.exhibitId);
     const source = exhibit ? await r.sourceDocuments.find(exhibit.sourceDocumentId) : undefined;
     const ref = exhibit && source ? exhibit.learnerMediaRef(source.isOpen) : null;
-    exhibitUrl = ref ? await deps.media.urlFor(ref, "learner") : null;
+    exhibitUrl = ref ? deps.media.publicUrl(ref) : null;
   }
   const snapshot: LiveQuestion = {
     questionId,

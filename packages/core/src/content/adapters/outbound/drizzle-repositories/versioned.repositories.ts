@@ -215,6 +215,7 @@ export function exhibitRepository(db: Db): ExhibitRepository {
   return {
     ...base,
     listByPageVersion: (id) => base.findWhere(eq(c.exhibits.pageVersionId, id)),
+    listBySource: (id) => base.findWhere(eq(c.exhibits.sourceDocumentId, id)),
     listByFact: (id) => base.findWhere(sql`${c.exhibits.linkedFactIds} @> array[${id}]::text[]`),
   };
 }

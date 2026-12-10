@@ -26,8 +26,8 @@ export function contentHarness(responders: FakeResponders = {}, random: number[]
   const uow = new InMemoryUnitOfWork<{ content: ContentRepositories }>(tables, (t) => ({ content: inMemoryContentRepositories(t) }));
   const ai = new FakeContentAI(responders);
   const sources = new InMemorySourceRepository();
-  const media = new InMemoryMediaStore();
   const clock = new FixedClock();
+  const media = new InMemoryMediaStore(() => clock.now());
   const deps = {
     uow,
     clock,

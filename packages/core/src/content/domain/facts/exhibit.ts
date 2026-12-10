@@ -74,8 +74,14 @@ export class Exhibit extends VersionedAggregate<ExhibitAlternative, ExhibitState
 
   /** What learners may see: the original crop if the source is open, else the live open alternative. */
   learnerMediaRef(sourceOpen: boolean): string | null {
+    if (this.item.isRetired) return null;
     if (sourceOpen) return this.state.mediaRef;
     return this.liveContent?.mediaRef ?? null;
+  }
+
+  /** Every media object of this exhibit: the crop and each alternative's upload. */
+  get allMediaRefs(): string[] {
+    return [...new Set([this.state.mediaRef, ...this.item.versions.map((v) => v.content.mediaRef)])];
   }
 
   override approve(
