@@ -304,7 +304,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.11 Holds and problem reports
 | Use case | Actor | Does |
 |---|---|---|
-| `ReportProblem` | **Prep** (parent or child) | Records a report on a question version; at 3 open reports, holds it (AC-C21) |
+| `ReportProblem` | **Prep** (parent or child) | Records a report on a question version from a reporter (brand, account, child) it was served to (R15); at 3 open reports, holds it (AC-C21) |
 | `ResolveProblemReports` | Curator | Reviews the question; releases the hold or edits/retires |
 | `HoldItem` / `ReleaseItem` | Policy / curator | Generic hold handling |
 
@@ -393,8 +393,8 @@ Each one translates input, **authenticates** (resolves the request context: acto
 
 | Inbound adapter | Driven by | Calls |
 |---|---|---|
-| **Back-office server functions** (staff only; authenticate and pass the actor; the use case authorises) | Curators, system administrators | Sections 6.1–6.11 commands and 6.12 queries |
-| **AI result collector** | Scheduled job | `CollectAiResults` → `Record…` use cases |
+| **Back-office server functions** (staff only; authenticate and pass the actor; the use case authorises, and every back-office **query** checks the staff role too, R15) | Curators, system administrators | Sections 6.1–6.11 commands and 6.12 queries |
+| **AI result collector** | Scheduled job (runs as the **system** actor, like every job, R15) | `CollectAiResults` → `Record…` use cases |
 | **Pipeline job handlers** | Job queue | `RenderPages`, `SubmitPageReading`, `SubmitExtraction`, `ProposeMatches`, `CompleteGenerationRun`, `CloseReviewBatch`, retries |
 | **Domain event handlers** | Outbox events | `PlacePages`, `OpenReviewBatches` (`RetireReplacedQuestions` runs inside approve and reject, R7; questions are re-pointed inside `MergeFacts` and `SplitFact`, R6; the catalogue is updated inside each use case's transaction, not by a handler) |
 | **`ContentCatalogue` entry point** (in-process) | **Prep** | `resolveScope`, `sessionBundle`, `lineage` (queries on the live catalogue); `reportProblem` (use case) |
@@ -422,12 +422,14 @@ resolveScope(brand, sourceDocument, scope, anchorPreference?)
                                          anchors in scope {anchorId, page number, index node}, links, lineage },
                       coveredParts[], missingParts[] }      (parts are index nodes or page ranges)
 
-sessionBundle(sourceDocument, factIds, constraints)
+sessionBundle(brand, sourceDocument, factIds, constraints)
   → LiveQuestion[] { questionId, version, type, prompt, options, diagram crop URL,
                      modelAnswer, rubric + rubricVersion, factIds, anchorIds, difficulty }
+                     (only questions licensed to the brand; server-side only, see below)
 
-lineage(factIds) → mergedInto / splitInto
-reportProblem(questionId, version, reason)
+lineage(brand, factIds) → mergedInto / splitInto
+reportProblem(reporter { brand, accountId, childId }, servedIn: sessionId,
+              questionId, version, reason)
 
 supportedTextbooks(brand, grade?, subject?, series?)
   → { grade, subject, series, textbookId, supported }[]      (for Account and the checkout gate)
@@ -436,6 +438,8 @@ supportedTextbooks(brand, grade?, subject?, series?)
 **Supported textbook (AC-C38; design review R1):** a textbook is supported for a brand when it is licensed to that brand and **every node of its current term is covered**. *Current term:* a term becomes current **2 weeks before it starts** (AC-C23). *Expected nodes:* every node of the confirmed index tree in that term; a node with **no approved facts is not covered** unless a curator marks it **no testable content**. *Counting questions:* live, not held, licensed to the brand, and **written from that textbook's anchors** (≥ 2 per Core fact, ≥ 1 per Supporting fact). Support is recalculated in the live catalogue whenever liveness changes, so checkout reads it cheaply. A textbook that becomes unsupported at a term rollover is closed to new sign-ups only. Tests: an empty node, a hold that drops a Core fact to one question, a term rollover.
 
 **Scope resolution (AC-C39; design review R2):** `unavailable` carries a reason (*textbook not supported*, *not licensed to this brand*, *nothing in scope available yet*). Every missing part, whatever the internal cause (not uploaded, unplaced, unpublished, below the coverage threshold), is reported to families as **not available yet**; internal causes never leak (AC-E7b). The scope picker and the planner both use `resolveScope`, so they can't disagree.
+
+**Caller context and learner-safe responses (design review R15):** every catalogue call takes the **brand**, which Prep takes from the signed-in session, never from what the app sends; a source or question not licensed to that brand is treated as not found. `reportProblem` carries the reporter (brand, account, child) and the session the question was served in; Content accepts a report only for a question version actually served to that child. `sessionBundle` is for the server only: Prep sends the app **before answering** the prompt, options and diagram only; **after answering** the verdict, feedback and model answer; the **rubric never leaves the server**. Families see only past questions their own child answered, in their own brand, from what Prep stored at the time (still readable if a licence is later withdrawn). Curators and system administrators are platform staff and see all brands. Tests: the same source ID under a brand without a licence returns nothing; a report for a question not served to that child is refused; no answer or rubric field reaches the app before the child answers.
 
 **Scope-relative importance (design review R3):** the catalogue keeps one row per live anchor (no per-fact snapshot); `resolveScope` picks the strongest anchor **in scope** at call time. Ties: higher tier, then higher weight, then lowest anchor ID. Overlapping selections are combined, each fact once. An anchor spanning two pages belongs to every page it spans. `sessionBundle` serves a question only if **all** its facts are in the assessment's scope. Tests: the same fact in two textbooks, the same fact on two page ranges of one book, a two-page anchor at the edge of a range.
 plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images, drafts or review state.
@@ -515,6 +519,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R12 | Matching when a page isn't placed yet | Unplaced pages get a capped shortlist (same book ±5 pages, plus same grade and subject sharing a key term, max 50); waiting Gate 1 candidates always included; `RecheckAfterPlacement` suggests merges once placed; extraction context is the previous and next page, and a spanning fact belongs to its starting page. Tests: unplaced page whose fact exists, the same fact in two editions uploaded together, a fact spanning pages 60–61 |
 | R13 | AI review rules drifted across documents | Content design aligned with AC-C18 and AC-C34 (sample rounded up, min 5, whole-question approval, 20% written spot checks); error rate over the last 50 checks, pause from 20 checks; a pause beats the reviewer mode, including verdicts in flight; live items stay live and are listed for re-check; failed sample items never go live. Architecture corrected: under AI review the AI check also confirms matches |
 | R14 | Routing promotion evidence is underspecified | **Evaluation dropped by the owner:** no evaluation set, gold labels, eval runs or gate; a system administrator switches routes freely; suitability judged by people from production signals per route (`RoutePerformance`), with optional side-by-side samples |
+| R15 | Interfaces lack the inputs to enforce their own permissions | Every catalogue call takes the brand (from the signed-in session); `reportProblem` carries the reporter and serving session and is accepted only for a question served to that child; back-office queries check the staff role; jobs run as the system actor; families see only their own child's past questions in their brand, staff see all brands; the app gets no model answer before answering and never the rubric (§9.1) |
 
 ### Still open
 | # | Open point | Suggested direction |

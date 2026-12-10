@@ -425,13 +425,16 @@ resolveScope(brand, sourceDocument, scope, anchorPreference?)
                                          anchors in scope {anchorId, page number, index node}, links, lineage },
                       coveredParts[], missingParts[] }      (parts are index nodes or page ranges)
 
-sessionBundle(sourceDocument, factIds, constraints)
+sessionBundle(brand, sourceDocument, factIds, constraints)
   → LiveQuestion[] { questionId, version, type, prompt, options, diagram crop URL,
                      modelAnswer, rubric + rubricVersion, factIds, anchorIds, difficulty }
+                     (only questions licensed to the brand; server-side only, see below)
 
-lineage(factIds) → mergedInto / splitInto
-reportProblem(questionId, version, reason)
+lineage(brand, factIds) → mergedInto / splitInto
+reportProblem(reporter { brand, accountId, childId }, servedIn: sessionId,
+              questionId, version, reason)
 ```
+- **Brand and caller (design review R15):** every call takes the brand from the signed-in session; `reportProblem` is accepted only for a question served to that child. `sessionBundle` stays on the server: the app gets prompt, options and diagram before answering, the verdict, feedback and model answer after, and never the rubric.
 - **Never returned:** verbatim text, page images, drafts or review state (AC-C24). **Page numbers and index nodes are returned**, so Prep can point a child to their own textbook pages (Incremental "learn").
 - **Caching:** approved versions never change, so items are cached by (ID, version) with no invalidation; scope resolution queries the projection directly (about 180k facts).
 
@@ -812,4 +815,5 @@ Deliberately deferred work (Phase 8, 2026-11-16). Each keeps its seam from day 1
 | 2026-12-09 | **A `system` schema for cross-cutting technical tables** (outbox, usage limits, later an audit log and similar), replacing the separate `shared` schema | One place for generic modules that belong to no business context. Not `platform` (confused with the Platform Config context) or `core` (confused with `packages/core`). With database-level enforcement later, every context role gets insert on `system.outbox` |
 | 2026-12-10 | **January 2027 is early access, not a closed pilot:** public and paid from the first campaign, checkout limited to supported textbooks, opened by the release gate in PRD AC-L1b | Matches the campaign plan (no pilot or waitlist); AC-E9 can only be measured on real answers | A closed, invite-only pilot before public checkout |
 | 2026-12-10 | **The live catalogue is updated in the same transaction as the change**, not by an outbox handler (Content design review R4) | Hides, retirements and licence revocations must take effect at once; Content and its catalogue share one context and database | Outbox-driven projection with a freshness target |
+| 2026-12-10 | **Back-office queries authorise too; the app never gets answers early** (Content design review R15): read-only back-office screens check the staff role; jobs run as a named system actor; every catalogue call takes the brand from the signed-in session; problem reports carry the reporter and serving session; Prep sends the model answer only after answering and never sends the rubric | Queries bypass use cases, so nothing else checks them; a bundle passed straight to the app would leak answers | Authorisation in use cases only |
 | 2026-12-10 | **Content AI evaluation set and gate dropped:** a system administrator switches Content AI routes freely; people judge suitability from production signals per route (spot-check error rate, curator edit and reject rates, problem reports, AI-reviewer doubt rate, cost), optionally with side-by-side samples from a second route (Content design review R14; replaces the 2026-11-24 evaluation set and gate) | Building and labelling a gold set before the first textbook costs more than it returns at this scale; curator review and spot checks already measure quality on real work | Gold evaluation set with a pass gate per route |
