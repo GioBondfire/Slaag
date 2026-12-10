@@ -213,7 +213,7 @@ content/
 │   │   │   ├── review-question.ts
 │   │   │   ├── regenerate-question-with-feedback.ts
 │   │   │   ├── retire-question.ts
-│   │   │   ├── retire-replaced-questions.ts
+│   │   │   ├── retire-replaced-questions.ts     ← called inside approve and reject (same transaction, R7)
 │   │   │   ├── repoint-questions.ts             ← used inside MergeFacts and SplitFact (same transaction, R6)
 │   │   │   ├── report-problem.ts
 │   │   │   ├── resolve-problem-reports.ts
@@ -247,8 +247,7 @@ content/
     │   │   └── close-review-batch.job.ts
     │   └── event-handlers/
     │       ├── on-index-tree-confirmed.ts    ← PlacePages
-    │       ├── on-generation-run-completed.ts← OpenReviewBatches
-    │       └── on-version-approved.ts        ← RetireReplacedQuestions
+    │       └── on-generation-run-completed.ts← OpenReviewBatches
     │
     └── outbound/
         ├── content-ai/                       ← ContentAI, provider-neutral from the start
