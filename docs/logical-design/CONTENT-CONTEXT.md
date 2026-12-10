@@ -350,7 +350,7 @@ Read models, not use cases; they don't load aggregates or call the domain. Each 
 | `PipelineStatus` | Page versions per state per upload and source document; failures with reasons; paused sources; AI cost so far |
 | `ReviewQueue(kind)` | Candidates (Gate 1), anchors and link sets (light), questions (Gate 2 full), sampled questions, problem reports |
 | `PageNumberQueue`, `UnplacedQueue`, `RephotoQueue` | Curator work queues |
-| `Coverage(sourceDocument)` | Filterable by series. Pages uploaded / flagged / extracted, facts approved, questions generated / live, **facts with no live question anchored in this source**, unplaced pages (AC-C6) |
+| `Coverage(sourceDocument)` | Filterable by series. Pages uploaded / flagged / extracted, facts approved, questions generated / live, **facts with no live question anchored in this source**, Core facts with fewer than 2 and Supporting facts with fewer than 1, nodes not covered (including empty nodes), unplaced pages (AC-C6) |
 | `ProviderComparison` | Per task kind and route: eval scores, cost per page or per question, shadow agreement with the champion and with curator decisions |
 | `SpotCheckErrorRate` | Error rate of auto-approved items per textbook and item kind, from spot checks |
 | `BrandContent(brand)` | Sources licensed to a brand |
@@ -424,7 +424,12 @@ sessionBundle(sourceDocument, factIds, constraints)
 
 lineage(factIds) → mergedInto / splitInto
 reportProblem(questionId, version, reason)
+
+supportedTextbooks(brand, grade?, subject?, series?)
+  → { grade, subject, series, textbookId, supported }[]      (for Account and the checkout gate)
 ```
+
+**Supported textbook (AC-C38; design review R1):** a textbook is supported for a brand when it is licensed to that brand and **every node of its current term is covered**. *Current term:* a term becomes current **2 weeks before it starts** (AC-C23). *Expected nodes:* every node of the confirmed index tree in that term; a node with **no approved facts is not covered** unless a curator marks it **no testable content**. *Counting questions:* live, not held, licensed to the brand, and **written from that textbook's anchors** (≥ 2 per Core fact, ≥ 1 per Supporting fact). Support is recalculated in the live catalogue whenever liveness changes, so checkout reads it cheaply. A textbook that becomes unsupported at a term rollover is closed to new sign-ups only. Tests: an empty node, a hold that drops a Core fact to one question, a term rollover.
 plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images, drafts or review state.
 
 ---
@@ -482,6 +487,13 @@ plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images,
 | O15 | Measuring AI quality in the pipeline | **Content AI evaluation set** with a gate on every prompt, model or pipeline change; first gold set before the first textbook; see [TESTING.md › Content AI evaluation](TESTING.md#content-ai-evaluation) |
 | O16 | Regenerating with feedback | Kept as a curator tool (**herskep met terugvoer**) for candidates, facts and questions: a new draft version of the same item, back through review; the feedback is stored and can feed the evaluation set |
 | O17 | Publisher vs series | **Series** is an entity (Platinum, Kollig, Via Afrika…); every textbook belongs to one; the publisher is not modelled. Back-office lists (sources, pipeline, review queues, spot checks, exhibits, coverage, runs) filter by series |
+
+### Resolved (2026-12-10, Content design review)
+Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md), numbered as its points.
+
+| # | Point | Decision |
+|---|---|---|
+| R1 | Supported textbooks can't be derived from the coverage report | Published read `supportedTextbooks(brand, grade, subject, series)` kept in the live catalogue; exact rules in §9.1 (empty nodes not covered unless marked no testable content; only live, unheld, licensed questions from the textbook's own anchors count; a term is current from 2 weeks before it starts). Checkout shows a concise summary of supported series per subject and grade |
 
 ### Still open
 | # | Open point | Suggested direction |
