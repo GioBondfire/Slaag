@@ -19,4 +19,4 @@ export interface JobQueue {
   schedule<D>(name: string, cron: string, data: D): Promise<void>;
 }
 
-export type JobHandler<D = unknown> = (data: D) => Promise<void>;
+export type JobHandler<D = unknown> = (data: D) => Promise<unknown>;

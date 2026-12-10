@@ -11,3 +11,6 @@ export { contentRepositories } from "./outbound/drizzle-repositories/index.js";
 export { drizzleCatalogueProjection } from "./outbound/drizzle-repositories/catalogue-projection.js";
 export { drizzleReadModels, ReadModelNotImplemented } from "./outbound/drizzle-queries/read-models.js";
 export { drizzleCatalogueReads } from "./outbound/drizzle-queries/catalogue-reads.js";
+export { postgresContentAdapters } from "./postgres-content-adapters.js";
+export { drizzleEvalRuns } from "./outbound/drizzle-queries/eval-runs.js";
+export { NotConfigured, unconfiguredMediaStore, unconfiguredPageRenderer, unconfiguredSourceRepository } from "./outbound/unconfigured.js";
