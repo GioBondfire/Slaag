@@ -103,7 +103,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Shared | Design tokens & brand theming | `packages/brands/<brand>.json` → generated Compose theme per flavor + seeded brand record driving the Mantine theme | decided |
 | Integrations | AI: page reading ◆ | PDFs directly to Claude Sonnet 5.5 (`claude-sonnet-5-5`); Batch API for production runs, real-time for urgent ingestion | decided |
 | Integrations | AI: content pipeline ◆ | Claude Opus 5.5 (`claude-opus-5-5`) via Batch API; real-time for curator-initiated runs | decided |
-| Integrations | AI: content providers | Multi-provider behind one `ContentAI` routing adapter; route per task kind (provider, model, prompt version) set by a system administrator, only to configurations that passed the Content AI evaluation; optional shadow sampling to compare providers on real pages. Anthropic is the initial route for every task; other providers are added as they are evaluated, each first added to the processor list | decided |
+| Integrations | AI: content providers | Multi-provider behind one `ContentAI` routing adapter; route per task kind (provider, model, prompt version) switched freely by a system administrator and judged by people from production signals (no evaluation gate, 2026-12-10); optional side-by-side samples from a second route. Anthropic is the initial route for every task; other providers are added as needed, each first added to the processor list | decided |
 | Integrations | AI: grader | Claude Haiku 5.5 (`claude-haiku-5-5`) primary, Claude Sonnet 5.5 (`claude-sonnet-5-5`) escalation, real-time | decided |
 | Integrations | Transactional email | Amazon SES (EU region) + React Email templates rendered in pg-boss jobs; per-brand verified domains | decided |
 | Integrations | Payments | PayFast (fixed by PRD) | decided |
@@ -215,19 +215,19 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Category:** Integrate
 - **Why:** User choice. Source PDFs are copyrighted textbook content, not learner data.
 - **Preference:** specified by the user
-- **Notes:** use a Shared Drive (not a personal My Drive) so files outlive staff accounts; give the service account read access to the ingestion folder only; record the Drive file ID and revision on each source document so re-uploads (replace-and-redo, PRD § Content) are traceable.
+- **Notes:** use a Shared Drive (not a personal My Drive) so files outlive staff accounts; give the service account read access to the ingestion folder only; Google Drive is the **only store of original PDFs**; Slaag keeps no copy. Slaag records each file's ID and checksum. Drive's revision history is **never** relied on (it expires old versions): a registered PDF is never overwritten or deleted, a correction is uploaded as a new file, and a checksum mismatch is flagged for a curator (Content design review R25, 2026-12-10).
 - **Status:** decided
 
 #### User-facing images & content files
-- **Choice:** Cloudflare R2 (S3-compatible API) for images and content files the apps display (diagram-labelling images, textbook page crops, mascots, brand assets), delivered through the Cloudflare CDN.
+- **Choice:** Cloudflare R2 (S3-compatible API) for images and content files the apps display (open exhibits such as diagram-labelling images, mascots, brand assets), delivered through the Cloudflare CDN. Textbook page photos, uploads and crops from closed sources are kept in a separate **private** bucket that is never on the CDN; staff open them through short-lived signed links (about 10 minutes) issued after a role check (Content design review R16, 2026-12-10).
 - **Category:** Buy
 - **Why:** No egress fees; CDN edge locations in South Africa give children fast image loads despite the EU-hosted backend; caching helps the < 5 MB per session budget (K4).
 - **Preference:** specified by the user
-- **Notes:** access through the S3 SDK behind a storage abstraction; content-hashed file names so CDN caches never serve stale images; consider an EU jurisdiction bucket. Images hold textbook content, not learner data.
+- **Notes:** access through the S3 SDK behind a storage abstraction; content-hashed file names so CDN caches never serve stale images; when an open exhibit is hidden, retired or its source becomes closed, its file is deleted from the public bucket and purged from the CDN; consider an EU jurisdiction bucket. Images hold textbook content, not learner data.
 - **Status:** decided
 
 #### Backups
-- **Choice:** Continuous WAL archiving with point-in-time recovery (WAL-G or pgBackRest; tool chosen at setup) to Cloudflare R2 — a different provider from the server, so one object-storage service covers backups and content; Coolify scheduled `pg_dump` as a second, simpler copy; Hetzner daily server backups. A restore drill runs before the January 2027 pilot and is repeated each term.
+- **Choice:** Continuous WAL archiving with point-in-time recovery (WAL-G or pgBackRest; tool chosen at setup) to Cloudflare R2 — a different provider from the server, so one object-storage service covers backups and content; Coolify scheduled `pg_dump` as a second, simpler copy; Hetzner daily server backups. Point-in-time recovery window **35 days**. A restore drill runs before the January 2027 pilot and is repeated each term; it also checks that an older upload, one of its approved questions and its images still open, and that the live catalogue rebuilds (Content design review R25). Generated images in R2 have no separate backup: they can be generated again from the original PDFs in Google Drive.
 - **Category:** Build
 - **Why:** PostgreSQL on one VPS is the only copy of all data, including billing webhooks and children's answers; PITR limits loss to minutes. A different provider protects against a provider- or site-level failure.
 - **Alternatives rejected:** daily dumps + snapshots only — up to a day of answers and billing events could be lost; Hetzner Object Storage as the target — an extra object-storage service and same provider as the server.
