@@ -320,7 +320,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-G1: All child-facing text is in Afrikaans, at a reading level suitable for Grade 4.
 - [ ] AC-G2: Wrong answers never produce negative or shaming language; the child sees an encouraging line plus the model answer. For a partial answer, the child sees what they got right and which key point was missing.
 - [ ] AC-G3: Every completed session ends with a celebration animation, praise, and the credits earned. Celebrations can always be skipped, and a **reduce-motion** setting (also following the device's own setting) replaces them with a static screen.
-- [ ] AC-G4: Credits are earned only in the app (no money value, no shop), for adding a test, completing a session, finishing early, keeping a streak and entering a post-test mark, according to a parent-visible credit table.
+- [ ] AC-G4: Credits are earned only in the app (no money value, no shop), for **the work**: completing a session, keeping a streak, and entering a post-test rating and mark (once per test; the mark's value doesn't change the credits), according to a parent-visible credit table. Adding a test and finishing early earn nothing. Self-reported marks are labelled **unverified**, the parent can see and correct them, and tuning uses them only in aggregate with outliers left out.
 - [ ] AC-G5: Credits unlock levels, badges and cosmetic items.
 - [ ] AC-G6: A parent can optionally set a real-life reward at a credit target. Slaag tracks progress towards it; the parent provides the reward.
 - [ ] AC-G7: **Runs smoothly,** measured on a reference phone (2 GB RAM, Android 10, entry-level Samsung Galaxy A0x class) over throttled 3G: app start **≤ 4 seconds**, moving to the next question **≤ 300 ms**, and no crash in a 15-minute session.
@@ -555,6 +555,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-10 | **Marketing measurement** (PRD review, clarify 9): last tagged touch within 30 days, same-device linking only (AC-M4); Overdue in the active audience and Cancelling in the cancelled audience (AC-M7); weekly spend script first, daily import by full launch (AC-M9). |
 | 2026-12-10 | **Success metrics confirmed** (PRD review, clarify 10): goals, not release gates; NPS survey timing and minimum responses (AC-L3); 60% and 70% targets decided with their definitions (AC-L4). |
 | 2026-12-10 | **Low-end, interrupted and accessible use** (PRD review, clarify 11): measurable performance on a reference phone (AC-G7); what the 5 MB covers (AC-G8); interruptions on Android and web (AC-G8a); accessibility baseline (AC-G8b) and skippable, reduce-motion celebrations (AC-G3). |
+| 2026-12-10 | **Credits reward the work** (PRD review, clarify 12): credits for completing sessions, streaks and entering post-test results; none for adding a test or finishing early; self-reported marks unverified and used only in aggregate (AC-G4). |
 
 ## Interview Transcript
 <details>
