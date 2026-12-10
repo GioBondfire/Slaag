@@ -154,7 +154,8 @@ content/
 │   │   │   └── confirm-standard-tree.ts
 │   │   ├── intake/
 │   │   │   ├── register-upload.ts
-│   │   │   ├── render-pages.ts
+│   │   │   ├── render-pages.ts                  ← PDF → one image per page, no page number yet (R8)
+│   │   │   ├── claim-page.ts                    ← attaches an image to its page once the number is known (R8)
 │   │   │   └── assign-page-number.ts
 │   │   ├── reading/
 │   │   │   ├── submit-page-reading.ts
