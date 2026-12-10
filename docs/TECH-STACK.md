@@ -215,7 +215,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Category:** Integrate
 - **Why:** User choice. Source PDFs are copyrighted textbook content, not learner data.
 - **Preference:** specified by the user
-- **Notes:** use a Shared Drive (not a personal My Drive) so files outlive staff accounts; give the service account read access to the ingestion folder only; Drive is only the inbox: at intake Slaag copies each PDF into its own private storage with a checksum and records the Drive file ID as a reference only. Drive's revision history is **never** relied on (it expires old versions); a replaced file is simply a new upload (Content design review R25, 2026-12-10).
+- **Notes:** use a Shared Drive (not a personal My Drive) so files outlive staff accounts; give the service account read access to the ingestion folder only; Google Drive is the **only store of original PDFs**; Slaag keeps no copy. Slaag records each file's ID and checksum. Drive's revision history is **never** relied on (it expires old versions): a registered PDF is never overwritten or deleted, a correction is uploaded as a new file, and a checksum mismatch is flagged for a curator (Content design review R25, 2026-12-10).
 - **Status:** decided
 
 #### User-facing images & content files
