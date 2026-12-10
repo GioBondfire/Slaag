@@ -9,3 +9,5 @@ export { type RouteSource, RoutingContentAI, routingTableRouteSource } from "./o
 export { TASK_SCHEMAS, validateTaskOutput } from "./outbound/content-ai/task-schemas/index.js";
 export { contentRepositories } from "./outbound/drizzle-repositories/index.js";
 export { drizzleCatalogueProjection } from "./outbound/drizzle-repositories/catalogue-projection.js";
+export { drizzleReadModels, ReadModelNotImplemented } from "./outbound/drizzle-queries/read-models.js";
+export { drizzleCatalogueReads } from "./outbound/drizzle-queries/catalogue-reads.js";
