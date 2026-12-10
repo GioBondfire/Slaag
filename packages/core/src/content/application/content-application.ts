@@ -145,7 +145,7 @@ export function createContentApplication(deps: ContentAdapters) {
       workQueue: queries.workQueue(deps),
       coverage: queries.coverage(deps),
       spotCheckErrorRates: queries.spotCheckErrorRates(deps),
-      providerComparison: queries.providerComparison(deps),
+      routePerformance: queries.routePerformance(deps),
       generationRunLog: queries.generationRunLog(deps),
       itemHistory: queries.itemHistory(deps),
       traceability: queries.traceability(deps),

@@ -213,7 +213,7 @@ export function drizzleReadModels(db: Db): ContentReadModels {
     runLog: { runs: notYet("runLog") },
     traceability: { trace: notYet("traceability") },
     exhibits: { needingAlternatives: notYet("exhibits.needingAlternatives") },
-    providerComparison: { comparison: notYet("providerComparison") },
+    routePerformance: { performance: notYet("routePerformance") },
     catalogue: drizzleCatalogueReads(db),
   };
 }

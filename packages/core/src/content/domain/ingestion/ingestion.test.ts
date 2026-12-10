@@ -69,15 +69,14 @@ describe("SourcePipeline", () => {
 });
 
 describe("AiRoutingTable", () => {
-  it("refuses a route without a passing eval run", () => {
+  it("sets a route freely, with no evaluation gate (R14)", () => {
     const t = AiRoutingTable.seed({}, curatorRef, T0);
-    expect(() => t.setRoute("page_reading", route, null, curatorRef, T0)).toThrow(InvariantViolation);
-    t.setRoute("page_reading", route, "eval_1", curatorRef, T0);
+    t.setRoute("page_reading", route, curatorRef, T0);
     expect(t.routeFor("page_reading")).toEqual(route);
   });
   it("a shadow route at 0% is inactive", () => {
     const t = AiRoutingTable.seed({}, curatorRef, T0);
-    t.setShadow("page_reading", { route, sampleRate: 0 }, "eval_1", curatorRef, T0);
+    t.setShadow("page_reading", { route, sampleRate: 0 }, curatorRef, T0);
     expect(t.shadowFor("page_reading")).toBeUndefined();
   });
 });

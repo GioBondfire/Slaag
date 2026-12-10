@@ -2,7 +2,7 @@ export { pipelineStatus } from "./pipeline-status.js";
 export { reviewQueue } from "./review-queue.js";
 export { coverage } from "./coverage.js";
 export { spotCheckErrorRates } from "./spot-check-error-rate.js";
-export { providerComparison } from "./provider-comparison.js";
+export { routePerformance } from "./route-performance.js";
 export { generationRunLog } from "./generation-run-log.js";
 export { itemHistory } from "./item-history.js";
 export { traceability } from "./traceability.js";

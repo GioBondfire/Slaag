@@ -181,8 +181,8 @@ describe.skipIf(!url)("Drizzle Content repositories (PostgreSQL)", () => {
     expect((await uow.run(({ repos }) => repos.exhibits.listByFact(f1!.id))).map((e) => e.id)).toEqual(["ex_1"]);
 
     const table = AiRoutingTable.restore({ id: "default", routes: {}, shadows: {} }, 0);
-    table.setRoute("page_reading", { provider: "anthropic", model: "m", promptVersion: "v1" }, "eval_1", by, at);
-    table.setShadow("page_reading", { route: { provider: "anthropic", model: "m2", promptVersion: "v2" }, sampleRate: 0.1 }, "eval_2", by, at);
+    table.setRoute("page_reading", { provider: "anthropic", model: "m", promptVersion: "v1" }, by, at);
+    table.setShadow("page_reading", { route: { provider: "anthropic", model: "m2", promptVersion: "v2" }, sampleRate: 0.1 }, by, at);
     await roundTrip("aiRoutingTable", table, AiRoutingTable.restore);
 
     const check = SpotCheck.draw("sc_1", { itemKind: "question", itemId: "q_1", version: 1, sourceDocumentId: pv!.sourceDocumentId, drawnAt: at });

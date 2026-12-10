@@ -11,7 +11,6 @@ import type { AiTaskKind } from "../domain/ai-work/ai-routing-table.js";
 import type { Pricing } from "./outbound/content-ai/pricing.js";
 import type { ProviderAdapter } from "./outbound/content-ai/provider-adapter.js";
 import { RoutingContentAI, routingTableRouteSource } from "./outbound/content-ai/routing-content-ai.js";
-import { drizzleEvalRuns } from "./outbound/drizzle-queries/eval-runs.js";
 import { drizzleReadModels } from "./outbound/drizzle-queries/read-models.js";
 import { contentRepositories } from "./outbound/drizzle-repositories/index.js";
 import { unconfiguredMediaStore, unconfiguredPageRenderer, unconfiguredSourceRepository } from "./outbound/unconfigured.js";
@@ -41,7 +40,6 @@ export function postgresContentAdapters(options: {
     sources: options.sources ?? unconfiguredSourceRepository,
     renderer: options.renderer ?? unconfiguredPageRenderer,
     random: mathRandom,
-    evalRuns: drizzleEvalRuns(options.db),
     reads: drizzleReadModels(options.db),
   };
 }

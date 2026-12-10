@@ -2,10 +2,10 @@ import { type Actor, requireCurator } from "../../../shared/kernel/actor.js";
 import type { Deps } from "../deps.js";
 import type { AiTaskKind } from "../../domain/ai-work/ai-routing-table.js";
 
-/** Per task kind and route: eval scores, shadow agreement, cost. Curator. */
-export const providerComparison =
+/** Production signals per task kind and route, for people to judge a route (R14). Curator. */
+export const routePerformance =
   (deps: Deps) =>
   async (input: { actor: Actor; kind?: AiTaskKind }) => {
     requireCurator(input.actor);
-    return deps.reads.providerComparison.comparison(input.kind);
+    return deps.reads.routePerformance.performance(input.kind);
   };

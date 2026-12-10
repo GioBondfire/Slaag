@@ -10,7 +10,7 @@ import { contentEventHandlers } from "../adapters/inbound/event-handlers/index.j
 import { drizzleReadModels } from "../adapters/outbound/drizzle-queries/read-models.js";
 import { contentRepositories } from "../adapters/outbound/drizzle-repositories/index.js";
 import { FakeContentAI, type FakeResponders } from "../adapters/outbound/fakes/fake-content-ai.js";
-import { FakeEvalRuns, fakePageRenderer, InMemoryMediaStore, InMemorySourceRepository } from "../adapters/outbound/fakes/fake-outbound.js";
+import { fakePageRenderer, InMemoryMediaStore, InMemorySourceRepository } from "../adapters/outbound/fakes/fake-outbound.js";
 import { createContentApplication } from "../application/content-application.js";
 import type { ContentHarness } from "./harness.js";
 
@@ -43,7 +43,6 @@ export function postgresContentHarness(url: string, responders: FakeResponders =
     sources,
     renderer: fakePageRenderer,
     random: new SequenceRandom(random),
-    evalRuns: new FakeEvalRuns(),
     reads: drizzleReadModels(db),
   };
   const content = createContentApplication(deps);

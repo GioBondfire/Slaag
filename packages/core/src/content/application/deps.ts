@@ -4,7 +4,6 @@ import type { DomainEvent } from "../../shared/ports/event-publisher.js";
 import type { RandomSource } from "../../shared/ports/random.js";
 import type { UnitOfWork, UnitOfWorkContext } from "../../shared/ports/unit-of-work.js";
 import type { ContentAI } from "./ports/content-ai.js";
-import type { EvalRunReads } from "./ports/eval-runs.js";
 import type { MediaStore } from "./ports/media-store.js";
 import type { ContentReadModels } from "./ports/read-models.js";
 import type { ContentRepositories } from "./ports/repositories.js";
@@ -20,7 +19,6 @@ export interface ContentAdapters {
   sources: SourceRepository;
   renderer: PageRenderer;
   random: RandomSource;
-  evalRuns: EvalRunReads;
   reads: ContentReadModels;
 }
 

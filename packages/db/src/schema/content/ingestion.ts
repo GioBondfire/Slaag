@@ -60,20 +60,8 @@ export const aiRoutes = content.table("ai_routes", {
   sampleRate: doublePrecision("sample_rate"),
   setBy: actor("set_by").notNull(),
   setAt: ts("set_at").notNull(),
-  evalRunId: text("eval_run_id"),
 }, (t) => [primaryKey({ columns: [t.taskKind, t.role] })]);
 
 /** Revision row for the routing table aggregate (one row, id "default"). */
 export const aiRoutingTables = content.table("ai_routing_tables", { id: text("id").primaryKey(), revision: revision() });
 
-/** Content AI evaluation runs (scores per task kind and route); written by the eval tooling. */
-export const evalRuns = content.table("eval_runs", {
-  id: text("id").primaryKey(),
-  taskKind: text("task_kind").notNull(),
-  provider: text("provider").notNull(),
-  model: text("model").notNull(),
-  promptVersion: text("prompt_version").notNull(),
-  passed: text("passed").notNull(),
-  scores: jsonb("scores").notNull(),
-  ranAt: ts("ran_at").notNull(),
-});

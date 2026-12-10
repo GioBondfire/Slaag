@@ -139,7 +139,7 @@ export function aiRoutingTableRepository(db: Db): Repository<AiRoutingTable> {
     const rows = await db.select().from(c.aiRoutes);
     const s: AiRoutingTableState = { id, routes: {}, shadows: {} };
     for (const r of rows) {
-      const entry = { route: { provider: r.provider, model: r.model, promptVersion: r.promptVersion }, setBy: actorRefOf(r.setBy), setAt: r.setAt, evalRunId: r.evalRunId };
+      const entry = { route: { provider: r.provider, model: r.model, promptVersion: r.promptVersion }, setBy: actorRefOf(r.setBy), setAt: r.setAt };
       if (r.role === "shadow") s.shadows[r.taskKind as AiTaskKind] = { ...entry, sampleRate: r.sampleRate ?? 0 };
       else s.routes[r.taskKind as AiTaskKind] = entry;
     }
@@ -157,8 +157,8 @@ export function aiRoutingTableRepository(db: Db): Repository<AiRoutingTable> {
       const next = await saveRoot(db, c.aiRoutingTables, eq(c.aiRoutingTables.id, table.id), { id: table.id }, table, "AiRoutingTable");
       await db.delete(c.aiRoutes);
       const rows = [
-        ...Object.entries(s.routes).map(([kind, e]) => ({ taskKind: kind, role: "champion", ...e.route, sampleRate: null, setBy: actorText(e.setBy), setAt: e.setAt, evalRunId: e.evalRunId })),
-        ...Object.entries(s.shadows).map(([kind, e]) => ({ taskKind: kind, role: "shadow", ...e.route, sampleRate: e.sampleRate, setBy: actorText(e.setBy), setAt: e.setAt, evalRunId: e.evalRunId })),
+        ...Object.entries(s.routes).map(([kind, e]) => ({ taskKind: kind, role: "champion", ...e.route, sampleRate: null, setBy: actorText(e.setBy), setAt: e.setAt })),
+        ...Object.entries(s.shadows).map(([kind, e]) => ({ taskKind: kind, role: "shadow", ...e.route, sampleRate: e.sampleRate, setBy: actorText(e.setBy), setAt: e.setAt })),
       ];
       if (rows.length > 0) await db.insert(c.aiRoutes).values(rows);
       table.markSaved(next);

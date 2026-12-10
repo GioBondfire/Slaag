@@ -242,8 +242,8 @@ export function inMemoryReadModels(t: InMemoryTables): ContentReadModels {
           .map((e) => ({ exhibitId: e.id, sourceDocumentId: e.sourceDocumentId, type: e.type, caption: e.caption, linkedFactIds: e.linkedFactIds }));
       },
     },
-    providerComparison: {
-      async comparison(taskKind) {
+    routePerformance: {
+      async performance(taskKind) {
         const groups = new Map<string, { kind: AiTaskState["kind"]; route: NonNullable<AiTaskState["route"]>; role: "champion" | "shadow"; tasks: number; cost: number }>();
         for (const x of rows<AiTaskState>("ai_tasks")) {
           if (!x.route || (taskKind && x.kind !== taskKind)) continue;
@@ -253,7 +253,9 @@ export function inMemoryReadModels(t: InMemoryTables): ContentReadModels {
           g.cost += x.costMicroUsd;
           groups.set(key, g);
         }
-        return [...groups.values()].map((g) => ({ taskKind: g.kind, route: g.route, role: g.role, evalScores: null, evalPassed: null, tasks: g.tasks, costMicroUsd: g.cost, shadowAgreement: null }));
+        return [...groups.values()].map((g) => ({ taskKind: g.kind, route: g.route, role: g.role, tasks: g.tasks, costMicroUsd: g.cost,
+          spotCheckErrorRate: null, curatorEditRate: null, curatorRejectRate: null, problemReports: null, aiReviewerDoubtRate: null,
+        }));
       },
     },
     catalogue: new InMemoryCatalogueReads(t),

@@ -22,7 +22,6 @@ export interface RouteEntry {
   route: AiRoute;
   setBy: ActorRef;
   setAt: Date;
-  evalRunId: string | null;
 }
 
 export interface AiRoutingTableState {
@@ -34,8 +33,9 @@ export interface AiRoutingTableState {
 
 /**
  * For each AI task kind: the route (provider, model, prompt version) and an optional shadow route
- * with a sample rate (default 0%). A route or shadow route can only be set to a configuration with
- * a passing eval run for that task kind. Changes apply to new submissions only.
+ * with a sample rate (default 0%). Set freely by a system administrator: there is no evaluation gate
+ * (R14); suitability is judged by people from production signals (RoutePerformance). Changes apply
+ * to new submissions only.
  */
 export class AiRoutingTable extends AggregateRoot<AiRoutingTableState> {
   static readonly ID = "default";
@@ -46,7 +46,7 @@ export class AiRoutingTable extends AggregateRoot<AiRoutingTableState> {
   /** A table seeded with initial routes (bootstrap; see CONTENT-IMPLEMENTATION.md). */
   static seed(routes: Partial<Record<AiTaskKind, AiRoute>>, by: ActorRef, at: Date): AiRoutingTable {
     const entries: AiRoutingTableState["routes"] = {};
-    for (const [k, r] of Object.entries(routes) as [AiTaskKind, AiRoute][]) entries[k] = { route: r, setBy: by, setAt: at, evalRunId: null };
+    for (const [k, r] of Object.entries(routes) as [AiTaskKind, AiRoute][]) entries[k] = { route: r, setBy: by, setAt: at };
     return new AiRoutingTable({ id: AiRoutingTable.ID, routes: entries, shadows: {} }, 0);
   }
 
@@ -58,18 +58,16 @@ export class AiRoutingTable extends AggregateRoot<AiRoutingTableState> {
     return s && s.sampleRate > 0 ? { route: s.route, sampleRate: s.sampleRate } : undefined;
   }
 
-  setRoute(kind: AiTaskKind, route: AiRoute, passingEvalRunId: string | null, by: ActorRef, at: Date): void {
-    invariant(passingEvalRunId, "error.ai_route.no_passing_eval", { kind, route });
-    this.state.routes[kind] = { route, setBy: by, setAt: at, evalRunId: passingEvalRunId };
+  setRoute(kind: AiTaskKind, route: AiRoute, by: ActorRef, at: Date): void {
+    this.state.routes[kind] = { route, setBy: by, setAt: at };
   }
 
-  setShadow(kind: AiTaskKind, shadow: { route: AiRoute; sampleRate: number } | null, passingEvalRunId: string | null, by: ActorRef, at: Date): void {
+  setShadow(kind: AiTaskKind, shadow: { route: AiRoute; sampleRate: number } | null, by: ActorRef, at: Date): void {
     if (shadow === null) {
       delete this.state.shadows[kind];
       return;
     }
     invariant(shadow.sampleRate >= 0 && shadow.sampleRate <= 1, "error.ai_route.sample_rate");
-    invariant(passingEvalRunId, "error.ai_route.no_passing_eval", { kind, route: shadow.route });
-    this.state.shadows[kind] = { route: shadow.route, sampleRate: shadow.sampleRate, setBy: by, setAt: at, evalRunId: passingEvalRunId };
+    this.state.shadows[kind] = { route: shadow.route, sampleRate: shadow.sampleRate, setBy: by, setAt: at };
   }
 }

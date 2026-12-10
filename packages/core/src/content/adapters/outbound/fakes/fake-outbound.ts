@@ -1,8 +1,5 @@
-import type { EvalRunReads } from "../../../application/ports/eval-runs.js";
 import type { MediaAudience, MediaStore } from "../../../application/ports/media-store.js";
 import type { PageRenderer, SourceRepository } from "../../../application/ports/source-repository.js";
-import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
-import { type AiRoute, routeKey } from "../../../domain/ai-work/provenance.js";
 
 /** Media store keeping bytes in memory; refs are sequential, URLs say who they are for. */
 export class InMemoryMediaStore implements MediaStore {
@@ -49,13 +46,3 @@ export const fakePageRenderer: PageRenderer = {
   },
 };
 
-/** Evaluation runs: a set of passing (kind, route) pairs. */
-export class FakeEvalRuns implements EvalRunReads {
-  readonly passing = new Map<string, string>();
-  pass(kind: AiTaskKind, route: AiRoute, runId = "eval_1"): void {
-    this.passing.set(`${kind}|${routeKey(route)}`, runId);
-  }
-  async passingRun(kind: AiTaskKind, route: AiRoute): Promise<string | null> {
-    return this.passing.get(`${kind}|${routeKey(route)}`) ?? null;
-  }
-}

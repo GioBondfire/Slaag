@@ -5,7 +5,7 @@ import type { Actor, UserId } from "../../shared/kernel/actor.js";
 import { sequentialIds } from "../../shared/kernel/ids.js";
 import { contentEventHandlers } from "../adapters/inbound/event-handlers/index.js";
 import { FakeContentAI, type FakeResponders } from "../adapters/outbound/fakes/fake-content-ai.js";
-import { FakeEvalRuns, fakePageRenderer, InMemoryMediaStore, InMemorySourceRepository } from "../adapters/outbound/fakes/fake-outbound.js";
+import { fakePageRenderer, InMemoryMediaStore, InMemorySourceRepository } from "../adapters/outbound/fakes/fake-outbound.js";
 import { inMemoryContentRepositories } from "../adapters/outbound/fakes/in-memory-content-repositories.js";
 import { inMemoryReadModels } from "../adapters/outbound/fakes/in-memory-read-models.js";
 import { createContentApplication } from "../application/content-application.js";
@@ -27,7 +27,6 @@ export function contentHarness(responders: FakeResponders = {}, random: number[]
   const ai = new FakeContentAI(responders);
   const sources = new InMemorySourceRepository();
   const media = new InMemoryMediaStore();
-  const evalRuns = new FakeEvalRuns();
   const clock = new FixedClock();
   const deps = {
     uow,
@@ -38,7 +37,6 @@ export function contentHarness(responders: FakeResponders = {}, random: number[]
     sources,
     renderer: fakePageRenderer,
     random: new SequenceRandom(random),
-    evalRuns,
     reads: inMemoryReadModels(tables),
   };
   const content = createContentApplication(deps);
@@ -67,7 +65,7 @@ export function contentHarness(responders: FakeResponders = {}, random: number[]
     throw new Error("harness did not settle");
   }
 
-  return { content, deps, tables, uow, ai, sources, media, evalRuns, clock, repos: () => uow.repos.content, drainEvents, settle };
+  return { content, deps, tables, uow, ai, sources, media, clock, repos: () => uow.repos.content, drainEvents, settle };
 }
 
 export type ContentHarness = ReturnType<typeof contentHarness>;

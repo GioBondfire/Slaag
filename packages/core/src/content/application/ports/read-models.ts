@@ -142,18 +142,29 @@ export interface ExhibitReads {
   needingAlternatives(filter: SourceFilter): Promise<{ exhibitId: string; sourceDocumentId: string; type: string; caption: string; linkedFactIds: string[] }[]>;
 }
 
-export interface ProviderComparisonRow {
+/**
+ * Production signals per task kind and route (R14): people judge a route's suitability from these.
+ * A signal that is not measured yet is null.
+ */
+export interface RoutePerformanceRow {
   taskKind: AiTaskKind;
   route: AiRoute;
-  role: "champion" | "shadow" | "candidate";
-  evalScores: Record<string, number> | null;
-  evalPassed: boolean | null;
+  role: "champion" | "shadow";
   tasks: number;
   costMicroUsd: MicroUsd;
-  shadowAgreement: number | null;
+  /** Share of spot-checked items found wrong. */
+  spotCheckErrorRate: number | null;
+  /** Share of drafts a curator edited before approving. */
+  curatorEditRate: number | null;
+  /** Share of drafts a curator rejected. */
+  curatorRejectRate: number | null;
+  /** Problem reports on questions produced on this route. */
+  problemReports: number | null;
+  /** Share of AI reviews that raised a doubt. */
+  aiReviewerDoubtRate: number | null;
 }
-export interface ProviderComparisonReads {
-  comparison(taskKind?: AiTaskKind): Promise<ProviderComparisonRow[]>;
+export interface RoutePerformanceReads {
+  performance(taskKind?: AiTaskKind): Promise<RoutePerformanceRow[]>;
 }
 
 export interface SessionConstraints {
@@ -192,6 +203,6 @@ export interface ContentReadModels {
   traceability: TraceabilityReads;
   brandContent: BrandContentReads;
   exhibits: ExhibitReads;
-  providerComparison: ProviderComparisonReads;
+  routePerformance: RoutePerformanceReads;
   catalogue: CatalogueReads;
 }
