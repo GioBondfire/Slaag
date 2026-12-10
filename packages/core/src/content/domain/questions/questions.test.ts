@@ -16,6 +16,15 @@ describe("Question", () => {
     expect(() => Question.draft("q", "src", null, { ...writtenQuestion(["f1"], ["a1"]), type: "why" }, curatorRef, T0)).toThrow(InvariantViolation);
   });
 
+  it("refuses rubric key points that credit a fact the question is not about (R23)", () => {
+    const c = structuredClone(writtenQuestion(["f1"], ["a1"]));
+    if (c.rubric.rule.kind !== "written") throw new Error("expected a written rubric");
+    const [k] = c.rubric.rule.written.keyPoints;
+    if (!k) throw new Error("expected a key point");
+    k.factIds = ["other"];
+    expect(() => Question.draft("q", "src", null, c, curatorRef, T0)).toThrow("error.question.key_point_fact_not_on_question");
+  });
+
   it("after a material lineage change: a Gate 2 draft, question held (R6)", () => {
     const q = Question.draft("q", "src", null, writtenQuestion(["a"], ["an1"]), curatorRef, T0);
     q.approve(1, curatorRef, T0, { approval: "curator" });

@@ -44,6 +44,11 @@ export function assertQuestionContent(c: QuestionContent): void {
     type: c.type,
     kind: c.rubric.rule.kind,
   });
+  // R23: a rubric key point may only credit the question's own facts.
+  const written = c.rubric.rule.kind === "written" ? c.rubric.rule.written : c.rubric.rule.kind === "true_false" ? c.rubric.rule.correction : undefined;
+  for (const k of written?.keyPoints ?? []) {
+    for (const f of k.factIds) invariant(c.factIds.includes(f), "error.question.key_point_fact_not_on_question", { factId: f });
+  }
 }
 
 /**

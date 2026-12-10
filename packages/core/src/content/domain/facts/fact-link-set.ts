@@ -32,6 +32,27 @@ export function assertLinks(factId: string, links: FactLink[]): void {
   }
 }
 
+/** Link types whose chains must not loop (R23): a fact can't elaborate on, or be part of, itself. */
+export const ACYCLIC_LINK_TYPES: readonly LinkType[] = ["elaborates", "part_of"];
+
+/**
+ * Refuses a link set that would close a loop of "elaborates" or "part of" links (R23). `linksOf`
+ * gives the other facts' links (live and draft); facts not in it have none.
+ */
+export function assertNoLinkLoop(factId: string, links: FactLink[], linksOf: ReadonlyMap<string, FactLink[]>): void {
+  for (const type of ACYCLIC_LINK_TYPES) {
+    const stack = links.filter((l) => l.type === type).map((l) => l.targetFactId);
+    const seen = new Set<string>();
+    while (stack.length > 0) {
+      const id = stack.pop() as string;
+      invariant(id !== factId, "error.links.loop", { factId, type });
+      if (seen.has(id)) continue;
+      seen.add(id);
+      for (const l of linksOf.get(id) ?? []) if (l.type === type) stack.push(l.targetFactId);
+    }
+  }
+}
+
 /** FactLinkSet = VersionedItem<FactLink[]>, one per FactId; lightly reviewed as one item. */
 export class FactLinkSet extends VersionedAggregate<FactLink[], FactLinkSetState> {
   readonly itemKind = "link_set" as const;

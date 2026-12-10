@@ -1,8 +1,8 @@
 import { type Actor, actorRef, requireCurator } from "../../../../shared/kernel/actor.js";
 import type { FactCore } from "../../../domain/facts/fact-core.js";
-import type { FactLink } from "../../../domain/facts/fact-link-set.js";
+import { ACYCLIC_LINK_TYPES, assertNoLinkLoop, type FactLink } from "../../../domain/facts/fact-link-set.js";
 import type { AnchorContent } from "../../../domain/facts/source-anchor.js";
-import { commit, type Deps } from "../../deps.js";
+import { type Ctx, commit, type Deps } from "../../deps.js";
 import { withAiDispatch } from "../../services/ai-dispatch.js";
 import { submitForReview } from "../../services/review-submission.js";
 import { sourceOf } from "../../services/versioned-items.js";
@@ -54,7 +54,22 @@ export const editAnchor =
     });
   };
 
-/** Edits a fact's outgoing links: new link-set version for review. Curator. */
+/** The live and draft links of every fact reachable from `links` by "elaborates" or "part of". */
+async function reachableLinks(ctx: Ctx, links: FactLink[]): Promise<Map<string, FactLink[]>> {
+  const out = new Map<string, FactLink[]>();
+  const todo = links.filter((l) => ACYCLIC_LINK_TYPES.includes(l.type)).map((l) => l.targetFactId);
+  while (todo.length > 0) {
+    const id = todo.pop() as string;
+    if (out.has(id)) continue;
+    const set = await ctx.repos.content.linkSets.find(id);
+    const all = [...(set?.liveLinks ?? []), ...(set?.item.openDraft?.content ?? [])];
+    out.set(id, all);
+    for (const l of all) if (ACYCLIC_LINK_TYPES.includes(l.type)) todo.push(l.targetFactId);
+  }
+  return out;
+}
+
+/** Edits a fact's outgoing links: new link-set version for review; a loop is refused (R23). Curator. */
 export const editLinks =
   (deps: Deps) =>
   async (input: { actor: Actor; factId: string; links: FactLink[] }): Promise<{ version: number }> => {
@@ -64,6 +79,7 @@ export const editLinks =
       const r = ctx.repos.content;
       const set = await r.linkSets.load(input.factId);
       const fact = await r.facts.load(input.factId);
+      assertNoLinkLoop(input.factId, input.links, await reachableLinks(ctx, input.links));
       const n = set.propose(input.links, by, deps.clock.now());
       const src = await sourceOf(ctx, "link_set", set);
       await submitForReview(ctx, deps, set, n, { itemKind: "link_set", sourceDocumentId: src, subject: fact.subject }, by, { reviewKind: "link_set", pageImageRef: null, facts: [] }, queue);

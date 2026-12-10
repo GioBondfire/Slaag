@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { InvariantViolation } from "../../../shared/kernel/errors.js";
 import { anchorContent, core, curatorRef, T0 } from "../../test-support/builders.js";
 import { Fact } from "./fact.js";
-import { FactLinkSet } from "./fact-link-set.js";
+import { assertNoLinkLoop, type FactLink, FactLinkSet } from "./fact-link-set.js";
 import { LineageRules } from "./lineage-rules.js";
 import { SourceAnchor } from "./source-anchor.js";
 
@@ -126,5 +126,17 @@ describe("LineageRules", () => {
         { anchorIds: ["a2"], links: [] },
       ]),
     ).toThrow(InvariantViolation);
+  });
+});
+
+describe("link loops (R23)", () => {
+  it("refuses a loop of elaborates or part-of links, allows related", () => {
+    const graph = new Map<string, FactLink[]>([
+      ["b", [{ type: "elaborates", targetFactId: "c" }]],
+      ["c", [{ type: "elaborates", targetFactId: "a" }, { type: "related", targetFactId: "a" }]],
+    ]);
+    expect(() => assertNoLinkLoop("a", [{ type: "elaborates", targetFactId: "b" }], graph)).toThrow(InvariantViolation);
+    expect(() => assertNoLinkLoop("a", [{ type: "part_of", targetFactId: "b", position: 1 }], graph)).not.toThrow();
+    expect(() => assertNoLinkLoop("a", [{ type: "related", targetFactId: "c" }], graph)).not.toThrow();
   });
 });

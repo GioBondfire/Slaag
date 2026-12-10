@@ -100,6 +100,8 @@ export async function acceptCandidateMatch(ctx: Ctx, deps: Deps, candidate: Fact
   invariant(proposal && proposal.kind !== "new_fact", "error.candidate.no_match_proposed", { candidateId: candidate.id });
   const fact = await r.facts.load(proposal.factId);
   invariant(fact.item.isAvailable || fact.item.liveVersion, "error.candidate.match_target_not_live", { factId: fact.id });
+  // R22: one language per fact; an anchor in another language is never added to it.
+  invariant(fact.language === candidate.language, "error.candidate.match_language_differs", { factId: fact.id, language: candidate.language });
   let anchorId: string;
   if (proposal.kind === "reanchor") {
     const anchor = await r.anchors.load(proposal.anchorId);
