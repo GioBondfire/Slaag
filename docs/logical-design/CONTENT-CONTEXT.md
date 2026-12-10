@@ -26,18 +26,20 @@ This document is the **inventory** of the Content context, from a source documen
 
 ## 2. Modules inside the context
 
-One bounded context, six modules. Modules call each other only through their application services; only the Catalogue is visible outside the context.
+One bounded context, eight modules. **Modules are a way of organising the files, not walls between them** (design review R18): inside Content, a module may use another module's domain types. CI enforces two things only: the **layer rule** (domain imports nothing outside the domain; application imports only domain and ports) and **Content's outer boundary** (other contexts use only the published catalogue). Each type has exactly one owning module.
 
 | Module | Owns | Main types |
 |---|---|---|
-| **Sources** | What came in and where it sits | `SourceDocument` (type: textbook), `IndexTree`, `Upload`, `Page`, `PageVersion` |
-| **Ingestion** | Moving each page version through reading, quality, placement, extraction and reconciliation | `PageVersion` pipeline state, `AiTask` records, `FactCandidate` |
-| **Fact model** *(core domain)* | What is true, where it appears and how much it matters | `Fact` (core + lineage), `SourceAnchor`, `FactLinkSet` |
-| **Question bank** | What is asked and how it is marked | `Question` (+ `ModelAnswer`, `Rubric`), `GenerationRun` |
-| **Review & Versioning** *(generic)* | Draft → review → approve → live → hold / retire, for any versioned item; review queues; Gate 2 batches; problem reports | `VersionedItem<T>`, `Version<T>`, `Hold`, `ReviewBatch`, `ProblemReport` |
-| **Catalogue** | The live, consumable view | Live catalogue projection, `ContentCatalogue` (published interface) |
+| **Sources** | What came in and where it sits | `SourceDocument` (type: textbook), `Series`, `IndexTree`, `Upload`, `Page`, `PageVersion` (including its pipeline and placement status), `BrandContentLicence`, `Openness` |
+| **Standards** | Curriculum standards such as CAPS | `Standard`, `StandardNode`, `StandardNodeCandidate` |
+| **Ingestion** | Turning page versions into facts: extraction and reconciliation | `FactCandidate`, `ReconciliationProposal`, `ReconciliationOrder`, importance proposals |
+| **AI work** | Which AI handles which task, and every AI task sent | `AiRoutingTable`, `AiTask`, provenance, retry policy (used by ingestion, generation and review) |
+| **Fact model** *(core domain)* | What is true, where it appears and how much it matters | `Fact` (core + lineage), `SourceAnchor`, `FactLinkSet`, `Exhibit` |
+| **Question bank** | What is asked and how it is marked | `Question` (+ `ModelAnswer`, `Rubric`), `GenerationRun`, `ReviewBatch`, `ProblemReport` |
+| **Review & Versioning** *(generic)* | Version state and holds for any versioned item | `VersionedItem<T>`, `Version<T>`, `Hold`, edit impact, reviewer mode, review policies, `SpotCheck`. Content-specific steps (merging at Gate 1, retiring replaced questions, re-pointing questions) stay in the module that owns the item |
+| **Catalogue** | The live, consumable view | Live catalogue (one row per live anchor), `ContentCatalogue` (published interface) |
 
-Dependency direction between modules: Sources ← Ingestion → Fact model ← Question bank; Review & Versioning is used by Fact model and Question bank; Catalogue reads from all of them through events, never the other way round.
+Dependency direction between modules: Sources ← Ingestion → Fact model ← Question bank; Standards is used by Sources and Fact model; AI work is used by Ingestion, Question bank and Review; Review & Versioning is used by Fact model and Question bank; Catalogue is **updated in the same transaction** as every change that affects liveness (R4) and is never read by the other modules.
 
 ---
 
@@ -524,6 +526,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R15 | Interfaces lack the inputs to enforce their own permissions | Every catalogue call takes the brand (from the signed-in session); `reportProblem` carries the reporter and serving session and is accepted only for a question served to that child; back-office queries check the staff role; jobs run as the system actor; families see only their own child's past questions in their brand, staff see all brands; the app gets no model answer before answering and never the rubric (§9.1) |
 | R16 | Media path needs a private/public boundary | Two storage areas: private (uploads, page photos, closed crops; short-lived staff links after a role check; never on the CDN) and public (open, approved exhibits only, behind the CDN); unpublishing deletes the file and purges the CDN; the app stores only open exhibits (§9.1, §7) |
 | R17 | Concurrency rules need database enforcement | Five Content rows added to ARCHITECTURE.md › Paths that must not race (#19–23): one open draft per item, a candidate resolved once, one current page version, retirement serialised on the generation run, the report hold serialised on the question; 3 reports means 3 different accounts; race tests run on real PostgreSQL |
+| R18 | Module map and package rules describe different boundaries | Eight modules (Standards listed; AI work split out of Ingestion); modules organise files and are not enforced walls; CI enforces the layer rule and Content's outer boundary; one owner per type (`PageVersion` in Sources, exhibits in Fact model, review batches and problem reports in Question bank) (§2) |
 
 ### Still open
 | # | Open point | Suggested direction |

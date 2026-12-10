@@ -76,11 +76,16 @@ content/
 │   │   ├── fact-candidate.ts                 ← resolved once: new fact | match accepted | combined | rejected
 │   │   ├── reconciliation-proposal.ts        ← new | re-anchor | additional anchor | (+ core change)
 │   │   ├── reconciliation-order.ts           ← shortlist: old page anchors → same standard node → key-term trim
-│   │   ├── retry-policy.ts                   ← free steps auto; transient AI auto; charged bad output manual; pause
 │   │   ├── importance-proposal-policy.ts     ← textbook signal → proposed tier + weight
+│   │   └── *.test.ts
+│   │
+│   ├── ai-work/                              ← AI routes, task records, provenance, retries (R18); used by
+│   │                                           ingestion, generation and review
+│   │   ├── ai-task.ts                        ← durable task identity, target version, route, attempt (R10)
 │   │   ├── provenance.ts                     ← provider, model, prompt version, route, cost, attempt
 │   │   ├── ai-routing-table.ts               ← task kind → route (provider, model, prompt version) + optional
 │   │   │                                       shadow route and rate; set freely by a system administrator (R14)
+│   │   ├── retry-policy.ts                   ← free steps auto; transient AI auto; charged bad output manual; pause
 │   │   └── *.test.ts
 │   │
 │   ├── facts/                                ← CORE DOMAIN
@@ -103,6 +108,8 @@ content/
 │   │   ├── generation-defaults-policy.ts     ← counts per tier, types per fact type
 │   │   ├── mechanical-rubric.ts              ← derives rubrics for mechanical types
 │   │   ├── basis-policy.ts                   ← verbatim only for open sources
+│   │   ├── review-batch.ts                   ← per (generation run, source); sampling
+│   │   ├── problem-report.ts                 ← open reports from 3 different accounts → hold (R17)
 │   │   └── *.test.ts
 │   │
 │   ├── review/                               ← GENERIC Review & Versioning
@@ -112,9 +119,7 @@ content/
 │   │   ├── edit-impact.ts                    ← minor | material
 │   │   ├── reviewer-mode.ts                  ← AI review | curator review (per textbook or subject)
 │   │   ├── review-policies.ts                ← Gate 1, light review, Gate 2; auto-approval rules
-│   │   ├── review-batch.ts                   ← per (generation run, source); sampling
 │   │   ├── spot-check.ts                     ← sampled auto-approved items; error rate
-│   │   ├── problem-report.ts                 ← ≥3 open → hold
 │   │   └── *.test.ts
 │   │
 │   ├── catalogue/
@@ -160,14 +165,15 @@ content/
 │   │   ├── reading/
 │   │   │   ├── submit-page-reading.ts
 │   │   │   ├── record-page-reading.ts        ← quality policy; exhibits recorded
+│   │   │   ├── retry-failed-step.ts          ← shows estimated cost for manual retries
+│   │   │   ├── pause-source-pipeline.ts
+│   │   │   └── resume-source-pipeline.ts
+│   │   ├── ai-work/                          ← R18
 │   │   │   ├── collect-ai-results.ts            ← saves raw results, then applies each once (R10)
 │   │   │   ├── recover-ai-tasks.ts              ← finds lost tickets and unknown outcomes at the provider (R10)
-│   │   │   ├── retry-failed-step.ts          ← shows estimated cost for manual retries
 │   │   │   ├── set-ai-route.ts               ← system administrator; no evaluation gate (R14)
 │   │   │   ├── set-shadow-route.ts           ← system administrator; challenger route + sample rate (default 0%)
 │   │   │   └── record-shadow-result.ts       ← stores a challenger's output beside the champion's; never applied
-│   │   │   ├── pause-source-pipeline.ts
-│   │   │   └── resume-source-pipeline.ts
 │   │   ├── placement/
 │   │   │   ├── place-pages.ts
 │   │   │   └── place-anchor-manually.ts
