@@ -50,5 +50,6 @@ export interface CatalogueProjection {
   upsertQuestion(row: CatalogueQuestionRow): Promise<void>;
   findFact(factId: string): Promise<CatalogueFactRow | undefined>;
   findAnchor(anchorId: string): Promise<CatalogueAnchorRow | undefined>;
-  clear(): Promise<void>;
+  /** Drops the rows of these sources (all rows when omitted) before a rebuild. */
+  clear(sourceDocumentIds?: readonly string[]): Promise<void>;
 }

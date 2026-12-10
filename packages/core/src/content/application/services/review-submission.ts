@@ -20,8 +20,11 @@ export async function submitForReview(
   by: ActorRef,
   ai: { reviewKind: ContentAiTasks["ai_review"]["input"]["itemKind"]; pageImageRef: string | null; facts: { factId: string; statement: string }[] },
   queueTask: (t: AiTask) => void,
+  opts: { outsideGenerationRun?: boolean } = {},
 ): Promise<ReviewRoute> {
-  const route = await chooseReviewRoute(ctx, subject);
+  const chosen = await chooseReviewRoute(ctx, subject);
+  // Review batches belong to generation runs; a single question outside one goes to the curator.
+  const route = chosen === "review_batch" && opts.outsideGenerationRun ? "curator_queue" : chosen;
   aggregate.submit(version, by, deps.clock.now(), route);
   if (route === "ai_review") {
     const item = aggregate.item.version(version).content;
