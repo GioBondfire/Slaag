@@ -1,5 +1,5 @@
 import { index, jsonb, primaryKey, text } from "drizzle-orm/pg-core";
-import { content, retirement, revision, versionMeta } from "./common.js";
+import { content, oneOpenDraft, retirement, revision, versionMeta } from "./common.js";
 import { sourceDocuments } from "./sources.js";
 
 export const questions = content.table("questions", {
@@ -28,6 +28,7 @@ export const questionVersions = content.table("question_versions", {
   rubric: jsonb("rubric").notNull(),
 }, (t) => [
   primaryKey({ columns: [t.questionId, t.number] }),
+  oneOpenDraft("question_versions_open_draft_uq", t.questionId, t.state),
   index("question_versions_facts_idx").using("gin", t.factIds),
   index("question_versions_anchors_idx").using("gin", t.anchorIds),
 ]);

@@ -43,6 +43,13 @@
       "when": 1796939863774,
       "tag": "0005_upload_checksum",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796939943483,
+      "tag": "0006_no_race_indexes",
+      "breakpoints": true
     }
   ]
 }

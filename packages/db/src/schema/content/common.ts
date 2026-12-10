@@ -1,4 +1,5 @@
-import { boolean, doublePrecision, integer, pgSchema, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { type AnyPgColumn, boolean, doublePrecision, integer, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** Content's PostgreSQL schema: every Content table is `content.<name>`. */
 export const content = pgSchema("content");
@@ -44,3 +45,10 @@ export const region = (prefix = "region") => ({
 });
 
 export { boolean };
+
+/**
+ * At most one open draft (draft or in review) per versioned item: no-race row 19 (R17). The version
+ * tables are rewritten in the item's transaction, so this is a backstop to the optimistic revision.
+ */
+export const oneOpenDraft = (name: string, itemColumn: AnyPgColumn, stateColumn: AnyPgColumn) =>
+  uniqueIndex(name).on(itemColumn).where(sql`${stateColumn} in ('draft', 'in_review')`);

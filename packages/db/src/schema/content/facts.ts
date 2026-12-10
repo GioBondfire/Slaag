@@ -1,5 +1,5 @@
 import { boolean, index, integer, jsonb, primaryKey, text } from "drizzle-orm/pg-core";
-import { content, region, retirement, revision, ts, versionMeta } from "./common.js";
+import { content, oneOpenDraft, region, retirement, revision, ts, versionMeta } from "./common.js";
 import { pageVersions, sourceDocuments } from "./sources.js";
 
 /** A fact: stable ID, language, subject, lineage. Its core is versioned in fact_core_versions. */
@@ -23,7 +23,7 @@ export const factCoreVersions = content.table("fact_core_versions", {
   paraphrases: text("paraphrases").array().notNull(),
   factType: text("fact_type").notNull(),
   keyTerms: text("key_terms").array().notNull(),
-}, (t) => [primaryKey({ columns: [t.factId, t.number] })]);
+}, (t) => [primaryKey({ columns: [t.factId, t.number] }), oneOpenDraft("fact_core_versions_open_draft_uq", t.factId, t.state)]);
 
 /** A source anchor: stable ID; its content (region, importance, placement…) is versioned. */
 export const anchors = content.table("anchors", {
@@ -56,6 +56,7 @@ export const anchorVersions = content.table("anchor_versions", {
   importanceSignal: text("importance_signal"),
 }, (t) => [
   primaryKey({ columns: [t.anchorId, t.number] }),
+  oneOpenDraft("anchor_versions_open_draft_uq", t.anchorId, t.state),
   index("anchor_versions_page_versions_idx").using("gin", t.pageVersionIds),
   index("anchor_versions_standard_nodes_idx").using("gin", t.standardNodeIds),
 ]);
@@ -70,7 +71,7 @@ export const linkSets = content.table("link_sets", {
 export const linkSetVersions = content.table("link_set_versions", {
   factId: text("fact_id").notNull().references(() => linkSets.factId),
   ...versionMeta(),
-}, (t) => [primaryKey({ columns: [t.factId, t.number] })]);
+}, (t) => [primaryKey({ columns: [t.factId, t.number] }), oneOpenDraft("link_set_versions_open_draft_uq", t.factId, t.state)]);
 
 export const factLinks = content.table("fact_links", {
   factId: text("fact_id").notNull(),
@@ -100,4 +101,4 @@ export const exhibitAlternativeVersions = content.table("exhibit_alternative_ver
   ...versionMeta(),
   mediaRef: text("media_ref").notNull(),
   description: text("description").notNull(),
-}, (t) => [primaryKey({ columns: [t.exhibitId, t.number] })]);
+}, (t) => [primaryKey({ columns: [t.exhibitId, t.number] }), oneOpenDraft("exhibit_alternative_versions_open_draft_uq", t.exhibitId, t.state)]);

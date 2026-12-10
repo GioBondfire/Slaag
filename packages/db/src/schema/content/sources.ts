@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { foreignKey, index, integer, jsonb, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { actor, boolean, content, revision, ts } from "./common.js";
 
@@ -95,7 +96,11 @@ export const pages = content.table("pages", {
   versionIds: text("version_ids").array().notNull(),
   currentVersionId: text("current_version_id"),
   revision: revision(),
-});
+}, (t) => [
+  // No-race row 21 (R17): one page per (source, edition, printed page); its current version is a
+  // single column on that row, so two uploads of one page can't both become current.
+  uniqueIndex("pages_printed_page_uq").on(t.sourceDocumentId, sql`coalesce(${t.editionLabel}, '')`, t.pageNumber),
+]);
 
 export const pageVersions = content.table("page_versions", {
   id: text("id").primaryKey(),
