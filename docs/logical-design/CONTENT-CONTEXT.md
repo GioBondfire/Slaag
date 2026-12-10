@@ -525,7 +525,7 @@ plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images,
 | O17 | Publisher vs series | **Series** is an entity (Platinum, Kollig, Via Afrika…); every textbook belongs to one; the publisher is not modelled. Back-office lists (sources, pipeline, review queues, spot checks, exhibits, coverage, runs) filter by series |
 
 ### Resolved (2026-12-10, Content design review)
-Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md), numbered as its points.
+Decisions on the external Content logical design review (2026-12-10; the review file was deleted once every point was recorded), numbered as its points.
 
 | # | Point | Decision |
 |---|---|---|
