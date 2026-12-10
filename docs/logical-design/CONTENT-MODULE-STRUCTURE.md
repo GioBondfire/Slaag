@@ -219,7 +219,8 @@ content/
 │   │   │   ├── resolve-problem-reports.ts
 │   │   │   └── hold-or-release-item.ts
 │   │   └── catalogue/
-│   │       ├── update-live-catalogue.ts      ← recalculates liveness of an item and its dependants
+│   │       ├── update-live-catalogue.ts      ← recalculates liveness of an item and its dependants; called inside
+│   │       │                                    the transaction of every use case that changes liveness (R4)
 │   │       └── rebuild-live-catalogue.ts
 │   │
 │   └── queries/                              ← back-office read models (no aggregates loaded); each calls
@@ -247,9 +248,8 @@ content/
     │   └── event-handlers/
     │       ├── on-index-tree-confirmed.ts    ← PlacePages
     │       ├── on-generation-run-completed.ts← OpenReviewBatches
-    │       ├── on-version-approved.ts        ← RetireReplacedQuestions, UpdateLiveCatalogue
-    │       ├── on-lineage.ts                 ← RepointQuestionsAfterLineage
-    │       └── on-catalogue-change.ts        ← UpdateLiveCatalogue (held, released, retired, licence, exhibit)
+    │       ├── on-version-approved.ts        ← RetireReplacedQuestions
+    │       └── on-lineage.ts                 ← RepointQuestionsAfterLineage
     │
     └── outbound/
         ├── content-ai/                       ← ContentAI, provider-neutral from the start

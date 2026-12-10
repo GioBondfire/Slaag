@@ -362,7 +362,7 @@ Read models, not use cases; they don't load aggregates or call the domain. Each 
 ### 6.13 Catalogue projection
 | Handler | Trigger | Does |
 |---|---|---|
-| `UpdateLiveCatalogue` | `VersionApproved`, `ItemHeld`, `ItemReleased`, `ItemRetired` | Recalculates liveness of the item and its dependants |
+| `UpdateLiveCatalogue` | **Called inside the same transaction** by every use case that changes liveness: approvals, holds, releases, retirements, merges and splits, **brand licence changes, source openness changes, exhibit changes** | Recalculates liveness of the item and its dependants, so the change is visible (or gone) the moment it commits; no outbox lag (design review R4) |
 | `RebuildLiveCatalogue` | Operator | Rebuilds the projection from the system of record |
 
 ---
@@ -394,7 +394,7 @@ Each one translates input, **authenticates** (resolves the request context: acto
 | **Back-office server functions** (staff only; authenticate and pass the actor; the use case authorises) | Curators, system administrators | Sections 6.1–6.11 commands and 6.12 queries |
 | **AI result collector** | Scheduled job | `CollectAiResults` → `Record…` use cases |
 | **Pipeline job handlers** | Job queue | `RenderPages`, `SubmitPageReading`, `SubmitExtraction`, `ProposeMatches`, `CompleteGenerationRun`, `CloseReviewBatch`, retries |
-| **Domain event handlers** | Outbox events | `PlacePages`, `OpenReviewBatches`, `RetireReplacedQuestions`, `RepointQuestionsAfterLineage`, `UpdateLiveCatalogue` |
+| **Domain event handlers** | Outbox events | `PlacePages`, `OpenReviewBatches`, `RetireReplacedQuestions`, `RepointQuestionsAfterLineage` (the catalogue is updated inside each use case's transaction, not by a handler) |
 | **`ContentCatalogue` entry point** (in-process) | **Prep** | `resolveScope`, `sessionBundle`, `lineage` (queries on the live catalogue); `reportProblem` (use case) |
 
 ## 9. Outbound adapters
@@ -466,7 +466,7 @@ plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images,
 3. Questions re-pointed to `c` and sent to Gate 2; held until approved, unless the curator marked the merge minor.
 
 **Approval to live**
-1. `VersionApproved` → `UpdateLiveCatalogue` recalculates the item and its dependants.
+1. The approving use case calls `UpdateLiveCatalogue` in the same transaction, which recalculates the item and its dependants; `VersionApproved` is published as an announcement.
 2. Prep's next session plan re-resolves scope and picks it up.
 
 ---
@@ -502,6 +502,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R1 | Supported textbooks can't be derived from the coverage report | Published read `supportedTextbooks(brand, grade, subject, series)` kept in the live catalogue; exact rules in §9.1 (empty nodes not covered unless marked no testable content; only live, unheld, licensed questions from the textbook's own anchors count; a term is current from 2 weeks before it starts). Checkout shows a concise summary of supported series per subject and grade, without blocking sign-up (AC-L1a) |
 | R2 | The scope contract can't explain what's missing | `resolveScope` returns a `ScopeResolution`: status (covered, partial, unavailable with a reason), facts, covered and missing parts; families only ever see "not available yet"; picker and planner share it (§9.1) |
 | R3 | A per-fact snapshot can't hold scope-relative importance | No `FactRef` snapshot; one catalogue row per live anchor, indexed by textbook + page and + node; effective importance computed per call with deterministic ties; two-page anchors on both pages; questions served only when all their facts are in scope (§9.1) |
+| R4 | Holds and revocations reach Prep late through the outbox | The catalogue is updated **in the same transaction** as every liveness change, including licence, openness and exhibit changes (§6.13). A session in progress keeps questions already sent and its answers are marked; the next bundle excludes what is no longer live. Exhibit images are served by 1-hour signed links. Large changes stay one transaction; rebuild remains a repair tool |
 
 ### Still open
 | # | Open point | Suggested direction |
