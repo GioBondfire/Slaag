@@ -67,7 +67,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - **No child data** is ever sent to an ad platform; only Parent users' hashed contact details and the account's ID.
 
 **Content**
-- Launch coverage: **Grades 4–7**, Natuurwetenskappe & Tegnologie (NS in Gr 7), Sosiale Wetenskappe (Geskiedenis + Aardrykskunde), EBW (Gr 7); the 2–3 most-used Afrikaans textbooks for each; all 4 terms.
+- Launch coverage: **Grades 4–7**, Natuurwetenskappe & Tegnologie (NS in Gr 7), Sosiale Wetenskappe (Geskiedenis + Aardrykskunde), EBW (Gr 7); the 2–3 most-used Afrikaans textbooks for each (the exact list is kept in the launch coverage table, outside this PRD); all 4 terms **by the end of 2027, released term by term** (AC-C23).
 - **Source documents are typed;** textbooks are the first type. Content comes from **PDFs of phone photos** of textbook sections (no text layer), uploaded by Slaag content staff in a web-only back office.
 - **Facts are the base layer.** OCR + AI break each page into small, typed **facts**, each stored **verbatim** with **1–2 linked paraphrased statements** as a buffer against copyright issues. Questions are built from facts, mastery is tracked per fact, and page ranges resolve to facts. Every fact carries an **importance tier and weight** (Core / Supporting / Peripheral) and **typed links** to related facts, so prep concentrates on what tests are most likely to ask, above all the explicit keywords defined in the margins.
 - **Dual indexing:** every fact is indexed to the **textbook's own index** (term, topic, subtopic, page), which is the **primary** structure used in the day-to-day experience, and cross-referenced to a **standard** (CAPS first). Questions are generally textbook-specific.
@@ -246,7 +246,9 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-C20: Every content change is versioned; only approved versions are live, and a draft never takes the approved version offline. A fact's core (statement, paraphrases) and each of its source anchors are versioned and reviewed separately, so one source can go live while another is still in review; a fact's links are versioned separately too. Each item has at most one draft at a time, and reviewers may approve their own edits made while reviewing. When a fact-core edit is approved, the reviewer marks it **minor** (its questions stay live and are queued for Gate 2) or **material** (its questions are taken offline until Gate 2).
 - [ ] AC-C21: Parents and children can "report a problem" on any question. The report sends the item back to review, and an item with 3 or more open reports is hidden automatically until reviewed.
 - [ ] AC-C22: Content is traceable end to end: question → anchor(s) → fact(s) → page → upload → textbook.
-- [ ] AC-C23: Launch content is staged: Term 1 content for the launch textbooks is finished first.
+- [ ] AC-C23: Launch content is **released term by term**: each term's content for the launch textbooks is live **at least 2 weeks before that term starts** (Term 1 by the full launch, Term 2 by 23 March 2027, Terms 3 and 4 two weeks before their start dates).
+- [ ] AC-C38: **Usable coverage.** An index node is **covered** when every **Core** fact in it has **at least 2 live questions** and every **Supporting** fact at least 1 (Peripheral facts are optional). A textbook is **supported** when every node of the current term is covered; only supported textbooks can be chosen for a child (AC-L1a).
+- [ ] AC-C39: **What families see when content isn't ready.** A textbook that isn't supported yet isn't offered; the parent sees that it's coming soon and can join the notify list. In the scope picker, pages and topics not covered yet are shown as not available yet. If a test's whole scope isn't covered, the planner says so instead of creating an empty prep plan; if part of it is covered, prep covers that part and the parent is told what is missing.
 - [ ] AC-C24: Textbook page photos and verbatim text are visible only to Slaag staff and reviewers; learners see questions, model answers, **open** exhibits (from open sources or approved open alternatives) and references to their own textbook (page numbers and index sections) only.
 
 ### Test/Exam Planner
@@ -337,7 +339,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 
 ### Launch & Year-1 Success
 - [ ] AC-L1: **Early access** opens in **January 2027**: public and paid, with the first marketing campaign (target 5 January). AC-E1, E2, E7 and E9 are measured on its first real use; there is no closed pilot.
-- [ ] AC-L1a: During early access, **checkout opens only for a child whose subject textbooks are all supported.** Otherwise the parent sees that their textbook is coming soon and can leave an email to be told when it's ready (a notify list, not a waitlist for access).
+- [ ] AC-L1a: During early access, **checkout opens only for a child whose subject textbooks are all supported** (AC-C38). Otherwise the parent sees that their textbook is coming soon and can leave an email to be told when it's ready (a notify list, not a waitlist for access).
 - [ ] AC-L1b: **Release gate** for public checkout and the campaign start, all true on production: PayFast contract tests and Safety Net Map #4 green; a staff member completes a real paid sign-up, cancellation and refund; every Core fact in Term 1 scope of the early-access textbooks has live questions; grading works end to end, including escalation and the "close" queue; privacy notice, consent and Meta events verified; device linking works on Android and web.
 - [ ] AC-L1c: **If the start slips,** the Term 1 target date stays 19 March 2027 (end of term), the campaign's warning lines move with the actual start, and the owner reviews the 250 target if the slip is more than 2 weeks.
 - [ ] AC-L2: **Full launch** in **February 2027**, with all Term 1 launch textbooks.
@@ -516,6 +518,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-03 | **Series instead of publisher:** textbooks belong to a series (Platinum, Kollig, Via Afrika…); the publisher is no longer recorded; back-office lists filter by series (AC-C1; Ontology). |
 | 2026-12-09 | **Multi-provider content AI:** each AI task kind routed to a provider and model; routes compared on the evaluation set and by optional shadow sampling (AC-C36). |
 | 2026-12-10 | **Early access instead of a closed pilot** (PRD review point 1): January 2027 is public and paid, limited to supported textbooks (AC-L1a), behind a release gate (AC-L1b); slip rule for the Term 1 target (AC-L1c); February is the full launch (AC-L2). AC-E1, E2, E7 and E9 are measured during early access. |
+| 2026-12-10 | **Launch content released term by term** (PRD review point 2): each term live 2 weeks before it starts (AC-C23); usable coverage and "supported textbook" defined (AC-C38); what families see when content isn't ready (AC-C39). |
 
 ## Interview Transcript
 <details>
