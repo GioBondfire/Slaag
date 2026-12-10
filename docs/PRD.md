@@ -265,7 +265,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-P6: After a session, Slaag suggests the next step based on the time remaining and the results.
 - [ ] AC-P7: After the test date, the child is asked to rate it **tough / ok / good** and can optionally enter a % or mark.
 - [ ] AC-P8: Ratings and marks are stored as a per-child performance record and feed per-child engine tuning.
-- [ ] AC-P9: The suggested time is the same time of day as the child's last completed session, otherwise a default the parent can set (e.g. 16:00), on the next suitable day.
+- [ ] AC-P9: The suggested time is the same time of day as the child's last completed session, otherwise a default the parent can set (e.g. 16:00), on the next suitable day. **No session is ever scheduled on the test day itself**; the child can still start one that day (AC-P5, P11). A test added today gets its first suggested session on the next suitable day before the test, while the child can always start one now.
 - [ ] AC-P10: The sessions still needed are estimated from the facts not yet mastered and spread evenly over the days left, with at least 1 day between sessions when time allows.
 - [ ] AC-P11: If the test is today or tomorrow, Slaag offers a short last-minute session on weak **Core** facts (margin keywords first), with a calm, no-panic message.
 - [ ] AC-P12: Editing scope mid-plan adds new topics to the next session and drops removed topics from the plan. After the test date, suggestions stop and the rating prompt appears.
@@ -292,8 +292,8 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-E15: Incremental splits the scope into ordered **portions** along CAPS topic and textbook page boundaries. Each portion has a study instruction ("study pages 56–61 by Wednesday") followed by prep sessions on that portion only. Remaining portions are spread across the runway, and the last part of the runway is kept for a cumulative, interleaved review of all portions.
 - [ ] AC-E16: When the child completes a portion, the parent receives a progress update (push + email, per AC-O rules) showing the portion's mastery and what comes next.
 - [ ] AC-E17: The next-session suggestion stays one session at a time (AC-P4); the active strategy decides that session's portion and focus.
-- [ ] AC-E18: The parent and the child can each switch the strategy (e.g. Incremental → Standard). If the child switches, the parent is alerted; if both change it, the parent's choice wins.
-- [ ] AC-E19: If the runway shrinks (missed sessions, a moved date, a bigger scope), the engine re-plans and can move to a more compressed strategy, explaining this in a calm message to the child and parent.
+- [ ] AC-E18: The parent and the child can each switch the strategy (e.g. Incremental → Standard). If the child switches, the parent is alerted; if both change it, the parent's choice wins. **Precedence:** a test today or tomorrow is always Last-minute and can't be switched; otherwise a manual choice sticks, and automatic compression (AC-E19) only happens when nobody has chosen manually.
+- [ ] AC-E19: If the runway shrinks (missed sessions, a moved date, a bigger scope), the engine re-plans and can move to a more compressed strategy, explaining this in a calm message to the child and parent. If the strategy was chosen manually and the runway can no longer support it, the parent is instead alerted with a suggested switch, and nothing changes until they accept it.
 - [ ] AC-E20: For every assessment, the strategy used, any switches, the per-portion results and the outcome (rating and mark) are recorded. Per-child tuning adjusts that child's cut-offs and portion sizes, and new strategies can be added as plug-ins without changing the planner, the grader or the session runner. ***Staging:** recording strategies, switches and outcomes is in v1; per-child tuning is deferred (D1). See [Architecture → Debt Ledger](logical-design/ARCHITECTURE.md#debt-ledger).*
 
 #### Importance-weighted prep
@@ -306,10 +306,11 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 ### Parent Oversight & Alerts
 - [ ] AC-O1: Push + email **within 5 minutes** when a child adds or edits a test or exam.
 - [ ] AC-O2: At the scheduled session time, a push goes to the child and the parent.
-- [ ] AC-O3: If no session is started within **2 hours** of the scheduled time, it is logged as **missed** and the parent is alerted.
+- [ ] AC-O3: If no session is started within **2 hours** of the scheduled time, it is logged as **missed** and the parent is alerted. A **full system session** completed on the scheduled day (started manually or early) satisfies the slot and cancels its reminder and missed alert; an ad-hoc session on part of the scope doesn't.
 - [ ] AC-O4: Push + email **within 5 minutes** when a session is completed, with the score, weak topics and the suggested next step.
 - [ ] AC-O5: A weekly digest email is sent every Sunday evening.
 - [ ] AC-O6: The per-child dashboard shows upcoming tests and exams, readiness % per test (importance-weighted, AC-E23), weak topics and weak keywords, credits and reward goal, and a full log of planned, missed, completed and ad-hoc sessions.
+- [ ] AC-O8: Wherever a criterion says **push**, a user without the Android app (web-only, including iPhone) gets **email** instead.
 - [ ] AC-O7: The parent can mute any alert type for each channel (email/push), including portion-progress and strategy-switch alerts.
 
 ### Child Experience & Gamification
@@ -534,6 +535,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-10 | **Shared devices** (PRD review point 8): browser re-authentication for parent screens; child profiles never reach parent actions; sibling access accepted (AC-A11); unlinking deletes cached questions and unsent answers (AC-A12); during suspension, answers given before it are still accepted and cached questions cleared (AC-A15). Inactive accounts are pseudonymised after 12 months like a deletion (AC-A16). |
 | 2026-12-10 | **Grader gaps closed** (PRD review point 9): low confidence with no uncertain point re-judges every key point; budget checks ordered; 20-second fallback to "close" with background retry (AC-E8); unmarked "close" counts as partial after early access (AC-E12). |
 | 2026-12-10 | **Core coverage first** (PRD review point 10): the plan guarantees Core facts (once, weak ones twice) when feasible; Supporting facts as the runway allows (AC-E7); the parent is told when there isn't enough time (AC-E7a); facts without live questions stay internal and are flagged to curators (AC-E7b); unpractised Core facts count against readiness and are shown as a count (AC-E23). |
+| 2026-12-10 | **Scheduling precedence** (PRD review, clarify 1): never scheduled on the test day (AC-P9); today or tomorrow is always Last-minute; a manual strategy choice sticks and automatic compression only applies without one (AC-E18, E19); a full session on the scheduled day satisfies the slot (AC-O3); email instead of push without the Android app (AC-O8). |
 
 ## Interview Transcript
 <details>
