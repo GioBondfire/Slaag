@@ -4,3 +4,4 @@ export { InMemoryCatalogueProjection } from "./in-memory-catalogue-projection.js
 export { InMemoryCatalogueReads } from "./in-memory-catalogue-reads.js";
 export { inMemoryContentRepositories } from "./in-memory-content-repositories.js";
 export { inMemoryReadModels } from "./in-memory-read-models.js";
+export { type ScriptedAnswer, ScriptedProvider } from "./scripted-provider.js";

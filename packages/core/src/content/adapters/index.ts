@@ -2,3 +2,8 @@
 export * from "./inbound/event-handlers/index.js";
 export * from "./inbound/jobs/index.js";
 export type * from "../application/ports/index.js";
+export { AnthropicContentAI, loadPrompt } from "./outbound/content-ai/anthropic/anthropic-content-ai.js";
+export { DEFAULT_TYPICAL_USAGE, type ModelPrice, type PriceTable, Pricing } from "./outbound/content-ai/pricing.js";
+export type { ProviderAdapter, ProviderJob, ProviderResult, Usage } from "./outbound/content-ai/provider-adapter.js";
+export { type RouteSource, RoutingContentAI, routingTableRouteSource } from "./outbound/content-ai/routing-content-ai.js";
+export { TASK_SCHEMAS, validateTaskOutput } from "./outbound/content-ai/task-schemas/index.js";
