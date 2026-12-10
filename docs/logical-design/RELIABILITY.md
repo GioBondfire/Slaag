@@ -14,7 +14,7 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 | **Social identity provider** | Synchronous (sign-in) | 2 s / 5 s | Opens after 5 failures in 60 s | ≤10 concurrent | None | Email + password sign-in still works; children unaffected (device credentials are local) | designed |
 | **Email provider** | Work queue only | 5 s / 10 s | Yes | **Two lanes:** billing + alert emails first; digest and other bulk mail after | Backoff + jitter up to 24 h, idempotency key | Emails delayed; nothing user-facing waits on them | designed |
 | **Push provider** | Work queue only | 2 s / 5 s | Yes | Own lane | ≤3 attempts within 10 min; **dropped once stale** (30 min after the session time) | In-app reminders; parents still receive alert emails | designed |
-| **AI content provider** | Back office, background batch | 5 s / 120 s per call | Yes | **Own workers, never shared with learner traffic** | ≤3 attempts, then item marked "retry needed" for the curator; cost budget per generation run | Back office shows "processing delayed"; learners unaffected (published content untouched) | designed |
+| **AI content provider** | Back office, background batch | 5 s / 120 s per call | Yes | **Own workers, never shared with learner traffic**; ≤ 20 tasks at the provider at once; ≤ 5 database connections | Failures that usually cost nothing (network errors, timeouts, "too busy") ≤3 attempts; a charged but unusable answer is **never** retried automatically; then "retry needed" for the curator. **Monthly Content AI budget** set by a system administrator covers all Content AI work: alert and side-by-side samples stop at 80%, no new work sent at 100%; tasks already sent finish and are applied (Content design review R24) | Back office shows "processing delayed"; learners unaffected (published content untouched) | designed |
 | **Object storage** | Reads via edge cache; uploads from back office | 2 s / 30 s (uploads) | Yes | — | ≤3 attempts on upload | Missing diagram shows a placeholder; label-the-diagram questions left out of that session's bundle | designed |
 | **System of record** (internal) | Synchronous | Statement limit **2 s** for learner and parent requests; 60 s for batch and reports | — | **Separate connection limits** for learner traffic, back office, jobs and reports | Retry only transient conflicts, with backoff | Fail fast with a friendly error | designed |
 | **Work queue** (internal) | — | — | — | Lanes per priority (above) | At least once; after the last attempt → **dead-letter + alert** | — | designed |
@@ -64,6 +64,7 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 - Amount change (fee change; offer reversion after launch) unconfirmed before the next billing date
 - Close rate or LLM cost per session spikes
 - Anything in the dead-letter queue
+- **Content (R24):** Content AI spend reaches 80% or 100% of the monthly budget; a generation run not finished after 24 hours; oldest task waiting at the AI provider (tracked separately from our own job backlog); review backlog size and oldest item; cost per approved question and per approved fact (dashboard)
 
 **Correlation:** every request gets a correlation ID that is carried through events, jobs and outbound calls.
 
@@ -77,7 +78,7 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 - **Deploy windows:** no deploys 14:00–21:00 SAST; none in exam weeks without a reason.
 
 ### Capacity & failure testing before the pilot
-- [ ] Load test to **3× the session-due burst (~600 req/s)**; document the first resource to saturate. (Owner: team, due: before Jan 2027 pilot, P1)
+- [ ] Load test to **3× the session-due burst (~600 req/s)**; document the first resource to saturate. A large textbook ingestion runs **during** the simulated learner peak; the test passes only if learner response times stay within target (Content design review R24). (Owner: team, due: before Jan 2027 pilot, P1)
 - [ ] 24-hour soak test at ~80% of the tested capacity, to catch leaks. (Owner: team, due: before pilot, P1)
 - [ ] One **GameDay**, run by the team on a non-production environment with approved tooling: LLM grader down, payment webhooks delayed, restore from backup within RTO. (Owner: team, due: before pilot, P1)
 - No failure injection in production in year 1.
