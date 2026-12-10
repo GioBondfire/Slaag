@@ -1,5 +1,5 @@
 import { contentSchema as c } from "@slaag/db";
-import { and, arrayOverlaps, asc, eq, inArray, sql } from "@slaag/db/orm";
+import { and, arrayContained, asc, eq, inArray, sql } from "@slaag/db/orm";
 import type { Db } from "../../../../shared/adapters/drizzle/types.js";
 import type { CatalogueAnchorRow, CatalogueFactRow } from "../../../application/ports/catalogue-projection.js";
 import type { CatalogueReads, SelectableFact } from "../../../application/ports/read-models.js";
@@ -71,7 +71,7 @@ export function drizzleCatalogueReads(db: Db): CatalogueReads {
       const rows = await db
         .select({ snapshot: q.snapshot })
         .from(q)
-        .where(and(eq(q.live, true), eq(q.sourceDocumentId, sourceDocumentId), arrayOverlaps(q.factIds, [...factIds]), sql`${q.snapshot} is not null`))
+        .where(and(eq(q.live, true), eq(q.sourceDocumentId, sourceDocumentId), arrayContained(q.factIds, [...factIds]), sql`${q.snapshot} is not null`))
         .orderBy(asc(q.questionId));
       const out = rows
         .map((r) => reviveJson(r.snapshot) as LiveQuestion)

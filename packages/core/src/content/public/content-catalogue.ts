@@ -21,7 +21,7 @@ export interface ContentCatalogue {
    * signed-in session (R15).
    */
   resolveScope(brandId: string, scope: Scope, preference?: AnchorPreference): Promise<ScopeResolution>;
-  /** Live questions on these facts, anchored in this source, for a practice session. */
+  /** Live questions, anchored in this source, whose facts are all among `factIds` (R3), for a practice session. */
   sessionBundle(brandId: string, sourceDocumentId: string, factIds: readonly string[], constraints?: SessionConstraints): Promise<LiveQuestion[]>;
   /** Where retired facts went (merged into / split into), so Prep can carry learner state over. */
   lineage(brandId: string, factIds: readonly string[]): Promise<FactLineageRef[]>;

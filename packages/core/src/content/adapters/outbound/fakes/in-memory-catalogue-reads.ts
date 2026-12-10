@@ -61,7 +61,7 @@ export class InMemoryCatalogueReads implements CatalogueReads {
   async sessionBundle(brandId: string | null, sourceDocumentId: string, factIds: readonly string[], c: SessionConstraints): Promise<LiveQuestion[]> {
     if (!this.licensed(brandId, sourceDocumentId)) return [];
     const out = this.rows<CatalogueQuestionRow>("catalogue_questions")
-      .filter((q) => q.live && q.snapshot && q.sourceDocumentId === sourceDocumentId && q.factIds.some((f) => factIds.includes(f)))
+      .filter((q) => q.live && q.snapshot && q.sourceDocumentId === sourceDocumentId && q.factIds.every((f) => factIds.includes(f)))
       .map((q) => q.snapshot as LiveQuestion)
       .filter((q) => (!c.types || c.types.includes(q.type)) && (!c.difficulties || c.difficulties.includes(q.difficulty)) && !c.exclude?.includes(q.questionId))
       .sort((a, b) => a.questionId.localeCompare(b.questionId));
