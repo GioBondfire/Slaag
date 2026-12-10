@@ -370,7 +370,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - **Custom school names:** assumed saved as entered and flagged for staff to add to the master list. Not confirmed.
 - **School list source:** where the ~2,000 schools come from (e.g. Department of Basic Education school master list, filtered to Afrikaans/dual-medium) is to be confirmed.
 - **KPIs other than NPS:** proposed in R17 but not explicitly confirmed (AC-L4).
-- **Textbook copyright:** AI extraction from photographed copies Slaag owns needs legal review. Paraphrased statements (AC-C8, C14) are a partial buffer, not a legal clearance.
+- **Textbook copyright:** AI extraction from photographed copies Slaag owns needs legal review. Paraphrased statements (AC-C8, C14) are a partial buffer, not a legal clearance. **Deferred by the owner (2026-12-10, PRD review point 3):** no rights record, rights gates or source withdrawal before launch; revisit when a publisher makes contact or before a legal review.
 - **Importance defaults:** the tier signals (AC-C26), default weights, question counts per tier and the readiness threshold are set and tuned during early access.
 - **Content ingestion assumptions:** only Slaag content staff upload; a textbook is identified by edition/ISBN as well as title; the quality bar for fact extraction (e.g. share of facts approved without edits) is set during early access.
 - **Fee amount:** R149 per month per account (decided 2026-11-24); config value.
@@ -519,6 +519,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-09 | **Multi-provider content AI:** each AI task kind routed to a provider and model; routes compared on the evaluation set and by optional shadow sampling (AC-C36). |
 | 2026-12-10 | **Early access instead of a closed pilot** (PRD review point 1): January 2027 is public and paid, limited to supported textbooks (AC-L1a), behind a release gate (AC-L1b); slip rule for the Term 1 target (AC-L1c); February is the full launch (AC-L2). AC-E1, E2, E7 and E9 are measured during early access. |
 | 2026-12-10 | **Launch content released term by term** (PRD review point 2): each term live 2 weeks before it starts (AC-C23); usable coverage and "supported textbook" defined (AC-C38); what families see when content isn't ready (AC-C39). |
+| 2026-12-10 | **Textbook copyright risk deferred** (PRD review point 3): accepted by the owner for now; withdrawing a source (O13) stays parked. |
 
 ## Interview Transcript
 <details>
