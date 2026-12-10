@@ -4,7 +4,9 @@ import { ReviewPolicies, type ReviewRoute } from "../../domain/review/review-pol
 import { ReviewerMode, reviewerModeId } from "../../domain/review/reviewer-mode.js";
 import { SpotCheckTally } from "../../domain/review/spot-check.js";
 import type { ItemKind } from "../../domain/review/versioned-item.js";
-import type { Ctx, Deps } from "../deps.js";
+import type { FactCandidate } from "../../domain/ingestion/fact-candidate.js";
+import type { ReconciliationProposal } from "../../domain/ingestion/reconciliation-proposal.js";
+import { commit, type Ctx, type Deps } from "../deps.js";
 import type { ContentAiTasks } from "../ports/content-ai.js";
 import { queueAiTask } from "./ai-dispatch.js";
 
@@ -51,4 +53,38 @@ export async function queueAiReview(
     input: { itemKind: review.reviewKind, item: review.item, pageImageRef: review.pageImageRef, facts: review.facts },
     urgency: "batch",
   });
+}
+
+/**
+ * Records a candidate's reconciliation proposal and routes it to Gate 1 by reviewer mode:
+ * the independent AI check (queued here) or the curator queue.
+ */
+export async function routeCandidateToGate1(
+  ctx: Ctx,
+  deps: Deps,
+  candidate: FactCandidate,
+  proposal: ReconciliationProposal,
+  pageImageRef: string | null,
+  queue: (t: AiTask) => void,
+): Promise<void> {
+  const route = await chooseReviewRoute(ctx, { itemKind: "fact_core", sourceDocumentId: candidate.sourceDocumentId, subject: candidate.subject });
+  candidate.recordProposal(proposal, route === "ai_review" ? "ai_review" : "curator_queue");
+  await commit(ctx, ctx.repos.content.factCandidates, candidate);
+  if (route !== "ai_review") return;
+  const facts = [];
+  if (proposal.kind !== "new_fact") {
+    const fact = await ctx.repos.content.facts.find(proposal.factId);
+    if (fact?.core) facts.push({ factId: fact.id, statement: fact.core.canonicalStatement });
+  }
+  queue(
+    await queueAiReview(ctx, deps, {
+      reviewKind: "fact_candidate",
+      itemId: candidate.id,
+      version: candidate.snapshot().history.length + 1,
+      item: { core: candidate.core, anchor: candidate.anchor, proposal },
+      pageImageRef,
+      facts,
+      sourceDocumentId: candidate.sourceDocumentId,
+    }),
+  );
 }

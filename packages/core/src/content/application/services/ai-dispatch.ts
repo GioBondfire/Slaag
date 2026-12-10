@@ -1,4 +1,6 @@
 import { actorRef, SYSTEM } from "../../../shared/kernel/actor.js";
+import { invariant } from "../../../shared/kernel/errors.js";
+import type { Provenance } from "../../domain/ingestion/provenance.js";
 import type { AiTaskKind } from "../../domain/ingestion/ai-routing-table.js";
 import { AiTask } from "../../domain/ingestion/ai-task.js";
 import { type Ctx, commit, type Deps } from "../deps.js";
@@ -69,3 +71,18 @@ export async function withAiDispatch<T>(deps: Deps, work: (ctx: Ctx, queue: (tas
 }
 
 export const SYSTEM_REF = actorRef(SYSTEM("content-pipeline"));
+
+/** Provenance of a collected task's output (AI outputs always carry where they came from). */
+export function provenanceOf(task: AiTask, at: Date): Provenance {
+  invariant(task.route !== null, "error.ai_task.no_route", { taskId: task.id });
+  return { taskKind: task.kind, route: task.route, routeRole: task.routeRole, costMicroUsd: task.costMicroUsd, at, attempt: task.attempt };
+}
+
+/**
+ * Loads an AI task for recording. Returns the task when its output should be applied, or null
+ * when there is nothing to apply (already recorded/ignored, or failed: the caller handles failures).
+ */
+export async function loadForRecording(ctx: Ctx, taskId: string): Promise<AiTask | null> {
+  const task = await ctx.repos.content.aiTasks.load(taskId);
+  return task.status === "done" ? task : null;
+}

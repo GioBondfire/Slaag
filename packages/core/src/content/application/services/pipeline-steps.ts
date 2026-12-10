@@ -5,7 +5,7 @@ import { SourcePipeline } from "../../domain/ingestion/source-pipeline.js";
 import type { FailureKind, PageVersion, PipelineStep } from "../../domain/sources/page-version.js";
 import { type Ctx, commit, type Deps } from "../deps.js";
 import { queueAiTask } from "./ai-dispatch.js";
-import { chooseReviewRoute } from "./review-routing.js";
+import { routeCandidateToGate1 } from "./review-routing.js";
 
 type Queue = (t: AiTask) => void;
 
@@ -124,9 +124,7 @@ export async function proposeMatches(ctx: Ctx, deps: Deps, pv: PageVersion, queu
   }
   if (items.every((i) => i.shortlist.length === 0)) {
     for (const c of candidates) {
-      const route = await chooseReviewRoute(ctx, { itemKind: "fact_core", sourceDocumentId: c.sourceDocumentId, subject: c.subject });
-      c.recordProposal({ kind: "new_fact", reasoning: "empty_shortlist" }, route === "ai_review" ? "ai_review" : "curator_queue");
-      await commit(ctx, r.factCandidates, c);
+      await routeCandidateToGate1(ctx, deps, c, { kind: "new_fact", reasoning: "empty_shortlist" }, pv.imageRef, queue);
     }
     pv.recordReconciliation(null, deps.clock.now());
     await commit(ctx, r.pageVersions, pv);
