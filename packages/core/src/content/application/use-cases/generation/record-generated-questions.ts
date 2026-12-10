@@ -122,6 +122,10 @@ export const recordGeneratedQuestions =
       if (task.kind === "question_generation") {
         const out = task.output as TaskOutput<"question_generation">;
         out.questions.forEach((g, i) => {
+          if (!unit.types.includes(g.type)) {
+            add(c.counts, "droppedInvalid", 1); // a type the run did not ask for
+            return;
+          }
           try {
             c.drafts.push({ key: `q${i}`, content: toQuestionContent(g, unit) });
           } catch (e) {
