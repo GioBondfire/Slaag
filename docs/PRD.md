@@ -310,8 +310,8 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-O4: Push + email **within 5 minutes** when a session is completed, with the score, weak topics and the suggested next step.
 - [ ] AC-O5: A weekly digest email is sent every Sunday evening.
 - [ ] AC-O6: The per-child dashboard shows upcoming tests and exams, readiness % per test (importance-weighted, AC-E23), weak topics and weak keywords, credits and reward goal, and a full log of planned, missed, completed and ad-hoc sessions.
-- [ ] AC-O8: Wherever a criterion says **push**, a user without the Android app (web-only, including iPhone) gets **email** instead.
 - [ ] AC-O7: The parent can mute any alert type for each channel (email/push), including portion-progress and strategy-switch alerts.
+- [ ] AC-O8: Wherever a criterion says **push**, a user without the Android app (web-only, including iPhone) gets **email** instead.
 
 ### Child Experience & Gamification
 - [ ] AC-G1: All child-facing text is in Afrikaans, at a reading level suitable for Grade 4.
