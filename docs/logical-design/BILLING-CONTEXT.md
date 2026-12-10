@@ -258,7 +258,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.6 Account erasure
 | Use case | Actor | Does |
 |---|---|---|
-| `EraseBillingData(AccountErasureDue)` | Event handler | Ends every live or paused mandate at the provider first (no further charges); cancels subscriptions (reason: account deleted); deletes personal data (cancellation free text); **keeps charges and refunds**, linked to a pseudonymous ID, for the financial-records retention period (O-B8) |
+| `EraseBillingData(AccountErasureDue)` | Event handler | Ends every live or paused mandate at the provider first (no further charges); cancels subscriptions (reason: account deleted); removes personal data (cancellation free text) and replaces identifiers with the account's **pseudonymous ID**; keeps the pseudonymised billing account, subscriptions, charges and refunds for **5 years** (PRD AC-A17), then deletes them. Ring-fenced to the brand being deleted. A mandate that can't be ended after retries is flagged to staff |
 
 ### 6.7 Queries
 | Query | Used by | Returns |
