@@ -169,9 +169,19 @@ export class PageVersion extends AggregateRoot<PageVersionState> {
     this.state.state = to;
   }
 
-  markRendered(imageRef: string): void {
+  markRendered(imageRef: string, at: Date): void {
     this.advance("registered", "rendered");
     this.state.imageRef = imageRef;
+    this.raise(contentEvent("PageVersionRendered", at, { pageVersionId: this.id, sourceDocumentId: this.sourceDocumentId }));
+  }
+
+  /** Re-extraction (e.g. a better prompt): back to Read, through the same reconciliation path. */
+  restartExtraction(): void {
+    invariant(["extracted", "reconciled", "in_review", "resolved"].includes(this.state.state), "error.page_version.cannot_reextract", {
+      state: this.state.state,
+    });
+    this.state.state = "read";
+    this.state.candidateIds = [];
   }
 
   startStep(step: Exclude<PipelineStep, "render">): void {

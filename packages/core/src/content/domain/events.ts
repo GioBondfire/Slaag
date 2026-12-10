@@ -10,6 +10,7 @@ import type { ItemKind } from "./review/versioned-item.js";
  */
 export interface ContentEventPayloads {
   UploadRegistered: { uploadId: string; sourceDocumentId: string };
+  PageVersionRendered: { pageVersionId: string; sourceDocumentId: string };
   PageVersionRead: { pageVersionId: string; sourceDocumentId: string; readable: boolean };
   PageFlaggedForRephoto: { pageVersionId: string; sourceDocumentId: string; reasons: string[] };
   PageVersionSuperseded: { oldPageVersionId: string; newPageVersionId: string; sourceDocumentId: string };

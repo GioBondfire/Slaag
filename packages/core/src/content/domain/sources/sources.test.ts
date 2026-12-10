@@ -33,7 +33,7 @@ describe("PageVersion pipeline", () => {
   it("advances forward only", () => {
     const p = pv();
     expect(() => p.startStep("extract")).toThrow(InvariantViolation);
-    p.markRendered("img");
+    p.markRendered("img", T0);
     p.startStep("read");
     p.recordReading({ transcription: { blocks: [] }, printedPageNumber: 12, quality: { legibility: 0.9, issues: [] } }, prov, T0);
     expect(p.pipelineState).toBe("read");
@@ -46,7 +46,7 @@ describe("PageVersion pipeline", () => {
 
   it("flags poor pages for re-photographing", () => {
     const p = pv();
-    p.markRendered("img");
+    p.markRendered("img", T0);
     p.startStep("read");
     const q = p.recordReading({ transcription: { blocks: [] }, printedPageNumber: 3, quality: { legibility: 0.9, issues: [{ kind: "blur", severe: true }] } }, prov, T0);
     expect(q).toEqual({ readable: false, reasons: ["blur"] });
@@ -55,7 +55,7 @@ describe("PageVersion pipeline", () => {
 
   it("a failed step can be prepared for retry from where it started", () => {
     const p = pv();
-    p.markRendered("img");
+    p.markRendered("img", T0);
     p.startStep("read");
     p.fail("read", "invalid_schema", "charged_ai", T0);
     expect(p.prepareRetry()).toBe("read");

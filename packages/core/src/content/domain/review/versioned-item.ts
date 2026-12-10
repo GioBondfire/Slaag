@@ -2,7 +2,7 @@ import type { ActorRef } from "../../../shared/kernel/actor.js";
 import { invariant } from "../../../shared/kernel/errors.js";
 import type { EditImpact } from "./edit-impact.js";
 import type { Hold, HoldReason, Retirement } from "./hold.js";
-import type { ApprovalKind, Version } from "./version.js";
+import type { ApprovalKind, ReviewQueueName, Version } from "./version.js";
 
 /** The kinds of versioned items Review & Versioning serves. */
 export type ItemKind = "fact_core" | "anchor" | "link_set" | "question" | "exhibit_alternative";
@@ -103,11 +103,22 @@ export class VersionedItem<T> {
   }
 
   /** Draft → InReview: the draft enters the queue its review policy chooses. */
-  submit(number: number, by: ActorRef, at: Date): void {
+  submit(number: number, by: ActorRef, at: Date, queue: ReviewQueueName = "curator_queue"): void {
     const v = this.version(number);
-    invariant(v.state === "draft", "error.version_not_draft", { version: number, state: v.state });
+    invariant(v.state === "draft" || v.state === "in_review", "error.version_not_open", { version: number, state: v.state });
+    const from = v.state;
     v.state = "in_review";
-    this.log(at, by, number, "draft", "in_review");
+    v.queue = queue;
+    this.log(at, by, number, from, "in_review", queue);
+  }
+
+  /** Moves an in-review version to another queue (e.g. doubted by the AI reviewer → curator queue). */
+  requeue(number: number, queue: ReviewQueueName, by: ActorRef, at: Date, doubts?: string[]): void {
+    const v = this.version(number);
+    invariant(v.state === "in_review", "error.version_not_in_review", { version: number });
+    v.queue = queue;
+    if (doubts) v.doubts = doubts;
+    this.log(at, by, number, "in_review", "in_review", queue);
   }
 
   /**
@@ -155,12 +166,6 @@ export class VersionedItem<T> {
     v.reviewedAt = at;
     v.rejectionReason = reason;
     this.log(at, by, number, from, "rejected", reason);
-  }
-
-  /** Records the AI reviewer's doubts on an open version (it stays in the curator queue). */
-  markDoubted(number: number, reasons: string[]): void {
-    const v = this.version(number);
-    v.doubts = reasons;
   }
 
   /** Adds a hold; returns false if a hold with that reason is already present. */

@@ -2,6 +2,9 @@ import type { ActorRef } from "../../../shared/kernel/actor.js";
 import type { EditImpact } from "./edit-impact.js";
 
 /** Draft → InReview → Approved → Superseded, or Rejected. */
+/** Where an in-review version waits. */
+export type ReviewQueueName = "ai_review" | "curator_queue" | "review_batch";
+
 export type VersionState = "draft" | "in_review" | "approved" | "superseded" | "rejected";
 
 /** How an approved version got approved, for history and spot-check sampling. */
@@ -28,4 +31,6 @@ export interface Version<T> {
   rejectionReason?: string;
   /** Reasons the AI reviewer doubted this version (shown in the curator queue). */
   doubts?: string[];
+  /** Which queue the review policy chose when the version was submitted. */
+  queue?: ReviewQueueName;
 }

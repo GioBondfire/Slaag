@@ -4,7 +4,7 @@ import type { MicroUsd } from "../../../shared/kernel/money.js";
 import type { AiTaskKind } from "./ai-routing-table.js";
 import type { AiRoute } from "./provenance.js";
 
-export type AiTaskStatus = "submitted" | "done" | "failed" | "recorded" | "ignored";
+export type AiTaskStatus = "queued" | "submitted" | "done" | "failed" | "recorded" | "ignored";
 
 export interface AiTaskState {
   /** Deterministic: `${kind}:${subjectKey}:${attempt}`, so recording is idempotent per attempt. */
@@ -13,7 +13,9 @@ export interface AiTaskState {
   /** What the task is about (page version, generation unit, item…) as plain IDs. */
   subject: Record<string, string>;
   attempt: number;
-  /** Task input carried to the recording step (e.g. pending drafts between generation checks). */
+  /** The task input sent to ContentAI. */
+  input: unknown;
+  /** Extra data carried to the recording step (e.g. pending drafts between generation checks). */
   context: unknown;
   urgency: "batch" | "real_time";
   route: AiRoute | null;
@@ -37,23 +39,31 @@ export class AiTask extends AggregateRoot<AiTaskState> {
     return `${kind}:${subjectKey}:${attempt}`;
   }
   static submit(
-    s: Pick<AiTaskState, "kind" | "subject" | "attempt" | "context" | "urgency"> & { subjectKey: string; routeRole?: "champion" | "shadow"; championTaskId?: string },
+    s: Pick<AiTaskState, "kind" | "subject" | "attempt" | "input" | "context" | "urgency"> & {
+      subjectKey: string;
+      routeRole?: "champion" | "shadow";
+      championTaskId?: string;
+      route?: AiRoute;
+      /** Explicit ID (shadow tasks use the ID the adapter gave them). */
+      id?: string;
+    },
     at: Date,
   ): AiTask {
     const role = s.routeRole ?? "champion";
-    const id = AiTask.taskId(s.kind, s.subjectKey, s.attempt) + (role === "shadow" ? "#shadow" : "");
+    const id = s.id ?? AiTask.taskId(s.kind, s.subjectKey, s.attempt) + (role === "shadow" ? "#shadow" : "");
     return new AiTask(
       {
         id,
         kind: s.kind,
         subject: s.subject,
         attempt: s.attempt,
+        input: s.input,
         context: s.context,
         urgency: s.urgency,
-        route: null,
+        route: s.route ?? null,
         routeRole: role,
         championTaskId: s.championTaskId ?? null,
-        status: "submitted",
+        status: role === "shadow" ? "submitted" : "queued",
         output: null,
         failure: null,
         costMicroUsd: 0,
@@ -72,6 +82,9 @@ export class AiTask extends AggregateRoot<AiTaskState> {
   }
   get attempt() {
     return this.state.attempt;
+  }
+  get input() {
+    return this.state.input;
   }
   get context() {
     return this.state.context;
@@ -98,13 +111,20 @@ export class AiTask extends AggregateRoot<AiTaskState> {
     return this.state.urgency;
   }
 
-  setRoute(route: AiRoute): void {
+  get championTaskId() {
+    return this.state.championTaskId;
+  }
+
+  /** Handed to ContentAI (after the transaction that queued it committed). */
+  markSubmitted(route: AiRoute): void {
+    if (this.state.status !== "queued") return;
+    this.state.status = "submitted";
     this.state.route = route;
   }
 
   /** Stores a collected result. Ignored (returns false) if the task already has an outcome. */
   complete(output: unknown, route: AiRoute, cost: MicroUsd, at: Date): boolean {
-    if (this.state.status !== "submitted") return false;
+    if (this.state.status !== "submitted" && this.state.status !== "queued") return false;
     this.state.status = "done";
     this.state.output = output;
     this.state.route = route;
@@ -114,7 +134,7 @@ export class AiTask extends AggregateRoot<AiTaskState> {
   }
 
   fail(reason: string, kind: "transient_ai" | "charged_ai", cost: MicroUsd, at: Date, providerMessage?: string): boolean {
-    if (this.state.status !== "submitted") return false;
+    if (this.state.status !== "submitted" && this.state.status !== "queued") return false;
     this.state.status = "failed";
     this.state.failure = { reason, kind, ...(providerMessage ? { providerMessage } : {}) };
     this.state.costMicroUsd = cost;

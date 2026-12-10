@@ -3,7 +3,7 @@ import { AggregateRoot } from "../../../shared/kernel/aggregate.js";
 import { contentEvent } from "../events.js";
 import type { EditImpact } from "./edit-impact.js";
 import type { HoldReason } from "./hold.js";
-import type { ApprovalKind, Version } from "./version.js";
+import type { ApprovalKind, ReviewQueueName, Version } from "./version.js";
 import { type ItemKind, VersionedItem, type VersionedItemState } from "./versioned-item.js";
 
 /**
@@ -32,8 +32,12 @@ export abstract class VersionedAggregate<T, S extends { id: string; item: Versio
     return this.item.propose(content, by, at, extra);
   }
 
-  submit(number: number, by: ActorRef, at: Date): void {
-    this.item.submit(number, by, at);
+  submit(number: number, by: ActorRef, at: Date, queue: ReviewQueueName = "curator_queue"): void {
+    this.item.submit(number, by, at, queue);
+  }
+
+  requeue(number: number, queue: ReviewQueueName, by: ActorRef, at: Date, doubts?: string[]): void {
+    this.item.requeue(number, queue, by, at, doubts);
   }
 
   approve(number: number, by: ActorRef, at: Date, options: { approval: ApprovalKind; edits?: T; editImpact?: EditImpact }): Version<T> {
