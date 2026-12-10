@@ -127,7 +127,7 @@ content/
 │   ├── ports/
 │   │   ├── content-ai.ts                     ← submit(task, urgency) / collect(); task kinds
 │   │   ├── source-repository.ts              ← fetch(fileId, revision)
-│   │   ├── media-store.ts                    ← put, urlFor(ref, audience)
+│   │   ├── media-store.ts                    ← putPrivate, signedStaffUrl, publish / unpublish, publicUrl (R16)
 │   │   ├── repositories.ts                   ← WRITE side: one interface per aggregate (load, save with
 │   │   │                                       optimistic version check, nextId); domain types only
 │   │   ├── read-models.ts                    ← READ side: one read port per query service, returning flat,

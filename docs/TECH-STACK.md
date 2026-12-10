@@ -219,11 +219,11 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### User-facing images & content files
-- **Choice:** Cloudflare R2 (S3-compatible API) for images and content files the apps display (diagram-labelling images, textbook page crops, mascots, brand assets), delivered through the Cloudflare CDN.
+- **Choice:** Cloudflare R2 (S3-compatible API) for images and content files the apps display (open exhibits such as diagram-labelling images, mascots, brand assets), delivered through the Cloudflare CDN. Textbook page photos, uploads and crops from closed sources are kept in a separate **private** bucket that is never on the CDN; staff open them through short-lived signed links (about 10 minutes) issued after a role check (Content design review R16, 2026-12-10).
 - **Category:** Buy
 - **Why:** No egress fees; CDN edge locations in South Africa give children fast image loads despite the EU-hosted backend; caching helps the < 5 MB per session budget (K4).
 - **Preference:** specified by the user
-- **Notes:** access through the S3 SDK behind a storage abstraction; content-hashed file names so CDN caches never serve stale images; consider an EU jurisdiction bucket. Images hold textbook content, not learner data.
+- **Notes:** access through the S3 SDK behind a storage abstraction; content-hashed file names so CDN caches never serve stale images; when an open exhibit is hidden, retired or its source becomes closed, its file is deleted from the public bucket and purged from the CDN; consider an EU jurisdiction bucket. Images hold textbook content, not learner data.
 - **Status:** decided
 
 #### Backups
