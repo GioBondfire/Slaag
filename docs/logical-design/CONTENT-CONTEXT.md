@@ -150,7 +150,27 @@ VersionedItem<T>
 | `ReconciliationOrder` | Shortlist (the existing facts a new candidate is compared with): the superseded page version's anchors first, then facts in the same language and subject mapped to the **same CAPS subtopic**, trimmed by key-term text search when large. **For a page not yet placed:** facts anchored in the same textbook within 5 pages either side, plus facts in the same grade and subject sharing a key term, **at most 50**. **Candidates still waiting in Gate 1** are always included (R12) | Ingestion |
 | `RetryPolicy` | Which failures retry automatically (free steps; transient AI failures) and which wait for a curator; when a source pauses | Ingestion |
 
-### 4.4 Domain events
+### 4.4 Question types for early access (design review R23)
+
+The one authoritative list. *Code* = marked entirely by code, reviewed at Gate 2 by the 10% sample (AC-C18); *AI grader* = written, marked per rubric key point, every question reviewed by a curator.
+
+| Type | Rubric variant | Marked by | Gate 2 |
+|---|---|---|---|
+| Multiple choice | `choice` | Code | 10% sample |
+| True / false | `trueFalse` | Code | 10% sample |
+| True / false with correction | `trueFalse` + `correction` key points | Code for true/false, AI grader for the correction | Every question |
+| Fill in the blank / fill in the keyword | `blank` (spelling tolerant; undecided → *close*, AC-E12) | Code | 10% sample |
+| Put steps in order | `ordering` (partial credit for the longest run in order) | Code | 10% sample |
+| Match term to definition | `matching` (partial credit per correct pair) | Code | 10% sample |
+| Name the missing step | key points | AI grader | Every question |
+| Define the term | key points | AI grader | Every question |
+| Short "why" (cause and effect) | key points | AI grader | Every question |
+| Multi-fact paragraph question | key points | AI grader | Every question |
+| Label the diagram | — | **Deferred** (D3) | — |
+
+**Rubric facts:** every key point's `factIds` must be among the question's own facts; checked in `RecordGeneratedQuestions` and on every edit.
+
+### 4.5 Domain events
 
 | Event | Payload (in short) | Consumed by |
 |---|---|---|
@@ -281,8 +301,8 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 |---|---|---|
 | `EditAnchor` | Curator | Importance, region, CAPS override (light review) |
 | `ApproveAnchor` | Curator | Light review approval |
-| `EditFactLinks` | Curator | Opens the link-set draft |
-| `ApproveFactLinks` | Curator | Light review approval with `EditImpact` (e.g. a *part of* change is material for ordering questions) |
+| `EditFactLinks` | Curator | Opens the link-set draft; a change that would create a loop of *elaborates* or *part of* links is refused with a message (R23) |
+| `ApproveFactLinks` | Curator | Light review approval with `EditImpact` (e.g. a *part of* change is material for ordering questions). After a merge or split, *part of* positions are renumbered: a merged step takes the earliest position it replaces; split steps take consecutive positions where the original was and later steps move down; the curator confirms the order here (R23) |
 
 ### 6.9 Question generation
 | Use case | Actor | Does |
@@ -531,6 +551,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R20 | Shared Unit of Work can leak ownership and commit partial failures | Context-scoped Unit of Work (Content's repositories, outbox, job queue only); only Ok commits; jobs and events in the same transaction; no outside calls inside a transaction (R2 upload before, AI, CDN and email after commit as jobs); failure-injection tests on real PostgreSQL (CONTENT-MODULE-STRUCTURE.md › shared) |
 | R21 | Dependency indexes and bounded reads | Link tables question version → fact / anchor (pinned versions) / exhibit, indexed both ways; live anchors store first and last page; index nodes store their tree path; aggregates load live version + open draft only, history read by history queries; catalogue rebuilt one textbook per transaction; limits: shortlist 50, generation run 200 facts, fan-out batches of 500 |
 | R22 | Index corrections and standards imports need stable references | Neighbouring index nodes may share one boundary page, split by heading position; node IDs survive rename and move, splits and merges are recorded and followed by scope resolution, deletes resolve to *not available yet*; the first standard document creates the tree, later ones add text or propose nodes, re-imports are no-ops, a new edition is a separate standard; one language per fact, enforced on merge, match, combine and anchoring |
+| R23 | Supported mechanics and link contracts | One question-type table (§4.4): what is generated, how it is marked and how it is reviewed; match term to definition joins the sample-reviewed types (PRD AC-C18); loops of *elaborates* or *part of* links are refused; *part of* positions renumbered after merge and split; rubric key-point facts must be the question's own facts |
 
 ### Still open
 | # | Open point | Suggested direction |
