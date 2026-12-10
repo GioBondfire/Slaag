@@ -7,3 +7,5 @@ export { DEFAULT_TYPICAL_USAGE, type ModelPrice, type PriceTable, Pricing } from
 export type { ProviderAdapter, ProviderJob, ProviderResult, Usage } from "./outbound/content-ai/provider-adapter.js";
 export { type RouteSource, RoutingContentAI, routingTableRouteSource } from "./outbound/content-ai/routing-content-ai.js";
 export { TASK_SCHEMAS, validateTaskOutput } from "./outbound/content-ai/task-schemas/index.js";
+export { contentRepositories } from "./outbound/drizzle-repositories/index.js";
+export { drizzleCatalogueProjection } from "./outbound/drizzle-repositories/catalogue-projection.js";

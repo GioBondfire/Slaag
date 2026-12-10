@@ -1,4 +1,5 @@
 import { contentSchema as c } from "@slaag/db";
+import { asc } from "@slaag/db/orm";
 import type { ItemKind, VersionedItemState } from "../../../domain/review/versioned-item.js";
 import type { Version } from "../../../domain/review/version.js";
 import { actorRefOf, actorText, and, compact, eq } from "./support.js";
@@ -25,13 +26,14 @@ export function versionMetaRow<T>(v: Version<T>): Row {
 }
 
 export function versionFromRow<T>(r: Row, content: T): Version<T> {
-  return compact({
+  return {
     number: r.number as number,
     state: r.state as Version<T>["state"],
     content,
     basedOn: (r.basedOn as number | null) ?? null,
     createdBy: actorRefOf(r.createdBy as string),
     createdAt: r.createdAt as Date,
+    ...compact({
     feedback: r.feedback as string | undefined,
     reviewedBy: r.reviewedBy ? actorRefOf(r.reviewedBy as string) : undefined,
     reviewedAt: r.reviewedAt as Date | undefined,
@@ -40,7 +42,8 @@ export function versionFromRow<T>(r: Row, content: T): Version<T> {
     rejectionReason: r.rejectionReason as string | undefined,
     doubts: r.doubts as string[] | undefined,
     queue: r.queue as Version<T>["queue"],
-  }) as Version<T>;
+    }),
+  } as Version<T>;
 }
 
 export const retirementRow = (item: VersionedItemState<unknown>): Row => ({
@@ -63,7 +66,7 @@ export function itemChildren(kind: ItemKind) {
       name: "transitions",
       table: c.transitionLog,
       whereParent: (id: string) => and(eq(c.transitionLog.itemKind, kind), eq(c.transitionLog.itemId, id)),
-      orderBy: c.transitionLog.seq,
+      orderBy: asc(c.transitionLog.seq),
       toRows: (s: { id: string; item: VersionedItemState<unknown> }) =>
         s.item.transitions.map((t, seq) => ({ itemKind: kind, itemId: s.id, seq, at: t.at, by: actorText(t.by), version: t.version, from: t.from, to: t.to, reason: t.reason ?? null })),
     },
@@ -79,7 +82,7 @@ export function itemFromRows<T>(root: Row, versions: Version<T>[], children: Rec
     ),
     retired: root.retiredAt ? { retiredAt: root.retiredAt as Date, retiredBy: actorRefOf(root.retiredBy as string), reason: root.retiredReason as string } : null,
     transitions: (children.transitions as Row[]).map((t) =>
-      compact({ at: t.at as Date, by: actorRefOf(t.by as string), version: (t.version as number | null) ?? null, from: t.from as string, to: t.to as string, reason: t.reason as string | undefined }),
+      ({ at: t.at as Date, by: actorRefOf(t.by as string), version: (t.version as number | null) ?? null, from: t.from as string, to: t.to as string, ...compact({ reason: t.reason as string | undefined }) }),
     ),
   };
 }

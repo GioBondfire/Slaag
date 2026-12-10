@@ -1,4 +1,4 @@
-import { and, eq, type SQL, sql } from "@slaag/db/orm";
+import { and as andOrUndefined, eq, type SQL, sql } from "@slaag/db/orm";
 import type { PgColumn, PgTable } from "@slaag/db/orm-pg";
 import type { Db } from "../../../../shared/adapters/drizzle/types.js";
 import type { ActorRef } from "../../../../shared/kernel/actor.js";
@@ -16,6 +16,24 @@ export const opt = <T, R>(v: T | null | undefined, f: (v: T) => R): R | null => 
 /** Removes undefined-valued keys (optional properties stay absent, as in the domain state). */
 export function compact<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null)) as T;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+
+/**
+ * JSONB values come back with dates as ISO strings. Revives them (only inside JSON values: objects
+ * and arrays of objects), so AI records and snapshots round-trip with Date fields intact.
+ */
+export function reviveJson(v: unknown): unknown {
+  if (typeof v === "string") return ISO_DATE.test(v) ? new Date(v) : v;
+  if (Array.isArray(v)) return v.map(reviveJson);
+  if (v && typeof v === "object" && !(v instanceof Date)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, reviveJson(x)]));
+  return v;
+}
+function reviveRow(row: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(row).map(([k, v]) => [k, v && typeof v === "object" && !(v instanceof Date) && !(Array.isArray(v) && v.every((x) => typeof x !== "object")) ? reviveJson(v) : v]),
+  );
 }
 
 interface Persistable<S> {
@@ -85,9 +103,9 @@ export function rootRepository<S, A extends Persistable<S>>(spec: {
     const children: Record<string, unknown[]> = {};
     for (const c of spec.children ?? []) {
       const q = db.select().from(c.table).where(c.whereParent(id));
-      children[c.name] = await (c.orderBy ? q.orderBy(c.orderBy) : q);
+      children[c.name] = ((await (c.orderBy ? q.orderBy(c.orderBy) : q)) as Record<string, unknown>[]).map(reviveRow);
     }
-    return spec.restore(spec.fromRow(row, children), row.revision as number);
+    return spec.restore(spec.fromRow(reviveRow(row), children), row.revision as number);
   }
   const find = async (id: string) => {
     const [row] = await db.select().from(spec.table).where(spec.whereId(id)).limit(1);
@@ -118,4 +136,7 @@ export function rootRepository<S, A extends Persistable<S>>(spec: {
   };
 }
 
-export { and, eq, sql };
+/** `and` of at least one condition (never undefined). */
+export const and = (...conds: (SQL | undefined)[]): SQL => andOrUndefined(...conds) as SQL;
+
+export { eq, sql };
