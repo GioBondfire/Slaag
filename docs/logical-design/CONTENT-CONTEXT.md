@@ -93,7 +93,7 @@ VersionedItem<T>
 | **StandardNode** | `StandardNodeId`, stable, language-independent | Standard, level, parent; title, description and content items **per language**; optional metadata (teaching time, assessment weighting) | Created by confirming standard node candidates; a later language's document is matched to existing nodes and adds its text; content items extracted where the document lists them |
 | **Exhibit** | `ExhibitId` | Source page version + region, **type** (diagram, table, chart/graph, map, photo, illustration, timeline, other), caption, linked fact IDs, open alternatives (uploaded files, versioned and reviewed) | Learner-visible only if its source is open or it has an approved open alternative |
 | **BrandContentLicence** | (brand, source) | Brand, source document or standard | Catalogue and enrolment lists show only licensed sources per brand |
-| **IndexTree** | One per source document | Nodes term > topic > subtopic with page ranges; CAPS mapping per node; proposal, confirmation and correction history | Page ranges of sibling nodes don't overlap; confirmed by a person before placement runs; each correction re-runs placement |
+| **IndexTree** | One per source document | Nodes term > topic > subtopic with page ranges; CAPS mapping per node; proposal, confirmation and correction history; a **revision number** that increases with each confirmation or correction (R9) | Page ranges of sibling nodes don't overlap; confirmed by a person before placement runs; each correction re-runs placement |
 | **Upload** | `UploadId` | Source file ID + revision, tags (grade, source document, optional section and page ranges), uploader | Idempotent on (source file ID, revision) |
 | **Page** | (source document, edition label, printed page number) | Its page versions; the current one; uploads without an edition label belong to the main edition | At most one current page version. The **latest attempt** and the **current version** are separate: a newer version becomes current (superseding the old one) only once it has passed the quality check and been extracted; a version flagged for re-photographing never supersedes (R8) |
 | **PageVersion** | `PageVersionId` | Rendered image, transcription with layout blocks (headings, margin boxes, captions, diagram regions), quality result, index placement, **pipeline state**, AI provenance | Advances only forward through the pipeline states (or to Failed / FlaggedForRephoto / Superseded); results for a superseded version are ignored |
@@ -180,13 +180,13 @@ Events leave through the transactional outbox ([ARCHITECTURE.md › Data & Consi
 
 **PageVersion pipeline**
 ```
-Registered → Rendered → Reading → Read ─┬→ Placed → Extracting → Extracted → Reconciled → InReview → Resolved
+Registered → Rendered → Reading → Read ─┬→ Extracting → Extracted → Reconciled → InReview → Resolved
                                         └→ FlaggedForRephoto
 any step → Failed (automatic retry only for free steps and transient AI failures; otherwise manual)
 newer version of the same page → Superseded
 repeated failures in one source → that source's pipeline Paused until a curator resumes it
 ```
-`Placed` may be reached later than `Extracted` when the index tree is confirmed after upload; placement doesn't block extraction or review.
+**Placement is not a pipeline step** (R9). Each page version has a separate **placement status**: *not placed*, *placed against index-tree revision n*, or *needs a curator*. It doesn't block extraction or review.
 
 **Version (any versioned item)**
 ```
@@ -241,8 +241,8 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.4 Placement
 | Use case | Actor | Does |
 |---|---|---|
-| `PlacePages` | Event (`IndexTreeConfirmed` / `Corrected`) | Places all read page versions and their anchors; auto-approved anchor versions; unclear cases to the "unplaced" queue |
-| `PlaceAnchorManually` | Curator | Resolves an unplaced page or anchor |
+| `PlacePages` | Event (`IndexTreeConfirmed` / `Corrected`) **and** after `ClaimPage` when the tree is already confirmed | Places page versions and their anchors against the **current tree revision**; auto-approved anchor versions; unclear cases to the "unplaced" queue. A result calculated against an older tree revision is discarded. A curator's manual placement is **locked**: automatic placement never overrides it, and a tree correction that conflicts with it sends the page back to the curator's queue (R9) |
+| `PlaceAnchorManually` | Curator | Resolves an unplaced page or anchor; the placement is locked |
 
 ### 6.5 Extraction and reconciliation
 | Use case | Actor | Does |
@@ -507,6 +507,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R6 | A minor merge can't keep questions live as designed | Questions are re-pointed **inside** `MergeFacts`/`SplitFact` as new question versions (minor: approval carried over; material: Gate 2, held). Splits map questions and rubric key points by their anchors; unmappable cases are material. Prep maps late answers forward through `lineage` (following chains), applies each lineage event once by event ID, and treats a missing estimate as unpractised when taking the lower. Tests: minor merge stays live, split across two facts, late answer after merge then split, replayed `FactsMerged` |
 | R7 | Regeneration retirement too broad; can miss completion | Each run records its replacement set; every approve **or reject** of a run's draft re-checks retirement in the same transaction; an old question is retired only when written from the run's anchors, every fact has a **live** replacement from the same textbook's anchors, and the run's drafts for them are decided; all rejected → old stay, run "no replacement"; no overlapping regenerate runs. Tests: approve then last reject, all rejected, multi-fact, held replacement, overlapping run |
 | R8 | A page gets its number before Slaag knows it | Splitting the PDF creates page versions identified by upload, position and spread side only; `ClaimPage` attaches them to a page once the number is read (or entered by a curator); unclear numbers and duplicates go to the work queue; concurrent claims ordered by a constraint. A new version becomes current only after passing quality and extraction; a blurry one never supersedes. Tests: blurry replacement, unreadable number, two uploads of page 60, duplicate page in one PDF |
+| R9 | Placement doesn't fit the forward-only pipeline | Placement removed from the pipeline sequence; separate placement status per page version keyed to an index-tree revision; runs after `ClaimPage` and on every tree confirmation or correction; stale results discarded; manual placements locked. Tests: page uploaded after confirmation, old job after a newer correction, correction conflicting with a manual placement |
 
 ### Still open
 | # | Open point | Suggested direction |
