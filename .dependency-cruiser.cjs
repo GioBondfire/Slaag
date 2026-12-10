@@ -64,7 +64,8 @@ module.exports = {
     {
       name: "no-circular",
       severity: "warn",
-      from: {},
+      // TanStack Router's generated route tree and router.tsx refer to each other by design.
+      from: { pathNot: "routeTree\\.gen\\.ts$" },
       to: { circular: true },
     },
   ],

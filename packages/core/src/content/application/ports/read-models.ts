@@ -1,3 +1,5 @@
+import type { GenerationOptions } from "../../domain/questions/generation-run.js";
+import type { FactSelection } from "../../domain/questions/fact-selection.js";
 import type { MicroUsd } from "../../../shared/kernel/money.js";
 import type { AiTaskKind } from "../../domain/ingestion/ai-routing-table.js";
 import type { AiRoute } from "../../domain/ingestion/provenance.js";
@@ -95,8 +97,8 @@ export interface RunLogRow {
   startedAt: Date;
   completedAt: Date | null;
   mode: string;
-  selection: unknown;
-  options: unknown;
+  selection: FactSelection;
+  options: GenerationOptions;
   perSource: Record<string, { created: number; droppedDuplicate: number; droppedInvalid: number; droppedModelAnswer: number }>;
   routes: string[];
   costMicroUsd: MicroUsd;
