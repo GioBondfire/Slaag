@@ -1,0 +1,77 @@
+/**
+ * The dependency rule (ARCHITECTURE.md › Layer Map; CONTENT-MODULE-STRUCTURE.md › Rules):
+ * domain imports nothing outside domain (plus the catalogue contract and the shared kernel/ports);
+ * application imports domain; adapters import application and domain. Only content/public (and the
+ * composition entry content/index.ts) is visible outside the context.
+ */
+const CONTENT = "^packages/core/src/content/";
+module.exports = {
+  forbidden: [
+    {
+      name: "domain-is-pure",
+      severity: "error",
+      comment: "Domain (ring 1) may import only domain, the catalogue contract, the shared kernel and ports, and zod.",
+      from: { path: `${CONTENT}domain/` },
+      to: {
+        pathNot: [
+          `${CONTENT}domain/`,
+          `${CONTENT}public/catalogue-contract/`,
+          "^packages/core/src/shared/(kernel|ports)/",
+          "^packages/core/src/shared/adapters/fakes/", // test files only (see test-only rule)
+          `${CONTENT}test-support/`,
+          "node_modules/zod",
+          "node_modules/vitest",
+          "node_modules/@vitest",
+        ],
+      },
+    },
+    {
+      name: "catalogue-contract-is-pure",
+      severity: "error",
+      from: { path: `${CONTENT}public/catalogue-contract/` },
+      to: { path: [`${CONTENT}(application|adapters)/`, "^packages/db/"] },
+    },
+    {
+      name: "application-does-not-import-adapters",
+      severity: "error",
+      comment: "Application (ring 2) never imports an adapter or the database package.",
+      from: { path: `${CONTENT}application/`, pathNot: "\\.test\\.ts$" },
+      to: { path: [`${CONTENT}adapters/`, "^packages/db/", "node_modules/drizzle-orm", "node_modules/pg-boss"] },
+    },
+    {
+      name: "shared-depends-on-no-context",
+      severity: "error",
+      from: { path: "^packages/core/src/shared/" },
+      to: { path: CONTENT },
+    },
+    {
+      name: "only-public-content-outside-the-context",
+      severity: "error",
+      comment: "Outside packages/core/src/content, import only content/index.ts, content/public/ or content/adapters/index.ts (composition roots).",
+      from: { pathNot: [CONTENT] },
+      to: {
+        path: CONTENT,
+        pathNot: [`${CONTENT}index\\.ts$`, `${CONTENT}public/`, `${CONTENT}adapters/index\\.ts$`, `${CONTENT}adapters/outbound/fakes/index\\.ts$`],
+      },
+    },
+    {
+      name: "fakes-only-in-tests",
+      severity: "error",
+      comment: "Production code never imports test fakes or test support.",
+      from: { pathNot: ["\\.test\\.ts$", "/fakes/", "/test-support/", "\\.contract\\.ts$"] },
+      to: { path: ["/adapters/fakes/", "/outbound/fakes/", "/test-support/"] },
+    },
+    {
+      name: "no-circular",
+      severity: "warn",
+      from: {},
+      to: { circular: true },
+    },
+  ],
+  options: {
+    doNotFollow: { path: "node_modules" },
+    tsPreCompilationDeps: true,
+    exclude: { path: ["node_modules", "\\.d\\.ts$", "dist", "\\.output"] },
+    tsConfig: { fileName: "tsconfig.depcruise.json" },
+  },
+};

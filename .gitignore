@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.output/
+.vinxi/
+.tanstack/
+*.log
+.env
+.env.*
+!.env.example
+coverage/
+.tmp/

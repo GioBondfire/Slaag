@@ -1,0 +1,23 @@
+{
+  "name": "slaag",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r --parallel typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint:deps": "depcruise packages apps --config .dependency-cruiser.cjs",
+    "check": "pnpm typecheck && pnpm lint:deps && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "dependency-cruiser": "^18.9.1",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
