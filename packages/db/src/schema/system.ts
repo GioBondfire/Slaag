@@ -1,0 +1,38 @@
+import { sql } from "drizzle-orm";
+import { bigint, bigserial, index, integer, jsonb, pgSchema, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+
+/** Cross-cutting technical tables that belong to no business context (ARCHITECTURE.md › data). */
+export const system = pgSchema("system");
+
+/** Transactional outbox: written in the same transaction as the change, relayed at least once. */
+export const outbox = system.table(
+  "outbox",
+  {
+    id: bigserial("id", { mode: "bigint" }).primaryKey(),
+    /** Event ID handed to handlers (idempotency key). */
+    eventId: text("event_id").notNull().unique(),
+    context: text("context").notNull(),
+    type: text("type").notNull(),
+    payload: jsonb("payload").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    relayedAt: timestamp("relayed_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+  },
+  (t) => [index("outbox_unrelayed_idx").on(t.id).where(sql`relayed_at is null`)],
+);
+
+/** Usage-limit counters per (subject, limit, window); conditional increment (invariant 15). */
+export const usageLimits = system.table(
+  "usage_limits",
+  {
+    subjectType: text("subject_type").notNull(),
+    subjectId: text("subject_id").notNull(),
+    limitKey: text("limit_key").notNull(),
+    window: text("window").notNull(),
+    used: bigint("used", { mode: "number" }).notNull().default(0),
+    limit: bigint("limit", { mode: "number" }).notNull(),
+    flaggedAt: timestamp("flagged_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.subjectType, t.subjectId, t.limitKey, t.window] })],
+);
