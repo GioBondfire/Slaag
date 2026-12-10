@@ -258,7 +258,8 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 
 ### Test/Exam Planner
 - [ ] AC-P1: The parent or the child can add a test or exam with a type, subject, date and scope.
-- [ ] AC-P2: Scope can be set by selecting from the textbook's content tree **or** by entering page ranges.
+- [ ] AC-P2: Scope can be set by selecting from the textbook's content tree (offered first) **or** by entering page ranges. Entered pages are shown with the topics they cover (e.g. "Bladsye 56–61: Eenheid 2 · Rotasie: dag en nag"), so a family whose book numbers pages differently can switch to choosing topics.
+- [ ] AC-P13: A test keeps its scope **as chosen** (topics or pages) and is re-resolved to facts **at the start of each session**: newly approved facts join, retired facts drop out, merged or split facts carry mastery over, and changes never take effect during a session. Readiness is recalculated after each change.
 - [ ] AC-P3: When a child adds or edits a test or exam, the parent is alerted and can view and edit every detail, including the prep session date and time.
 - [ ] AC-P4: Slaag suggests **one** next prep session date and time; the child or parent accepts it or changes it.
 - [ ] AC-P5: A child can start a system session manually at any time and create ad-hoc sessions on a subset of the scope.
@@ -536,6 +537,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-10 | **Grader gaps closed** (PRD review point 9): low confidence with no uncertain point re-judges every key point; budget checks ordered; 20-second fallback to "close" with background retry (AC-E8); unmarked "close" counts as partial after early access (AC-E12). |
 | 2026-12-10 | **Core coverage first** (PRD review point 10): the plan guarantees Core facts (once, weak ones twice) when feasible; Supporting facts as the runway allows (AC-E7); the parent is told when there isn't enough time (AC-E7a); facts without live questions stay internal and are flagged to curators (AC-E7b); unpractised Core facts count against readiness and are shown as a count (AC-E23). |
 | 2026-12-10 | **Scheduling precedence** (PRD review, clarify 1): never scheduled on the test day (AC-P9); today or tomorrow is always Last-minute; a manual strategy choice sticks and automatic compression only applies without one (AC-E18, E19); a full session on the scheduled day satisfies the slot (AC-O3); email instead of push without the Android app (AC-O8). |
+| 2026-12-10 | **Scope preview and content changes** (PRD review, clarify 2): page ranges are shown with the topics they cover (AC-P2); an active test re-resolves its scope at the start of each session (AC-P13). |
 
 ## Interview Transcript
 <details>
