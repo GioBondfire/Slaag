@@ -34,6 +34,11 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 | Invalid push tokens | Removed when the push provider reports them invalid |
 | Logs | Rotated; retention period to be set with the backup retention to-do |
 | Suspended/cancelled family data | 30-day warning, then deletion at 12 months (AC-A16) |
+| Database backups (point-in-time recovery) | **35 days** (Content design review R25) |
+| Original textbook PDFs | Kept in Google Drive, the only store; never overwritten or deleted once registered (R25) |
+| Page images, crops, exhibits referred to by any record | Kept |
+| Images nothing refers to (unused crops, abandoned uploads) | Deleted once nothing has referred to them for **60 days**, which is longer than the 35-day backup window, so a restored database never points to a deleted image (R25) |
+| Raw Content AI outputs | **12 months**, then reduced to the summary (task kind, route, model, prompt version, cost); accepted results live in fact and question versions (R25) |
 
 **Self-inflicted load**
 - [ ] Landing pages (marketing campaigns and partners) served from the edge cache (a partner newsletter can reach hundreds of thousands of members at once). (Owner: team, P1)

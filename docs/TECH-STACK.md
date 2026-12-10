@@ -227,7 +227,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Backups
-- **Choice:** Continuous WAL archiving with point-in-time recovery (WAL-G or pgBackRest; tool chosen at setup) to Cloudflare R2 — a different provider from the server, so one object-storage service covers backups and content; Coolify scheduled `pg_dump` as a second, simpler copy; Hetzner daily server backups. A restore drill runs before the January 2027 pilot and is repeated each term.
+- **Choice:** Continuous WAL archiving with point-in-time recovery (WAL-G or pgBackRest; tool chosen at setup) to Cloudflare R2 — a different provider from the server, so one object-storage service covers backups and content; Coolify scheduled `pg_dump` as a second, simpler copy; Hetzner daily server backups. Point-in-time recovery window **35 days**. A restore drill runs before the January 2027 pilot and is repeated each term; it also checks that an older upload, one of its approved questions and its images still open, and that the live catalogue rebuilds (Content design review R25). Generated images in R2 have no separate backup: they can be generated again from the original PDFs in Google Drive.
 - **Category:** Build
 - **Why:** PostgreSQL on one VPS is the only copy of all data, including billing webhooks and children's answers; PITR limits loss to minutes. A different provider protects against a provider- or site-level failure.
 - **Alternatives rejected:** daily dumps + snapshots only — up to a day of answers and billing events could be lost; Hetzner Object Storage as the target — an extra object-storage service and same provider as the server.
