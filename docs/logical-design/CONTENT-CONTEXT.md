@@ -414,9 +414,11 @@ Each one translates input, **authenticates** (resolves the request context: acto
 Defined in [ARCHITECTURE.md › Content: the live catalogue](ARCHITECTURE.md#content-the-live-catalogue):
 
 ```
-resolveScope(sourceDocument, scope, anchorPreference?)
-  → FactRef[] { factId, effectiveImportance {anchorId, tier, weight},
-                anchors in scope {anchorId, page number, index node}, links, lineage }
+resolveScope(brand, sourceDocument, scope, anchorPreference?)
+  → ScopeResolution { status: covered | partial | unavailable(reason),
+                      facts: FactRef[] { factId, effectiveImportance {anchorId, tier, weight},
+                                         anchors in scope {anchorId, page number, index node}, links, lineage },
+                      coveredParts[], missingParts[] }      (parts are index nodes or page ranges)
 
 sessionBundle(sourceDocument, factIds, constraints)
   → LiveQuestion[] { questionId, version, type, prompt, options, diagram crop URL,
@@ -430,6 +432,8 @@ supportedTextbooks(brand, grade?, subject?, series?)
 ```
 
 **Supported textbook (AC-C38; design review R1):** a textbook is supported for a brand when it is licensed to that brand and **every node of its current term is covered**. *Current term:* a term becomes current **2 weeks before it starts** (AC-C23). *Expected nodes:* every node of the confirmed index tree in that term; a node with **no approved facts is not covered** unless a curator marks it **no testable content**. *Counting questions:* live, not held, licensed to the brand, and **written from that textbook's anchors** (≥ 2 per Core fact, ≥ 1 per Supporting fact). Support is recalculated in the live catalogue whenever liveness changes, so checkout reads it cheaply. A textbook that becomes unsupported at a term rollover is closed to new sign-ups only. Tests: an empty node, a hold that drops a Core fact to one question, a term rollover.
+
+**Scope resolution (AC-C39; design review R2):** `unavailable` carries a reason (*textbook not supported*, *not licensed to this brand*, *nothing in scope available yet*). Every missing part, whatever the internal cause (not uploaded, unplaced, unpublished, below the coverage threshold), is reported to families as **not available yet**; internal causes never leak (AC-E7b). The scope picker and the planner both use `resolveScope`, so they can't disagree.
 plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images, drafts or review state.
 
 ---
@@ -493,7 +497,8 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 
 | # | Point | Decision |
 |---|---|---|
-| R1 | Supported textbooks can't be derived from the coverage report | Published read `supportedTextbooks(brand, grade, subject, series)` kept in the live catalogue; exact rules in §9.1 (empty nodes not covered unless marked no testable content; only live, unheld, licensed questions from the textbook's own anchors count; a term is current from 2 weeks before it starts). Checkout shows a concise summary of supported series per subject and grade |
+| R1 | Supported textbooks can't be derived from the coverage report | Published read `supportedTextbooks(brand, grade, subject, series)` kept in the live catalogue; exact rules in §9.1 (empty nodes not covered unless marked no testable content; only live, unheld, licensed questions from the textbook's own anchors count; a term is current from 2 weeks before it starts). Checkout shows a concise summary of supported series per subject and grade, without blocking sign-up (AC-L1a) |
+| R2 | The scope contract can't explain what's missing | `resolveScope` returns a `ScopeResolution`: status (covered, partial, unavailable with a reason), facts, covered and missing parts; families only ever see "not available yet"; picker and planner share it (§9.1) |
 
 ### Still open
 | # | Open point | Suggested direction |

@@ -418,9 +418,11 @@ Adopted 2026-11-23. Content is **ready for consumption** when it is in the live 
 - **Liveness rules:** a fact is live while its core version is approved and it is not held or retired; an anchor while its own version is approved and its fact is live; a link while both its facts are live; a question while its own approved version is not held or retired, its facts' cores are live and the anchors it was written from are live.
 - **Published interface:**
 ```
-resolveScope(sourceDocument, scope, anchorPreference?)
-  → FactRef[] { factId, effectiveImportance {anchorId, tier, weight},
-                anchors in scope {anchorId, page number, index node}, links, lineage }
+resolveScope(brand, sourceDocument, scope, anchorPreference?)
+  → ScopeResolution { status: covered | partial | unavailable(reason),
+                      facts: FactRef[] { factId, effectiveImportance {anchorId, tier, weight},
+                                         anchors in scope {anchorId, page number, index node}, links, lineage },
+                      coveredParts[], missingParts[] }      (parts are index nodes or page ranges)
 
 sessionBundle(sourceDocument, factIds, constraints)
   → LiveQuestion[] { questionId, version, type, prompt, options, diagram crop URL,
