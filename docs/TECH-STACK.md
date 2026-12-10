@@ -21,7 +21,7 @@ This is the "separate architecture document" referenced in the PRD's Constraints
 | K2 | Learner data hosted in the EU with a GDPR-governed provider (decided 2026-11-16; PRD amended 2026-11-16 to allow international hosting); POPIA s72 cross-border transfer (DPA + privacy notice); parent consent for children's data recorded | PRD § Constraints; *Hosting → Provider & region* |
 | K3 | Responsive web app (also serves iPhone/iPad users) + native Android app on Google Play, same features; no iOS app | PRD § Constraints, Technical Context |
 | K4 | Runs on 2 GB RAM Android phones; a 15-min session uses < 5 MB data | PRD § Constraints |
-| K5 | Parents: Google or email+password only, explicit linking; children: no login, parent-issued one-time code/QR (15 min, single use) creating a revocable device credential | PRD AC-A1…A11 |
+| K5 | Parents: Google or email+password only, automatic linking on a matching verified email; children: no login, parent-issued one-time code/QR (15 min, single use) creating a revocable device credential | PRD AC-A1…A11 |
 | K6 | PayFast onsite checkout + recurring billing, web-only checkout, webhook-driven lifecycle; Android shows no prices | PRD § Accounts & billing |
 | K7 | Multi-brand: brand = configuration record; one Android app per brand from one codebase; per-brand domains, OAuth clients, push, email domains, PayFast merchants; shared parent identity across brands | PRD § Multi-brand |
 | K8 | Language-driven everywhere (web, Android, email, push, landing pages); Afrikaans now, English behind a flag | PRD § Language, AC-X |
@@ -38,7 +38,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Languages:** TypeScript for web and backend (unified full stack); Kotlin for Android (native — not React Native, Flutter or Rust).
 - **Web + backend:** TanStack Start (React + TypeScript), Server Routes for REST APIs and Server Functions for in-app calls; business logic in shared TypeScript services independent of the framework.
 - **Validation & contracts:** Zod throughout, with TypeScript types inferred from Zod; OpenAPI generated from Zod (`@asteasolutions/zod-to-openapi`).
-- **Auth:** Better Auth (Google OAuth + email/password, explicit account linking).
+- **Auth:** Better Auth (Google OAuth + email/password, automatic account linking on a matching verified email).
 - **Data:** PostgreSQL; Drizzle ORM; Drizzle Kit with version-controlled SQL migrations.
 - **Android:** Jetpack Compose; MVVM + Repository; Retrofit + OkHttp; OpenAPI Generator → Kotlin client and DTOs.
 - **Hosting:** Hetzner Cloud; start on CX33 (4 vCPU, 8 GB), resize to CX43 (8 vCPU, 16 GB) for exam periods; web, backend, Better Auth and PostgreSQL on one VPS until separation is justified; Docker; Coolify.
@@ -79,7 +79,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | API | Versioning ◆ | Contract version (v1, v2) separate from app version; compile-time default, server config may select among versions the build supports; fixed trusted origins | decided |
 | API | Minimum supported app version | Server-driven minSupportedVersionCode (block + Play in-app update) and recommendedVersionCode (nudge) | decided |
 | API | Validation, types and contract | Zod throughout; OpenAPI for `/api/mobile/*` only via @asteasolutions/zod-to-openapi (v8+, Zod v4); OpenAPI Generator → Kotlin client + DTOs | decided |
-| Identity | Auth library & parent sign-in ◆ | Better Auth, self-hosted; Google OAuth + email/password, explicit account linking | decided |
+| Identity | Auth library & parent sign-in ◆ | Better Auth, self-hosted; Google OAuth + email/password, automatic account linking on a matching verified email | decided |
 | Identity | Child device linking ◆ | Separate device-credential module (hashed one-time codes, rate-limited redemption, opaque long-lived device token, parent revokes) | decided |
 | Identity | Android session model | Credential Manager → Google ID token → Better Auth ID-token sign-in; email/password via mobile API; bearer token stored encrypted (Android Keystore key) | decided |
 | Identity | Cross-brand parent sign-in | — | pending (research) |
@@ -308,7 +308,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 ### Identity & access
 
 #### Auth library & parent sign-in ◆
-- **Choice:** Better Auth, self-hosted inside the TanStack Start app with its tables in PostgreSQL: Google OAuth and email/password with explicit account linking; email verification, password reset and its built-in rate limiter (AC-A1–A1b); the bearer plugin for Android; staff sign-in for the back office with roles. Children do not use Better Auth (see *Child device linking*).
+- **Choice:** Better Auth, self-hosted inside the TanStack Start app with its tables in PostgreSQL: Google OAuth and email/password with automatic account linking on a matching verified email; email verification, password reset and its built-in rate limiter (AC-A1–A1b); the bearer plugin for Android; staff sign-in for the back office with roles. Children do not use Better Auth (see *Child device linking*).
 - **Category:** New
 - **Why:** low cost, portability, identity data stays in the application database (K2); covers K5 parent requirements.
 - **Preference:** matched
