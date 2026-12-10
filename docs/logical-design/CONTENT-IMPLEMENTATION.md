@@ -2,6 +2,8 @@
 
 This file goes with the first-pass implementation of the Content bounded context. It records what is built, what is stubbed and what is left, the assumptions made where the design docs are silent or disagree, and how to run the checks. Each assumption gives its reason and **what to review**.
 
+The code was then aligned with the Content design review (R1–R26 in [CONTENT-CONTEXT.md](CONTENT-CONTEXT.md) › Design review). [Alignment with the design review](#alignment-with-the-design-review-r1r26) gives the state of each point.
+
 Sources of truth: [CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [CONTENT-CONTEXT.md](CONTENT-CONTEXT.md), [ARCHITECTURE.md](ARCHITECTURE.md), [../TECH-STACK.md](../TECH-STACK.md), [TESTING.md](TESTING.md), and the AC-C criteria in [../PRD.md](../PRD.md).
 
 ## How to run
@@ -28,6 +30,8 @@ DATABASE_URL=postgres://… pnpm test:db
 
 `pnpm test:db` **empties every `content.*` table and `system.outbox`**. Point it only at a throwaway database.
 
+Migrations 0003–0005 add `NOT NULL` columns without defaults (problem-report reporter, upload checksum). They assume those tables are empty, which holds before launch. **Review:** squash the migrations before the first real deployment.
+
 Run the worker:
 
 ```bash
@@ -49,8 +53,8 @@ Toolchain: Node 22, pnpm 10, TypeScript 6.0 (dependency-cruiser does not support
 | Area | State |
 |---|---|
 | Monorepo foundation (`packages/core`, `packages/db`, `packages/contracts`, `apps/backoffice`, `apps/worker`) | Done |
-| `shared/`: kernel (errors, ids, actor, money, aggregate), ports (UnitOfWork, EventPublisher, JobQueue, Clock, Random), Drizzle unit of work, outbox publisher and relay, pg-boss job queue, fakes | Done |
-| Content domain: sources, standards, ingestion, facts, questions, review, catalogue, events | Done |
+| `shared/`: kernel (errors, ids, actor, money, aggregate, random, domain event), ports (UnitOfWork, EventPublisher, JobQueue, Clock), Drizzle unit of work, outbox publisher and relay, pg-boss job queue, fakes | Done |
+| Content domain: sources, standards, ingestion, AI work, facts, questions, review, catalogue, events | Done |
 | Content application: ports, application services, use cases (~60), queries, `createContentApplication` | Done (gaps listed under Left) |
 | Inbound adapters: event handlers, jobs | Done |
 | Outbound: in-memory fakes of every port | Done |
@@ -58,20 +62,28 @@ Toolchain: Node 22, pnpm 10, TypeScript 6.0 (dependency-cruiser does not support
 | Outbound: Drizzle read models | Partly: see Left |
 | Outbound: ContentAI routing adapter, pricing, task schemas (11 kinds), prompts | Done (prompts are drafts) |
 | Outbound: Anthropic provider adapter | **Stub**: prompt loading and JSON extraction are real; `submit` throws |
-| Outbound: Drive source repository, R2 media store, page renderer | **Stub** (`unconfigured*`, every call throws `NotConfigured`) |
-| `public/`: ContentCatalogue, catalogue contract, published events | Done |
-| `packages/db`: `content` and `system` schemas, migrations 0000 (generated) and 0001 (context role) | Done; applied to PostgreSQL 16 |
+| Outbound: Drive source repository, R2 media store (private and public areas), page renderer | **Stub** (`unconfigured*`, every call throws `NotConfigured`) |
+| `public/`: ContentCatalogue (`resolveScope` → `ScopeResolution`, brand on every call), catalogue contract re-exported from the domain, published events | Done; `supportedTextbooks` left (R1) |
+| Entry points (R19): `@slaag/core/content` (public only), `/server` (composition roots), `/worker` (apps/worker) | Done; enforced by dependency-cruiser and a fixture test |
+| `packages/db`: `content` and `system` schemas, migrations 0000–0006 (0001 is the context role, the rest are generated) | Done; applied to PostgreSQL 16 |
 | `packages/contracts`: Zod inputs for every staff server function | Done |
 | `apps/worker`: composition, Content jobs, outbox relay loop | Done; smoke-started against PostgreSQL |
 | `apps/backoffice`: composition, staff-auth middleware, ~55 server functions, two minimal routes | Done (UI minimal; real staff sign-in left) |
 
-Tests: 95 in memory (domain, use-case rules, flows, the ContentAI contract against the fake and the routing adapter, the Anthropic helpers, the unit of work, staff auth), plus 3 on PostgreSQL (a repository round trip of every aggregate, and the main flow from upload to live catalogue run entirely on Drizzle repositories, read models and the outbox relay).
+Tests: 105 in memory (domain, use-case rules, flows, media, the ContentAI contract against the fake and the routing adapter, the Anthropic helpers, the unit of work, staff auth, the dependency-rule fixtures), plus 5 on PostgreSQL:
+
+- a repository round trip of every aggregate;
+- the main flow from upload to live catalogue, entirely on Drizzle repositories, read models and the outbox relay;
+- the vertical slice: a double-clicked candidate approval is applied once, and Prep finds the fact only under a licence;
+- two curators editing one fact core at once: one wins, one open draft.
 
 ## Done: where things are
 
 - **Domain** (`packages/core/src/content/domain/`): aggregates with `storedRevision`, `snapshot()`, `markSaved()` and `raise()`/`pullEvents()`. `VersionedItem` holds versions, holds, retirement and the transition log for fact cores, anchors, link sets, questions and exhibit alternatives.
 - **Application** (`application/`): every use case is `(deps) => async (input: { actor, … })`. It authorises first, then writes inside `deps.uow.run` (or `withAiDispatch` when it queues AI tasks). `commit(ctx, repo, …aggregates)` saves each aggregate and publishes its events in the same transaction. The services in `application/services/` hold logic shared by several use cases (AI dispatch, pipeline steps, review routing, placement, catalogue recalculation…).
 - **Pipeline progression** runs on events: each step's success raises an event, and the handlers in `adapters/inbound/event-handlers/` start the next step (for example `PageVersionRendered` leads to reading).
+- **The live catalogue** is recalculated inside the transaction of every use case that changes liveness (R4). No event handler updates it.
+- **Lineage**: `MergeFacts` and `SplitFact` re-point questions in their own transaction (R6), through `application/services/lineage-questions.ts`.
 - **AI tasks** are queued inside the transaction, handed to ContentAI after commit, and collected by the `collect-ai-results` job. Each result is stored, acknowledged, then recorded by the recorder for its task kind.
 - **Drizzle repositories** (`adapters/outbound/drizzle-repositories/`): `rootRepository` covers a root row with optimistic revision checks, plus child tables. `versioned-support.ts` maps `Version<T>`, holds and transitions. `contentRepositories(tx)` binds all of them to one transaction.
 - **Composition**: `postgresContentAdapters({ db, providers, pricing })` builds Content's outbound adapters on PostgreSQL. Both apps' `composition.ts` call it.
@@ -81,31 +93,75 @@ Tests: 95 in memory (domain, use-case rules, flows, the ContentAI contract again
 | What | Where | Behaviour now | To make it real |
 |---|---|---|---|
 | Anthropic provider | `content-ai/anthropic/anthropic-content-ai.ts` | `submit` loads the prompt (so a missing prompt version fails early), then throws. `loadPrompt`, `promptPath` and the JSON extraction in `translate.ts` are real and tested | Message Batches API call per task, `collect` from batch results, and the usage figures for Pricing |
-| Prompts | `content-ai/anthropic/prompts/*.v1.md` | Drafts for all 11 task kinds | Curator and eval review (TESTING.md › Content AI evaluation) |
+| Prompts | `content-ai/anthropic/prompts/*.v1.md` | Drafts for all 11 task kinds | Curator review; then judged from production signals (`RoutePerformance`, R14) |
 | Prices | apps' `composition.ts` | `new Pricing({}, DEFAULT_TYPICAL_USAGE)`: no prices, so every task costs 0 and estimates are 0 | Fill the price table (config) |
 | Source repository (Drive), media store (R2), page renderer | `adapters/outbound/unconfigured.ts` | Throws `NotConfigured`. Uploads can be registered, but rendering fails, so the pipeline stops at render until these exist | Drive API adapter, R2 adapter (signed URLs per audience), PDF/image renderer with spread splitting |
 | Staff sign-in | `apps/backoffice/src/server/middleware/staff-auth.ts` | Development only: `STAFF_AUTH_DEV=1` plus `x-dev-staff-user`/`x-dev-staff-roles` headers; otherwise every staff call is refused | Better Auth with staff Google sign-in, allow-list and roles (Identity & Access context) |
-| Read models | `drizzle-queries/read-models.ts` | Coverage, spot-check error rates, run log, traceability, exhibits needing alternatives and provider comparison throw `ReadModelNotImplemented`. All of these work in memory | SQL for each (see Left) |
+| Read models | `drizzle-queries/read-models.ts` | Coverage, spot-check error rates, run log, traceability, exhibits needing alternatives and route performance throw `ReadModelNotImplemented`. All of these work in memory | SQL for each (see Left) |
+| Route performance signals | `in-memory-read-models.ts` | Tasks and cost per task kind and route are counted. Spot-check error rate, curator edit and reject rates, problem reports and AI-reviewer doubt rate are `null` | Compute each from versions, spot checks and reports |
 
 ## Left (not built)
 
 - **Use cases and jobs**
   - The `standard_node_match` recorder (later-language standard extraction matching).
-  - `RetireReplacedQuestions` for the "regenerate" generation mode.
+  - `RetireReplacedQuestions` inside approve and reject of regenerate-run drafts (R7), and the generation-run lock (no-race row 22).
   - The `draw-spot-check-sample` job: spot checks are drawn inline when an item is auto-approved.
-  - `AddToEvalSet`.
-  - The eval-run store and tooling (`evals/content`). Only the `eval_runs` table and its read port exist.
-  - Provider-comparison agreement and eval scores.
+  - The re-check list after an auto-approval pause (R13). `SpotCheckTally` records `lastHealthyAt`; no query lists the items yet.
+  - `supportedTextbooks` and the "textbook not supported" reason in `ScopeResolution` (R1).
+  - `ClaimPage` (R8): page versions are still attached to a page when rendered, and a new version supersedes at once.
+  - Placement keyed to the index-tree revision, and locked manual placement (R9).
+  - The unplaced-page shortlist and `RecheckAfterPlacement` (R12).
+  - Durable AI task states with a ticket, input revision and recovery job (R10). Tasks have `queued → submitted → done/failed → recorded/ignored`.
+  - The generation manifest and run end states (R11).
+  - Pinned input versions on questions (R5), and pinned-version link tables with the 50/200/500 limits (R21).
+  - The monthly Content AI budget and the 20-tasks-at-once limit (R24).
+  - Index-node identity records (rename, move, split, merge, delete) and the shared boundary page (R22).
+  - Standards imports from several documents into one tree (R22).
+  - The question-type table as one source (R23 §4.4), and *part of* renumbering after merge and split.
 - **Generation**: group and paragraph questions over several facts (units are single facts only; see Generation below).
 - **Retries**: back-off delays for automatic retries (they resubmit immediately).
 - **SQL read models**: coverage, spot-check error rates, generation run log, traceability, exhibits needing alternatives, provider comparison.
 - **Outbox fan-out through pg-boss**: the relay runs handlers in-process in the worker.
 - **The database role in use**: migration 0001 creates `slaag_content` with grants on `content`, but the apps still connect as the `DATABASE_URL` user.
-- **Concurrency tests** for the no-race invariants (TESTING.md).
+- **Concurrency tests** on PostgreSQL for no-race rows 22 and 23, and the failure-injection tests (R20). Rows 19–21 are covered (see Database).
+- **A context-scoped unit of work that includes the job queue** (R20). Jobs are still enqueued outside the transaction, and `record-page-reading` still calls `MediaStore.crop` inside one.
 - **Real contract runs** of ContentAI against a provider sandbox: the suite exists, but runs only against the fake and the routing adapter.
 - **Back-office UI**: two screens (pipeline status; review queue with Gate 1 buttons). Every other screen still needs building on the server functions that exist.
 - **Repository write efficiency**: child rows are deleted and reinserted on every save. That is correct but wasteful for items with long version histories.
 - **`apps/web`**, Prep, `usage-limits` and the other contexts.
+
+## Alignment with the design review (R1–R26)
+
+State of each design-review point in the code. **Aligned**: built as the docs describe (assumptions listed). **Partial**: the main rule is built, and the gap is named. **Left**: not built yet.
+
+| Point | State | In the code / what is missing |
+|---|---|---|
+| R1 Supported textbook | Left | No `supportedTextbooks`, no "no testable content" marking, no current-term rule |
+| R2 Scope resolution | Partial | `resolveScope` returns `ScopeResolution` (covered, partial, unavailable with reason; covered and missing parts). The "textbook not supported" reason waits for R1, and index-node identity records wait for R22 (assumption 60) |
+| R3 Scope-relative importance | Aligned | Strongest anchor in scope at call time, ties by tier, weight, then anchor ID. `sessionBundle` serves a question only if all its facts are in scope |
+| R4 Catalogue in the same transaction | Aligned | Every liveness change recalculates in its own transaction, candidate approval included; the catalogue event handler is gone. Licences are read at query time (assumption 62) |
+| R5 Pinned input versions | Left | Questions record fact and anchor IDs, not the versions they were written from |
+| R6 Lineage inside merge and split | Aligned | Minor: approved at once, stays live. Material: Gate 2 and held. Split follows anchors; unclear mappings are material (assumption 25). Tested: a minor merge stays live with no handler run |
+| R7 Retire replaced questions in approve/reject | Left | The regenerate mode and its retirement are not built |
+| R8 `ClaimPage` | Left | Rendering still attaches page versions to pages, and a new version supersedes at once |
+| R9 Placement keyed to the tree revision | Left | Placement status exists, but is not keyed to the tree revision, and manual placement is not locked |
+| R10 Durable AI task states | Partial | Tasks are queued in the transaction, dispatched after commit, swept after a crash and recorded idempotently (assumption 6). No ticket, input revision, `discarded` state or recovery job |
+| R11 Generation manifest | Left | AI review applies to the draft version it reviewed, but there is no manifest and no run end states |
+| R12 Unplaced-page shortlist | Left | |
+| R13 AI review rules | Aligned | Sample 10% rounded up, at least 5; error rate over the last 50 checks, pause from 20; a pause beats the mode, including verdicts in flight. The re-check list is left (assumptions 40–41) |
+| R14 No evaluation gate | Aligned | Routes are set freely by an administrator. Eval runs are removed, and `RoutePerformance` replaces `ProviderComparison`; most of its signals are not computed yet (see Stubbed) |
+| R15 Caller context | Partial | Brand on every catalogue call; `reportProblem` carries the reporter and serving session; back-office queries check the staff role. Prep vouches for the serving (assumption 37). The before/after-answer field split is Prep's to do |
+| R16 Private and public media | Aligned | Two areas, short-lived staff links, publish and unpublish after commit (assumption 59). Tested: a closed crop is never public, closing a source unpublishes, an expired link is refused. The real R2 adapter is a stub |
+| R17 No-race rows 19–23 | Partial | Rows 19–21 and 23 are enforced (assumption 56); rows 19 and 20 are race-tested on PostgreSQL. Row 22 waits for R7. Report rules (3 accounts, one open per account and version, client ID) are built |
+| R18 Modules | Aligned | AI work split out of ingestion; review batches and problem reports in the question bank; the catalogue contract in the domain |
+| R19 Entry points | Aligned | `content`, `content/server`, `content/worker`, enforced by dependency-cruiser, with fixture tests that prove a violation fails |
+| R20 Unit of work and outside calls | Partial | Only a successful run commits. The job queue is not part of the unit of work, page reading still crops inside a transaction, and there are no failure-injection tests |
+| R21 Pinned link tables and limits | Left | |
+| R22 Index identity, standards, language | Partial | One language per fact on merge, match and combine. Index-node identity records, the shared boundary page and multi-document standard trees are left |
+| R23 Question types and link rules | Partial | *Elaborates*/*part of* loops are refused; rubric key-point facts must be the question's own. The question-type table as one source and *part of* renumbering are left |
+| R24 AI budget | Left | |
+| R25 Upload checksum | Aligned | Drive file ID and SHA-256, idempotent on both; changed bytes are flagged (assumption 15) |
+| R26 Hard-case tests | Partial | Tests for R4/R15 (vertical slice), R6 (minor merge), R16, R17 (reports, rows 19–20) and R25. R1, R7, R10/R11 and R21 cases wait for their features |
 
 ## Assumptions, by area
 
@@ -114,7 +170,7 @@ Each entry gives the assumption, the reason, and **Review:** what to check.
 ### Architecture and layering
 
 1. **`application/services/` is an added folder** beside use cases and queries. It holds logic shared by several use cases (AI dispatch, pipeline steps, review routing, placement, catalogue recalculation, versioned-item helpers). *Reason:* the module structure has no place for shared application logic, and copying it into each use case would drift. **Review:** keep the folder, or fold each service into a named use case.
-2. **The catalogue contract lives in `public/catalogue-contract/` but is treated as pure.** The domain and adapters import it, and it imports nothing outside the domain. *Reason:* the docs place it in `public/`, while also requiring the domain to use `effectiveImportance` and `LiveQuestion`. **Review:** whether it should move to `domain/catalogue/` and be re-exported from `public/`.
+2. **The catalogue contract is defined in the domain and re-exported by `public/catalogue-contract/`** (R18): rubric format and question types in `domain/questions/`, effective importance in `domain/facts/`, `FactRef`, `LiveQuestion` and `ScopeResolution` in `domain/catalogue/`. **Review:** none expected; this resolves the earlier doc conflict.
 3. **`IdGenerator` port instead of `repository.nextId()`.** *Reason:* IDs are needed before any repository is touched (events, crops), and a fixed sequence keeps tests deterministic. **Review:** naming only.
 4. **A `PageRenderer` port was added** (beside `SourceRepository`). *Reason:* rendering is a separate concern from fetching files, and has its own fake. **Review:** whether it belongs inside the source repository port.
 5. **`acknowledge()` on ContentAI.** Collected results are acknowledged only after they are stored, so a crash between collecting and storing loses nothing. **Review:** that this matches the provider batch semantics you expect.
@@ -122,6 +178,7 @@ Each entry gives the assumption, the reason, and **Review:** what to check.
 7. **Pipeline progression goes through outbox events.** The new event `PageVersionRendered` and the `AdvancePipeline` use case move a page to its next step. *Reason:* each step commits on its own, and a crashed worker resumes from the outbox. **Review:** the new event's name and payload.
 8. **A shared PostgreSQL composition helper** (`postgresContentAdapters`) is used by both apps. Each app still owns its `composition.ts`. *Reason:* both build exactly the same adapters. **Review:** acceptable, or should each app spell it out.
 9. **`apps/worker` was created as CONTENT-MODULE-STRUCTURE.md describes**, but the repository-layout row in TECH-STACK.md was not edited. **Review:** add `apps/worker` there.
+    - The worker imports `@slaag/core/content/worker` for handlers and jobs and `/server` for composition. The back office imports `/server` only.
 10. **`JobHandler` returns `Promise<unknown>`** (was `Promise<void>`), so use cases can be registered as jobs directly. **Review:** none expected.
 
 ### Sources and intake
@@ -130,7 +187,13 @@ Each entry gives the assumption, the reason, and **Review:** what to check.
 12. **Placement fills an open anchor draft** rather than creating a new version. **Review:** whether placement should be a reviewed change.
 13. **Standard documents skip page reading** and go straight to standard extraction. **Review:** whether reading is needed for scanned standards.
 14. **Legibility threshold 0.6** for flagging a page for a re-photo. **Review:** the value.
-15. **An upload is idempotent on (source file ID, revision)**, and so is registering one. **Review:** none expected.
+15. **An upload is identified by its Drive file ID and the SHA-256 of its bytes** (R25).
+    - Registering reads the whole file once to compute the checksum. The same bytes again return the existing upload.
+    - New bytes under a file ID that is already registered are refused (`error.upload.file_changed`), since a correction must be a new file.
+    - Rendering checks the bytes again; a mismatch fails the step (`error.upload.checksum_mismatch`).
+    - Tables of contents and standard documents still carry a caller-supplied revision label; their `FileRef.checksum` is `null`.
+
+    **Review:** whether the checksum should come from Drive's `sha256Checksum` metadata instead of reading the file, and whether to extend checksums to tables of contents and standards.
 
 ### Pipeline failures and retries
 
@@ -141,23 +204,32 @@ Each entry gives the assumption, the reason, and **Review:** what to check.
 ### Candidates and Gate 1
 
 19. **Candidates are not versioned**, but they keep a history of replaced contents and feedback (AC-C37). **Review:** whether a candidate edit needs its own review.
-20. **Accepting a match is a light review**: the existing fact keeps its core, and the anchor is added as a reviewed draft. **Review:** whether accepting a match should re-review the anchor.
+20. **Accepting a match is a light review**: the existing fact keeps its core, and the anchor is added as a reviewed draft. The fact must be in the candidate's language (R22). **Review:** whether accepting a match should re-review the anchor.
 21. **A confident AI review of a candidate applies its proposal; a failed AI review sends it to the curator** with the doubts. **Review:** AC on AI review mode.
 22. **Reviewer mode for fact cores comes from the candidate's source, then its subject.** **Review:** the precedence.
 23. **An empty match shortlist goes straight to "new"** without an AI call. **Review:** none expected.
 
 ### Facts, merge and split
 
-24. **A merge re-points links through derived link-set versions.** A split sends incoming links to the first part. Questions after a split follow the part that holds their anchor, otherwise the first part. **Review:** the split defaults.
-25. **Only a curator links exhibits to facts** (extraction proposes crops only). **Review:** whether extraction should propose links.
+24. **A merge re-points links through derived link-set versions.** A split sends incoming links to the first part. **Review:** the split default for incoming links.
+25. **Questions follow lineage inside the merge or split** (R6).
+    - With a minor change, the new question version is approved at once (approval `derived`), so the question stays live.
+    - With a material change, the version goes to Gate 2 and the question is held (`material_edit_awaiting_review`).
+    - A minor change is treated as material when the question already has an open draft, so a curator's pending edit is never approved by accident.
+    - After a split, a question goes to the part its anchors landed on. If they landed on several parts or on none, the change is material and the question points at the first part it landed on (or the first part) until Gate 2.
+
+    **Review:** the open-draft rule and the split fallback.
+26. **Approving a new version releases a `material_edit_awaiting_review` hold.** This also releases a hold placed by a failed spot check. **Review:** whether a spot-check hold should need an explicit release.
+27. **Link loops are checked against live and draft links** of the facts reachable by *elaborates* or *part of* (R23). A draft that is later rejected may therefore block a link it would not have looped with. **Review:** acceptable, or live links only.
+28. **Only a curator links exhibits to facts** (extraction proposes crops only). **Review:** whether extraction should propose links.
 
 ### Questions and generation
 
-26. **Generation units are single facts.** Group types other than `missing_step` are left out, so paragraph and multi-fact questions are not built. **Review:** priority.
-27. **A closed source forces the paraphrase basis.** **Review:** AC on closed sources.
-28. **Generated questions of types the run did not request are dropped as invalid** (counted in `droppedInvalid`). **Review:** none expected.
-29. **The duplicate check is skipped when the fact has no existing questions.** **Review:** none expected.
-30. **Marking defaults:**
+29. **Generation units are single facts.** Group types other than `missing_step` are left out, so paragraph and multi-fact questions are not built. **Review:** priority.
+30. **A closed source forces the paraphrase basis.** **Review:** AC on closed sources.
+31. **Generated questions of types the run did not request are dropped as invalid** (counted in `droppedInvalid`). **Review:** none expected.
+32. **The duplicate check is skipped when the fact has no existing questions.** **Review:** none expected.
+33. **Marking defaults:**
     - the question-type classification;
     - peripheral facts default to 0 questions;
     - partial credit for ordering and matching is ceil(n/2);
@@ -167,23 +239,34 @@ Each entry gives the assumption, the reason, and **Review:** what to check.
 
 ### Review, Gate 2, spot checks and reports
 
-31. **Review batches hold only questions created by generation runs.** Re-pointed and regenerated questions go to the curator queue. A failed batch requeues its questions to the curator with a doubt. **Review:** AC-C18.
-32. **A spot-check failure puts a hold on the item** (`material_edit_awaiting_review`). **Review:** whether the item should come out of the live catalogue at once.
-33. **Spot-check rates for non-written item kinds** use the same rates as written questions. **Review:** the rates.
-34. **Problem reports: customers only** (parent or child actor). The hold at the threshold is placed in the same transaction. **Review:** whether staff may report too.
-35. **Rebuilding the live catalogue is admin only.** **Review:** whether curators need it.
-36. **A review batch's sample is stored as a set**, ordered by question and not by draw order. **Review:** none expected.
+34. **Review batches hold only questions created by generation runs.** Material re-pointed and regenerated questions go to the curator queue. A failed batch requeues its questions to the curator with a doubt. The sample rule (10% rounded up, at least 5, all of a batch of 5 or fewer) already matched R13. **Review:** AC-C18.
+35. **A spot-check failure puts a hold on the item** (`material_edit_awaiting_review`), released when a corrected version is approved (assumption 26). **Review:** whether the item should come out of the live catalogue at once.
+36. **Spot-check rates for non-written item kinds** use the same rates as written questions. **Review:** the rates.
+37. **Problem reports** (R15, R17).
+    - Customers only, and the actor's brand must match the reporter's brand.
+    - Content cannot see Prep's sessions, so **Prep vouches that the version was served** in `servedIn`. Content records the session and checks only that the question is licensed to the brand and that the version was once approved.
+    - The client report ID is unique per account. A retry returns the existing report.
+    - A second open report from the same account on the same version is ignored rather than refused; it returns the first report with `duplicate: true`.
+    - The hold needs open reports from 3 different accounts on one version.
+    - Every report saves the question, so concurrent reports on one question serialise on its revision. The loser gets a conflict and the app retries with the same client ID.
+    - Approving any newer version of the question closes older versions' open reports as `fixed`. When none are left open, the problem-report hold is released.
 
-### AI routing and evaluation
+    **Review:** whether Content should check the serving against a Prep port, and whether staff may report too.
+38. **Rebuilding the live catalogue is admin only.** **Review:** whether curators need it.
+39. **A review batch's sample is stored as a set**, ordered by question and not by draw order. **Review:** none expected.
+40. **The spot-check error rate is counted over the last 50 checks since auto-approval was last resumed** (R13). The pause still needs at least 20 checks. Resuming clears the window; otherwise the next check after a resume would pause again at once. A lifetime count is kept as well. **Review:** whether resuming should clear the window.
+41. **A pause beats the reviewer mode**: the pause is read when the AI verdict is applied, so verdicts already in flight go to the curator. This was already the case.
 
-37. **Shadow results are stored but never applied, and shadow tasks always go by batch.** **Review:** none expected.
-38. **Setting a route or a shadow route requires a passing eval run.** The eval tooling that writes runs is not built, so in a fresh database routes can only be set after an `eval_runs` row is written by hand (`passed = 'true'`). Until then the routing adapter uses the `fallbackRoutes` given at composition (none by default). **Review:** how the first routes are seeded.
-39. **Every AI output is checked against its task schema in the routing adapter.** Invalid output is a `charged_ai` failure carrying the issues. **Review:** none expected.
-40. **A missing price counts as cost 0** rather than failing the task. **Review:** whether a missing price should fail fast.
+### AI routing
+
+42. **Shadow results are stored but never applied, and shadow tasks always go by batch.** **Review:** none expected.
+43. **Routes and challenger routes are set freely by a system administrator** (R14). The evaluation gate, the `eval_runs` table, its read port and `ai_routes.eval_run_id` are gone (migration 0002). `ProviderComparison` became `RoutePerformance`. Until a route is set, the routing adapter uses the `fallbackRoutes` given at composition (none by default). **Review:** how the first routes are seeded in each environment.
+44. **Every AI output is checked against its task schema in the routing adapter.** Invalid output is a `charged_ai` failure carrying the issues. **Review:** none expected.
+45. **A missing price counts as cost 0** rather than failing the task. **Review:** whether a missing price should fail fast.
 
 ### Database (`packages/db`)
 
-41. **Relational by default**, per the decision log. JSONB holds only AI records and snapshots:
+46. **Relational by default**, per the decision log. JSONB holds only AI records and snapshots:
     - page transcription, quality and provenance;
     - the candidate's anchor, proposal and history;
     - AI task input and output;
@@ -193,30 +276,50 @@ Each entry gives the assumption, the reason, and **Review:** what to check.
     - catalogue snapshots.
 
     **Review:** the column split per table.
-42. **Actor refs are stored as text**: `staff:<id>`, `customer:<id>` or `system:<process>`. **Review:** whether you want separate kind and id columns.
-43. **Standard references are stored as two parallel arrays** (`standard_ids`, `standard_node_ids`), with a GIN index on the node IDs. **Review:** or a join table.
-44. **Every versioned item kind shares `item_holds` and `transition_log`**, keyed by `(item_kind, item_id)`. **Review:** none expected.
-45. **Child rows are saved by delete and insert** (index nodes, versions, links, holds, transitions, batch questions, node texts). The root row's revision check guards concurrency. **Review:** whether to switch to diffed writes before version histories grow.
-46. **JSONB dates are revived on read**: ISO-8601 UTC strings inside JSON values become `Date`. *Risk:* a text value that is exactly an ISO timestamp would also become a Date. **Review:** acceptable, or store dates in JSON with a marker.
-47. **The exhibit region has no own page or continuation**: an exhibit crop lies on one page, so its region's page is the exhibit's page version. **Review:** whether exhibits can span pages.
-48. **The routing table is one aggregate** (`ai_routing_tables`, id `default`). Its routes are rows in `ai_routes`, replaced on save. **Review:** none expected.
-49. **Migration 0001 creates the `slaag_content` role** with grants on `content` and insert on `system.outbox`. The apps do not use it yet. **Review:** the grants, before turning it on.
-50. **The `system` schema holds the outbox and `usage_limits`**; pg-boss keeps its own `pgboss` schema. **Review:** none expected.
+47. **Actor refs are stored as text**: `staff:<id>`, `customer:<id>` or `system:<process>`. **Review:** whether you want separate kind and id columns.
+48. **Standard references are stored as two parallel arrays** (`standard_ids`, `standard_node_ids`), with a GIN index on the node IDs. **Review:** or a join table.
+49. **Every versioned item kind shares `item_holds` and `transition_log`**, keyed by `(item_kind, item_id)`. **Review:** none expected.
+50. **Child rows are saved by delete and insert** (index nodes, versions, links, holds, transitions, batch questions, node texts). The root row's revision check guards concurrency. **Review:** whether to switch to diffed writes before version histories grow.
+51. **JSONB dates are revived on read**: ISO-8601 UTC strings inside JSON values become `Date`. *Risk:* a text value that is exactly an ISO timestamp would also become a Date. **Review:** acceptable, or store dates in JSON with a marker.
+52. **The exhibit region has no own page or continuation**: an exhibit crop lies on one page, so its region's page is the exhibit's page version. **Review:** whether exhibits can span pages.
+53. **The routing table is one aggregate** (`ai_routing_tables`, id `default`). Its routes are rows in `ai_routes`, replaced on save. **Review:** none expected.
+54. **Migration 0001 creates the `slaag_content` role** with grants on `content` and insert on `system.outbox`. The apps do not use it yet. **Review:** the grants, before turning it on.
+55. **The `system` schema holds the outbox and `usage_limits`**; pg-boss keeps its own `pgboss` schema. **Review:** none expected.
+56. **How each no-race row is enforced** (ARCHITECTURE.md rows 19–23, R17):
+    - Row 19, one open draft per item: a partial unique index on each version table where the state is draft or in review, behind the root row's optimistic revision. Tested on PostgreSQL.
+    - Row 20, a candidate resolved once: the candidate's optimistic revision acts as the conditional update. Tested on PostgreSQL (the double-clicked approval).
+    - Row 21, one current page version: one `pages` row per (source, edition, printed page), unique, holding the current version ID. Spread sides are not part of the key, because a page is identified by its printed number. Not race-tested.
+    - Row 22: left with R7.
+    - Row 23: reports, review resolution and retirement all save the question row; unique indexes on (question, version, account) for open reports and on (account, client report ID). Tested in memory only.
+
+    **Review:** the spread-side question for row 21.
 
 ### Contracts and apps
 
-51. **Contracts check form, use cases check meaning.** Deep domain shapes are checked by the domain, not by Zod:
+57. **Contracts check form, use cases check meaning.** Deep domain shapes are checked by the domain, not by Zod:
     - the rubric is accepted as an object with `formatVersion: 1`, and the domain's `RubricV1` validates it;
     - approve-time `edits` in `reviewItemVersion` are `unknown`.
 
     Every server function passes the parsed input to its use case, so a contract that drifts from a use case input fails typecheck. **Review:** whether the mobile API needs stricter schemas.
-52. **Exhibit alternative images travel as base64** in the server function, and are decoded to bytes for the media store. **Review:** or a direct-to-R2 signed upload.
-53. **The back office's minimal UI is in Afrikaans** with literal strings. Paraglide is not set up, so AC-X1 (no hard-coded user-facing text) is not met in these two screens. **Review:** set up i18n before building more screens.
-54. **Domain errors map to HTTP-ish codes** in `apps/backoffice/src/server/errors.ts`: 403 not authorised, 404, 409 conflict, 422 rule broken. The message is the i18n key. **Review:** the mapping.
-55. **The outbox relay runs in the worker's main loop**: every 50 ms while events flow, every 1 s when idle. A failing handler stops its batch so that ordering is kept, and the event is retried with its attempts counted. **Review:** poison-event handling; there is no dead-letter yet.
+58. **Exhibit alternative images travel as base64** in the server function, and are decoded to bytes for the media store. **Review:** or a direct-to-R2 signed upload.
+59. **Media** (R16).
+    - `MediaStore` has `putPrivate`, `crop`, `signedStaffUrl`, `publish`, `unpublish` and `publicUrl`. `crop` is an addition: page reading needs it.
+    - `publicUrl` is computed without a call out, so the catalogue writes the link inside its transaction.
+    - The recalculation then raises `ExhibitMediaChanged`. After commit, its handler runs `SyncExhibitMedia`, which reads the exhibit's current state, publishes the object learners may see and unpublishes every other object of the exhibit. A late or repeated event therefore does the right thing.
+    - Staff links come from the `staffMediaUrl` query (curator). The adapter also refuses non-staff actors.
+    - A retired exhibit shows nothing to learners.
+
+    **Review:** the new event, and whether `SyncExhibitMedia` should be a pg-boss job rather than an outbox handler.
+60. **`resolveScope` coverage** (R2). A part (index node or page range) is covered when it has at least one live fact. Coverage is computed with one catalogue query per part. **Review:** whether "covered" should use the coverage thresholds instead, and the query count for large selections.
+61. **`lineage` takes the brand but does not use it.** Lineage is about fact IDs and is not licensed. **Review:** none expected.
+62. **The licence is checked on every catalogue read**, so granting or revoking one needs no catalogue update. R4 lists licence changes among the in-transaction updates; reading the licence each time gives the same result. **Review:** acceptable, or project licences into the catalogue.
+63. **The back office's minimal UI is in Afrikaans** with literal strings. Paraglide is not set up, so AC-X1 (no hard-coded user-facing text) is not met in these two screens. **Review:** set up i18n before building more screens.
+64. **Domain errors map to HTTP-ish codes** in `apps/backoffice/src/server/errors.ts`: 403 not authorised, 404, 409 conflict, 422 rule broken. The message is the i18n key. **Review:** the mapping.
+65. **The outbox relay runs in the worker's main loop**: every 50 ms while events flow, every 1 s when idle. A failing handler stops its batch so that ordering is kept, and the event is retried with its attempts counted. **Review:** poison-event handling; there is no dead-letter yet.
 
 ## Doc conflicts found
 
-- **Catalogue contract location**: it is placed in `public/`, but the domain must use it. Handled as assumption 2.
+- **Catalogue contract location**: resolved by R18 (defined in the domain, re-exported by `public/`). See assumption 2.
+- **`reportProblem` signature**: CONTENT-CONTEXT.md §9.1 omits the client report ID, while the `ProblemReport` row and R17 require one. The published call takes `clientReportId`.
 - **TypeScript 7 vs dependency-cruiser**: the stack names the latest TypeScript, but dependency-cruiser 18 rejects TS 7. Pinned to TS 6.0. **Review:** upgrade once dependency-cruiser supports TS 7.
 - **`apps/worker`** is described in CONTENT-MODULE-STRUCTURE.md but missing from the TECH-STACK.md layout row. See assumption 9.
