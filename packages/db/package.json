@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./content": "./src/schema/content/index.ts",
-    "./system": "./src/schema/system.ts"
+    "./system": "./src/schema/system.ts",
+    "./orm": "./src/orm.ts",
+    "./orm-pg": "./src/orm-pg.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
