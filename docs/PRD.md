@@ -73,7 +73,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - **Dual indexing:** every fact is indexed to the **textbook's own index** (term, topic, subtopic, page), which is the **primary** structure used in the day-to-day experience, and cross-referenced to a **standard** (CAPS first). Questions are generally textbook-specific.
 - **Two review gates:** every fact is reviewed (Gate 1) by an independent AI check or a content curator (AC-C34); question review is risk-based (Gate 2).
 - **Question generation is curator-initiated,** with default options the curator can override, and can be repeated ("generate more questions").
-- A preloaded list of **~2,000 schools** is maintained as reference data.
+- A preloaded list of **~2,000 schools**, with each school's province, is **imported once** from the owner's spreadsheet and then maintained as reference data. Choosing a school is **required**: Slaag plans to approach schools later.
 
 **Engine**
 - **All** techniques in the first release. Adaptive Learning (paradigm), Knowledge Tracing (learner model) and Spaced Retrieval (reinforcement) are kept distinct.
@@ -131,7 +131,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-A3: Checkout uses PayFast onsite payment; the first charge is pro-rata to the 2nd of the next month, and recurring charges run on the 2nd. **Paid-through rule:** a collection on the 2nd pays up to and including the 1st of the next month; a pro-rata first charge also pays up to the 1st; an R0 start is paid through the day before its first collection. "The end of the paid month" elsewhere means this paid-through date.
 - [ ] AC-A4: A parent can start a card update from Slaag, which completes on PayFast.
 - [ ] AC-A5: A parent with an active subscription can add up to 3 children (Child members) to the account; a 4th is blocked with a clear message.
-- [ ] AC-A6: Creating a child requires only a short name (typically the first name), used to identify the child in reports; grade (4–7) and province are captured during child setup.
+- [ ] AC-A6: Creating a child requires only a short name (typically the first name), used to identify the child in reports; grade (4–7) and the child's school (with its province, AC-A18) are captured during child setup.
 - [ ] AC-A7: For each subject, the parent can confirm the textbook and turn the subject on, now or later. Subjects without a confirmed textbook stay inactive.
 - [ ] AC-A8: Children (Child members) have no sign-in details: no Google sign-in, email/password, username/password or PIN. A child can use Slaag only on a device the parent has linked, or through the parent's own signed-in app (AC-A11).
 - [ ] AC-A9: From the web app or phone app, the parent picks a child and taps "Link a device". Slaag shows a one-time **code (~8 characters) and a QR code**, valid **once**, for **that child only**, expiring after **15 minutes**.
@@ -148,8 +148,8 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
   - **A fresh start:** the parent's sign-in (email or social identity) is detached from the deleted account. Signing up again later with the same identity creates a **new account**, with no link to the old one. A parent who still belongs to another account or brand keeps their sign-in for it.
   - **If a step fails:** ending a mandate is retried for about 24 hours, then flagged to staff to end it in PayFast within 2 working days; audience removal is retried daily and flagged after 3 days. The account shows as **deletion pending** in the back office until every step is done, and the parent then gets a "your account has been deleted" email.
   - **Inactivity clock (AC-A16):** reactivating a subscription stops it; a later suspension or cancellation starts a new 12-month clock.
-- [ ] AC-A18: When enrolling a child, the parent selects the child's **school** from a searchable list of about 2,000 preloaded schools.
-- [ ] AC-A19: If the school isn't listed, the parent can enter a new school name, which is saved on the child's profile.
+- [ ] AC-A18: When enrolling a child, the parent **must** choose the child's school: they first pick the **province**, then search a list of about 2,000 preloaded schools limited to that province. The province is stored from this choice and isn't asked for separately.
+- [ ] AC-A19: If the school isn't listed, the parent chooses **Other** and enters the school's name (the province is already chosen). It is saved on the child's profile and queued for staff to consider adding to the list.
 - [ ] AC-A20: Province is stored for reporting and does not change content, scheduling or term dates at launch.
 - [ ] AC-A21: The parent web app has an **Account & subscription** page showing plan, status (Active / Overdue / Suspended / Cancelling / Cancelled), next billing date and amount, plus actions: update card, cancel, reactivate. The card on file is not shown (PayFast does not share it).
 - [ ] AC-A22: **Cancellation journey:** the parent confirms their intent, picks a reason (**not being used**, **not getting the benefit I expected**, **can't afford it**, **other** with free text), and confirms. Slaag cancels the subscription at PayFast, sets it to **Cancelling** until its paid-through date (AC-A3) and then **Cancelled**; cancelling while **Overdue or Suspended** makes it **Cancelled** at once, since the current month wasn't paid; and emails a confirmation. The reason is stored for reporting.
@@ -384,7 +384,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - ⚠️ **Delivery risk (highest):** about 11 weeks from 2026-11-14 to the February 2027 production launch, with the full engine, the Android app and responsive web app, PayFast billing, the back office, and curator-approved content across Gr 4–7 × 3–4 subjects × 2–3 textbooks × 4 terms. Planning should stage content (e.g. Term 1 topics first, since a February launch only needs Term 1 tests) and sequence the engine techniques behind a working core.
 - **Province:** assumed reporting-only, with the national school calendar (the user expanded scope to school selection without stating province's purpose). The school list could fill in province automatically.
 - **Custom school names:** assumed saved as entered and flagged for staff to add to the master list. Not confirmed.
-- **School list source:** where the ~2,000 schools come from (e.g. Department of Basic Education school master list, filtered to Afrikaans/dual-medium) is to be confirmed.
+- ~~**School list source:** where the ~2,000 schools come from is to be confirmed.~~ Resolved 2026-12-10: a one-time import from the owner's spreadsheet, which includes each school's province.
 - ~~**KPIs other than NPS:** proposed in R17 but not explicitly confirmed (AC-L4).~~ Confirmed 2026-12-10.
 - **Textbook copyright:** AI extraction from photographed copies Slaag owns needs legal review. Paraphrased statements (AC-C8, C14) are a partial buffer, not a legal clearance. **Deferred by the owner (2026-12-10, PRD review point 3):** no rights record, rights gates or source withdrawal before launch; revisit when a publisher makes contact or before a legal review.
 - **Importance defaults:** the tier signals (AC-C26), default weights, question counts per tier and the readiness threshold are set and tuned during early access.
@@ -556,6 +556,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-10 | **Success metrics confirmed** (PRD review, clarify 10): goals, not release gates; NPS survey timing and minimum responses (AC-L3); 60% and 70% targets decided with their definitions (AC-L4). |
 | 2026-12-10 | **Low-end, interrupted and accessible use** (PRD review, clarify 11): measurable performance on a reference phone (AC-G7); what the 5 MB covers (AC-G8); interruptions on Android and web (AC-G8a); accessibility baseline (AC-G8b) and skippable, reduce-motion celebrations (AC-G3). |
 | 2026-12-10 | **Credits reward the work** (PRD review, clarify 12): credits for completing sessions, streaks and entering post-test results; none for adding a test or finishing early; self-reported marks unverified and used only in aggregate (AC-G4). |
+| 2026-12-10 | **School setup** (PRD review, clarify 13): school list imported once from the owner's spreadsheet with provinces; choosing a school is required, after choosing the province (AC-A18); "Other" captures an unlisted school for staff to consider (AC-A19); province no longer asked for separately (AC-A6). |
 
 ## Interview Transcript
 <details>
