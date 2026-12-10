@@ -104,7 +104,7 @@ VersionedItem<T>
 | **Question** = `VersionedItem<QuestionContent>` | `QuestionId` | Type, difficulty, fact IDs, **anchor IDs** (all in one source document; stable IDs, used for liveness), **pinned input versions** (the exact fact-core, anchor and exhibit versions each question version was written from; used for history and traceability, design review R5), basis (paraphrase / anchor verbatim), prompt and options, model answer (citing facts), rubric (catalogue format), diagram crop | Can't be approved without model answer and rubric, versioned together; live only while its own version, its facts' cores and its anchors are live; ≥3 open problem reports → hold |
 | **GenerationRun** | `GenerationRunId` | Curator, fact selection, mode (generate more / regenerate), options, urgency, per-source counts, provenance, cost, **replacement set** (regenerate mode: the anchors to regenerate and the drafts produced for them; outcome "no replacement" if all are rejected) | Started only by a curator; only approved facts with live anchors are generated from; **no regenerate run may start on anchors with an open regenerate run** (R7) |
 | **ReviewBatch** | (generation run, source document) | Mechanical questions of that run and source; sample; sample verdicts | 10% sample **rounded up, at least 5** (a batch of 5 or fewer is reviewed in full), ≥95% pass → every question in the batch approved whole (question, model answer, rubric); otherwise the whole batch goes to full review; a failed sample item is rejected or edited and never goes live; none live before the batch passes (AC-C18, R13) |
-| **AiRoutingTable** | one per environment | For each AI task kind: the route (provider, model, prompt version), optional shadow route and sample rate | A route or shadow route can only be set to a configuration with a passing eval run for that task kind; changes apply to new submissions only (in-flight tasks finish on the route that started them) |
+| **AiRoutingTable** | one per environment | For each AI task kind: the route (provider, model, prompt version), optional shadow route and sample rate | Set freely by a system administrator (no evaluation gate, R14); changes apply to new submissions only (in-flight tasks finish on the route that started them) |
 | **ProblemReport** | `ProblemReportId` | Question + version, reporter role, reason, status | ≥3 open reports on one question place a hold; resolving the review releases it |
 
 ### 4.2 Value objects
@@ -262,7 +262,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `CombineCandidates` | Curator | Joins candidates into one before approval (no lineage) |
 | `EditCandidate` | Curator | Edits statement, paraphrases, anchor details, importance or links before deciding |
 | `RejectCandidate` | Curator | Rejects; no `FactId` is created |
-| `RegenerateWithFeedback` (candidate or fact) | Curator | **Herskep met terugvoer:** the curator selects what to redo (statement, paraphrase 1 or 2), writes feedback, and the AI produces a new draft version of the **same** candidate or fact (same ID), which goes back through review. Works on one item or a batch with one note. The feedback is stored with the version and can be added to the evaluation set |
+| `RegenerateWithFeedback` (candidate or fact) | Curator | **Herskep met terugvoer:** the curator selects what to redo (statement, paraphrase 1 or 2), writes feedback, and the AI produces a new draft version of the **same** candidate or fact (same ID), which goes back through review. Works on one item or a batch with one note. The feedback is stored with the version |
 | `ResolveOrphanedAnchor` | Curator | For an old anchor with no match after page replacement: retire it or re-anchor elsewhere; a fact left with no anchor is retired |
 
 ### 6.7 Fact maintenance (approved facts)
@@ -337,8 +337,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `SubmitAiReview` | Job | Submits an independent AI check for each new or changed item (fact candidate, anchor, link set, question) |
 | `RecordAiReview` | Job (AI result) | Applies only to the **exact draft version** it reviewed: if a curator edited the draft meanwhile, the verdict is discarded and the edited draft goes to the curator or a fresh AI review (R11). Confident → approves (auto-approval logged as AI); doubtful → curator queue with reasons |
 | `DrawSpotCheckSample` | Scheduled job | Samples auto-approved items at the configured rate (**20% for written questions**) into the curator's spot-check queue (AC-C34) |
-| `AddToEvalSet` | Curator | Adds a production item (an edit, rejection or spot-check result, with its input) to the Content AI evaluation set, tagged with the error type ([TESTING.md › Content AI evaluation](TESTING.md#content-ai-evaluation)) |
-| `SetAiRoute` | System administrator | Points a task kind at a route (provider, model, prompt version); refused unless that route has a passing eval run for the task kind |
+| `SetAiRoute` | System administrator | Points a task kind at a route (provider, model, prompt version), freely; suitability is judged by people (R14) |
 | `SetShadowRoute` | System administrator | A challenger route and sample rate (default 0%) for a task kind; a sample of real tasks is also sent to the challenger |
 | `RecordShadowResult` | Job (AI result) | Stores the challenger's output beside the champion's for comparison; never applied to content |
 | `RecordSpotCheck` | Curator | Pass / fail (with edits); updates the error rate per textbook and item kind, counted over the **last 50 spot checks**. Above **5% with at least 20 checks**, it places an **auto-approval pause** on that textbook and item kind (AC-C34, R13) |
@@ -353,7 +352,7 @@ Read models, not use cases; they don't load aggregates or call the domain. Each 
 | `ReviewQueue(kind)` | Candidates (Gate 1), anchors and link sets (light), questions (Gate 2 full), sampled questions, problem reports |
 | `PageNumberQueue`, `UnplacedQueue`, `RephotoQueue` | Curator work queues |
 | `Coverage(sourceDocument)` | Filterable by series. Pages uploaded / flagged / extracted, facts approved, questions generated / live, **facts with no live question anchored in this source**, Core facts with fewer than 2 and Supporting facts with fewer than 1, nodes not covered (including empty nodes), unplaced pages (AC-C6) |
-| `ProviderComparison` | Per task kind and route: eval scores, cost per page or per question, shadow agreement with the champion and with curator decisions |
+| `RoutePerformance` | Per task kind and route: spot-check error rate, curator edit and reject rates, problem reports, AI-reviewer doubt rate, cost per page or per question; side-by-side samples from a second route (R14) |
 | `SpotCheckErrorRate` | Error rate of auto-approved items per textbook and item kind, from spot checks |
 | `BrandContent(brand)` | Sources licensed to a brand |
 | `ExhibitsNeedingAlternatives` | Exhibits from closed sources linked to live facts, without an open alternative |
@@ -493,8 +492,8 @@ plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images,
 | O11 | Standards and language | One language-independent node with text per language; a later language's document is matched to existing nodes |
 | O12 | Where Standards live | A module inside the Content context |
 | O14 | Exhibit types | Diagram, table, chart/graph, map, photo, illustration, timeline, other |
-| O15 | Measuring AI quality in the pipeline | **Content AI evaluation set** with a gate on every prompt, model or pipeline change; first gold set before the first textbook; see [TESTING.md › Content AI evaluation](TESTING.md#content-ai-evaluation) |
-| O16 | Regenerating with feedback | Kept as a curator tool (**herskep met terugvoer**) for candidates, facts and questions: a new draft version of the same item, back through review; the feedback is stored and can feed the evaluation set |
+| O15 | Measuring AI quality in the pipeline | ~~Content AI evaluation set with a gate~~ **Dropped 2026-12-10 (R14):** human judgement from production signals per route |
+| O16 | Regenerating with feedback | Kept as a curator tool (**herskep met terugvoer**) for candidates, facts and questions: a new draft version of the same item, back through review; the feedback is stored |
 | O17 | Publisher vs series | **Series** is an entity (Platinum, Kollig, Via Afrika…); every textbook belongs to one; the publisher is not modelled. Back-office lists (sources, pipeline, review queues, spot checks, exhibits, coverage, runs) filter by series |
 
 ### Resolved (2026-12-10, Content design review)
@@ -515,9 +514,10 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R11 | Generation and review don't re-check their inputs | Runs pin a manifest (versions, openness); drafts are discarded when their inputs changed; AI review applies only to the exact draft version; preview counts are estimates; run end states completed / completed with failures / cancelled; per draft: generated → model-answer check → duplicate check → AI review or Gate 2. Tests: fact retired mid-run, source closed during a verbatim run, curator edit before AI review, partial provider failure |
 | R12 | Matching when a page isn't placed yet | Unplaced pages get a capped shortlist (same book ±5 pages, plus same grade and subject sharing a key term, max 50); waiting Gate 1 candidates always included; `RecheckAfterPlacement` suggests merges once placed; extraction context is the previous and next page, and a spanning fact belongs to its starting page. Tests: unplaced page whose fact exists, the same fact in two editions uploaded together, a fact spanning pages 60–61 |
 | R13 | AI review rules drifted across documents | Content design aligned with AC-C18 and AC-C34 (sample rounded up, min 5, whole-question approval, 20% written spot checks); error rate over the last 50 checks, pause from 20 checks; a pause beats the reviewer mode, including verdicts in flight; live items stay live and are listed for re-check; failed sample items never go live. Architecture corrected: under AI review the AI check also confirms matches |
+| R14 | Routing promotion evidence is underspecified | **Evaluation dropped by the owner:** no evaluation set, gold labels, eval runs or gate; a system administrator switches routes freely; suitability judged by people from production signals per route (`RoutePerformance`), with optional side-by-side samples |
 
 ### Still open
 | # | Open point | Suggested direction |
 |---|---|---|
 | O13 | Withdrawing a textbook (legal request) | Parked until needed |
-| O18 | Series-specific ingestion and evaluation prompts (different layouts per series, e.g. where keywords appear) | Future consideration, not decided: revisit once ingestion quality is tested across several series (ARCHITECTURE.md Debt Ledger D10) |
+| O18 | Series-specific ingestion prompts (different layouts per series, e.g. where keywords appear) | Future consideration, not decided: revisit once ingestion quality is tested across several series (ARCHITECTURE.md Debt Ledger D10) |

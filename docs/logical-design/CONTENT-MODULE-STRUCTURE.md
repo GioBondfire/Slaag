@@ -80,7 +80,7 @@ content/
 │   │   ├── importance-proposal-policy.ts     ← textbook signal → proposed tier + weight
 │   │   ├── provenance.ts                     ← provider, model, prompt version, route, cost, attempt
 │   │   ├── ai-routing-table.ts               ← task kind → route (provider, model, prompt version) + optional
-│   │   │                                       shadow route and rate; a route must have a passing eval run
+│   │   │                                       shadow route and rate; set freely by a system administrator (R14)
 │   │   └── *.test.ts
 │   │
 │   ├── facts/                                ← CORE DOMAIN
@@ -163,7 +163,7 @@ content/
 │   │   │   ├── collect-ai-results.ts            ← saves raw results, then applies each once (R10)
 │   │   │   ├── recover-ai-tasks.ts              ← finds lost tickets and unknown outcomes at the provider (R10)
 │   │   │   ├── retry-failed-step.ts          ← shows estimated cost for manual retries
-│   │   │   ├── set-ai-route.ts               ← system administrator; refused without a passing eval run
+│   │   │   ├── set-ai-route.ts               ← system administrator; no evaluation gate (R14)
 │   │   │   ├── set-shadow-route.ts           ← system administrator; challenger route + sample rate (default 0%)
 │   │   │   └── record-shadow-result.ts       ← stores a challenger's output beside the champion's; never applied
 │   │   │   ├── pause-source-pipeline.ts
@@ -233,7 +233,8 @@ content/
 │       ├── work-queues.ts                    ← page number, unplaced, re-photograph
 │       ├── coverage.ts
 │       ├── spot-check-error-rate.ts
-│       ├── provider-comparison.ts            ← per task kind and route: eval scores, shadow agreement, cost
+│       ├── route-performance.ts              ← per task kind and route: spot-check error rate, edit and reject
+│       │                                       rates, problem reports, doubt rate, cost; side-by-side samples (R14)
 │       ├── generation-run-log.ts
 │       ├── item-history.ts
 │       ├── traceability.ts
@@ -312,7 +313,7 @@ All of these tables live in the PostgreSQL schema **`content`** (declared once w
 **Relational by default; JSONB in three places.** Fact cores, anchors and links are fully relational: typed columns, `text[]` for paraphrases and key terms, and one row per link so a merge can find every link pointing at a fact and liveness can check both ends. `jsonb` is used only where the shape varies by type, the data is a read-model snapshot, or it is an AI record:
 1. **Question bodies:** prompt, options, model answer and rubric (rubric format v1), whose shape differs by question type and which are always read whole.
 2. **Catalogue snapshots:** a ready-made `LiveQuestion` per live question, so `sessionBundle` is one indexed read with no joins; rebuildable. Facts are **not** snapshotted: the catalogue keeps one relational row per live anchor (fact, anchor, textbook, pages, index node, position type, tier, weight), indexed by textbook + page and textbook + node, and `resolveScope` computes effective importance per call (design review R3).
-3. **AI records:** raw outputs, proposal details, provenance details and eval scores; fields that are filtered (provider, model, cost, task kind) stay columns.
+3. **AI records:** raw outputs, proposal details and provenance details; fields that are filtered (provider, model, cost, task kind) stay columns.
 
 Each `jsonb` value carries a format version and is validated with Zod in the repository mapper on write and read; a format change is upgraded in the mapper or by a data migration. The outbox and usage-limits tables are in `packages/db/src/schema/system/` (schema `system`); pg-boss manages its own tables in schema `pgboss`.
 
@@ -324,8 +325,7 @@ content/
 ├── ingestion.ts         ← ai_tasks (Slaag task ID, kind, target, input revision, route, attempt, state, provider ticket;
 │                          raw output as jsonb; R10), fact_candidates,
 │                          reconciliation_proposals (AI detail as jsonb), pipeline_pauses
-├── ai-routing.ts        ← ai_routes (per task kind: route + shadow route and rate), shadow_results,
-│                          eval_runs (route, task kind, scores, cost; written by evals/content)
+├── ai-routing.ts        ← ai_routes (per task kind: route + shadow route and rate), shadow_results
 ├── facts.ts             ← facts, fact_core_versions (statement; paraphrases and key terms as text[],
 │                          key terms indexed for matching), fact_lineage, source_anchors,
 │                          anchor_versions (verbatim, region, tier, weight as columns), fact_link_sets,
@@ -392,27 +392,6 @@ src/
 
 
 **Later: support and assurance.** When the back office supports customers (for example helping a parent recover their login), it grows beside Content: `server/support/` and `routes/support/`, calling `deps.identity` and `deps.account`, which the composition root adds with `createIdentityApplication(adapters)` and `createAccountApplication(adapters)`. The use cases live in those contexts and authorise a future staff role (for example *support agent*); every support action is audited (who, when, why), staff never see passwords, and acting as a customer is avoided or tightly limited.
-
-## `evals/content/` (developer tool, outside the product code)
-
-```
-evals/content/
-├── README.md               ← how to run, add cases, read results
-├── cases/                  ← private storage reference (closed textbook content is not committed)
-│   ├── page-reading/       ← page image + gold transcription
-│   ├── extraction/         ← page + gold facts (verbatim, type, tier, key terms, links)
-│   ├── matching/           ← candidate/fact pairs: same | different | same-but-changed
-│   ├── index-tree/         ← table of contents + gold tree and mappings
-│   ├── standards/          ← CAPS section + gold tree
-│   ├── questions/          ← facts + gold judgements of generated questions
-│   └── ai-review/          ← planted errors of known kinds
-├── splits.json             ← tuning vs held-out cases
-├── scorers/                ← text error rate, set matching, AI judge (with its own calibration cases)
-├── run.ts                  ← runs one task's eval against one or more routes (provider, model, prompt
-│                             version) through the same provider adapters as production; records cost
-└── report.ts               ← writes each run to content.eval_runs (what SetAiRoute checks and the
-                              ProviderComparison screen shows) and compares it with the baseline per metric
-```
 
 ## `apps/worker/src/`
 
