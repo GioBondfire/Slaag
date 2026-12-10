@@ -48,7 +48,7 @@ Targets are starting values, adjusted after the first run.
 - Stored privately like other source material (closed textbook content).
 
 **Use:**
-- **Gate:** every change to a prompt, model or pipeline code for a task runs that task's evaluation; it is accepted only if the target metric improves and no other metric drops beyond a tolerance (CI gate 8).
+- **Gate:** every change to a prompt, model or pipeline code for a task runs that task's evaluation; it is accepted only if **every metric meets its target and none drops beyond a tolerance**, judged on the held-out part; a change made to improve quality must also improve its target metric (CI gate 8; PRD AC-C36).
 - **Production signals per prompt version:** spot-check error rate, curator edit and reject rates, problem reports per 1,000 answers, AI-reviewer doubt rate.
 - **Where:** a separate developer tool (`evals/content/`), run from the command line or CI; each run costs a few dollars.
 
@@ -77,6 +77,6 @@ Run in this order; a failing gate stops the pipeline.
 5. **Concurrency tests** for the 15 invariants
 6. **Migration compatibility:** every schema change works with the currently running version (expand-contract)
 7. **Grader evaluation ≥ 90%:** only on changes to grading, prompts, rubric format or the grading provider adapter
-8. **Content AI evaluation:** only on changes to a Content prompt, model or pipeline task code; the target metric improves and no other metric drops beyond tolerance
+8. **Content AI evaluation:** only on changes to a Content prompt, model or pipeline task code; every metric meets its target on the held-out part and none drops beyond tolerance; quality changes must also improve their target metric
 
 Adapter contract tests against real provider sandboxes run on a schedule (nightly) and before each release, not on every change.
