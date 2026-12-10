@@ -1,5 +1,7 @@
 # Design Code Architecture Plan
 
+> **Dated history (2026-11-16 to 2026-12-09).** This plan records how the design was built. Its staging and open decisions are not kept up to date; current decisions live in [ARCHITECTURE.md](ARCHITECTURE.md), [CONTENT-CONTEXT.md](CONTENT-CONTEXT.md) and the [PRD](../PRD.md) (Content design review R26, 2026-12-10).
+
 Logical design only: technology-neutral. Technology choices live in [../TECH-STACK.md](../TECH-STACK.md).
 
 **No TECH-DEBT.md** (user decision, 2026-11-16): module-design findings, conventions, the debt budget and the debt ledger live in [ARCHITECTURE.md](ARCHITECTURE.md). Phases 7 and 8 extend those sections instead of creating TECH-DEBT.md.
