@@ -160,7 +160,8 @@ content/
 │   │   ├── reading/
 │   │   │   ├── submit-page-reading.ts
 │   │   │   ├── record-page-reading.ts        ← quality policy; exhibits recorded
-│   │   │   ├── collect-ai-results.ts
+│   │   │   ├── collect-ai-results.ts            ← saves raw results, then applies each once (R10)
+│   │   │   ├── recover-ai-tasks.ts              ← finds lost tickets and unknown outcomes at the provider (R10)
 │   │   │   ├── retry-failed-step.ts          ← shows estimated cost for manual retries
 │   │   │   ├── set-ai-route.ts               ← system administrator; refused without a passing eval run
 │   │   │   ├── set-shadow-route.ts           ← system administrator; challenger route + sample rate (default 0%)
@@ -243,6 +244,7 @@ content/
     ├── inbound/                              ← framework-free handlers; apps/ wire them in
     │   ├── jobs/
     │   │   ├── collect-ai-results.job.ts
+    │   │   ├── recover-ai-tasks.job.ts
     │   │   ├── pipeline-steps.job.ts         ← render, read, extract, match, AI review
     │   │   ├── draw-spot-check-sample.job.ts
     │   │   └── close-review-batch.job.ts
@@ -318,7 +320,8 @@ content/
 ├── sources.ts           ← series, source_documents, textbooks, uploads, pages, page_versions, brand_content_licences
 ├── index-trees.ts       ← index_trees, index_nodes, index_node_standard_maps
 ├── standards.ts         ← standards, standard_nodes, standard_node_texts (per language), standard_node_candidates
-├── ingestion.ts         ← ai_tasks (provenance columns; output as jsonb), fact_candidates,
+├── ingestion.ts         ← ai_tasks (Slaag task ID, kind, target, input revision, route, attempt, state, provider ticket;
+│                          raw output as jsonb; R10), fact_candidates,
 │                          reconciliation_proposals (AI detail as jsonb), pipeline_pauses
 ├── ai-routing.ts        ← ai_routes (per task kind: route + shadow route and rate), shadow_results,
 │                          eval_runs (route, task kind, scores, cost; written by evals/content)
