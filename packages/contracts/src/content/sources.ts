@@ -34,7 +34,6 @@ export const SourceDocumentRef = z.object({ sourceDocumentId: Id });
 export const RegisterUploadInput = z.object({
   sourceDocumentId: Id,
   sourceFileId: Id,
-  revision: z.string().optional(),
   grade: z.number().int().nullable().optional(),
   section: z.string().nullable().optional(),
   pageRanges: z.array(z.object({ from: z.number().int(), to: z.number().int() })).optional(),

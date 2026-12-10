@@ -13,7 +13,8 @@ import type { Difficulty, QuestionType } from "../../domain/questions/question-t
 import type { WrittenRubricV1 } from "../../domain/questions/rubric-v1.js";
 
 type Region = { x: number; y: number; width: number; height: number };
-export type FileRef = { sourceFileId: string; revision: string };
+/** A source file: the Drive file ID and, for uploads, the SHA-256 the bytes must match (R25). */
+export type FileRef = { sourceFileId: string; checksum: string | null };
 
 /**
  * Input and output of every AI task kind, in Content's own terms. The adapter validates the

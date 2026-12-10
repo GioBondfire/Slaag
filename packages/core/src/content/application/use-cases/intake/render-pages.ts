@@ -1,6 +1,8 @@
 import { type Actor, requireSystemOrCurator } from "../../../../shared/kernel/actor.js";
 import { PageVersion } from "../../../domain/sources/page-version.js";
+import { invariant } from "../../../../shared/kernel/errors.js";
 import { commit, type Deps } from "../../deps.js";
+import { sha256Hex } from "../../services/checksum.js";
 
 /**
  * Renders an upload into page images (splitting photographed spreads) and creates one page version
@@ -14,7 +16,9 @@ export const renderPages =
     requireSystemOrCurator(input.actor);
     const upload = await deps.uow.run((ctx) => ctx.repos.content.uploads.load(input.uploadId));
     if (upload.rendered) return { pageVersionIds: [...upload.pageVersionIds] };
-    const file = await deps.sources.fetch(upload.sourceFileId, upload.revision);
+    const file = await deps.sources.fetch(upload.sourceFileId);
+    // R25: the bytes must still be the ones registered; a mismatch is flagged as a step failure.
+    invariant((await sha256Hex(file.bytes)) === upload.checksum, "error.upload.checksum_mismatch", { uploadId: upload.id });
     const images = await deps.renderer.render(file.bytes);
     const stored: { fileIndex: number; spreadHalf: "left" | "right" | null; ref: string }[] = [];
     for (const img of images) stored.push({ fileIndex: img.fileIndex, spreadHalf: img.spreadHalf, ref: await deps.media.putPrivate(img.image, img.contentType) });

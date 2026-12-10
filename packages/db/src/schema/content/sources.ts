@@ -72,7 +72,8 @@ export const uploads = content.table("uploads", {
   id: text("id").primaryKey(),
   sourceDocumentId: text("source_document_id").notNull().references(() => sourceDocuments.id),
   sourceFileId: text("source_file_id").notNull(),
-  fileRevision: text("file_revision").notNull(),
+  /** SHA-256 of the file's bytes, hex (R25). */
+  checksum: text("checksum").notNull(),
   grade: integer("grade"),
   section: text("section"),
   pageRangeFrom: integer("page_range_from").array().notNull(),
@@ -84,7 +85,7 @@ export const uploads = content.table("uploads", {
   pageVersionIds: text("page_version_ids").array().notNull(),
   rendered: boolean("rendered").notNull(),
   revision: revision(),
-}, (t) => [uniqueIndex("uploads_file_revision_uq").on(t.sourceFileId, t.fileRevision)]);
+}, (t) => [uniqueIndex("uploads_file_checksum_uq").on(t.sourceFileId, t.checksum)]);
 
 export const pages = content.table("pages", {
   id: text("id").primaryKey(),

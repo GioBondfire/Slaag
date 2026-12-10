@@ -124,7 +124,7 @@ export interface TraceabilityRow {
     factId: string;
     pageVersionIds: string[];
     pageNumbers: number[];
-    uploads: { uploadId: string; sourceFileId: string; revision: string }[];
+    uploads: { uploadId: string; sourceFileId: string; checksum: string }[];
     sourceDocument: { sourceDocumentId: string; title: string };
   }[];
 }

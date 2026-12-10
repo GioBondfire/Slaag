@@ -1,7 +1,9 @@
-/** The source document repository (Google Drive Shared Drive), by file ID and revision. */
+/**
+ * The source document repository (Google Drive Shared Drive), by file ID. Drive's revision history
+ * is never relied on: Content checks the bytes against the checksum it recorded (R25).
+ */
 export interface SourceRepository {
-  fetch(fileId: string, revision: string): Promise<{ bytes: Uint8Array; contentType: string }>;
-  revisionOf(fileId: string): Promise<string>;
+  fetch(fileId: string): Promise<{ bytes: Uint8Array; contentType: string }>;
 }
 
 /**

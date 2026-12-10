@@ -49,7 +49,7 @@ export const uploadStandardDocument =
         attempt: 1,
         input: {
           sourceDocumentId: doc.id,
-          file: { sourceFileId: input.sourceFileId, revision: input.revision },
+          file: { sourceFileId: input.sourceFileId, checksum: null },
           standardId: standard.id,
           language: input.language,
           levelNames: standard.snapshot().levelNames,

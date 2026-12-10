@@ -121,8 +121,8 @@ export async function textbookWithIndex(h: ContentHarness, mode: "curator_review
 }
 
 /** Uploads a file of `pages` pages and runs the pipeline to Gate 1. */
-export async function uploadPages(h: ContentHarness, sourceDocumentId: string, fileId: string, pages: number, revision = "rev1") {
-  h.sources.add(fileId, pages, revision);
+export async function uploadPages(h: ContentHarness, sourceDocumentId: string, fileId: string, pages: number) {
+  h.sources.add(fileId, pages);
   const res = await h.content.registerUpload({ actor: curator, sourceDocumentId, sourceFileId: fileId, pageRanges: [{ from: 1, to: pages }] });
   await h.settle();
   return res;

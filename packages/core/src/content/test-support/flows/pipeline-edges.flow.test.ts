@@ -3,13 +3,23 @@ import { contentHarness, curator, system } from "../harness.js";
 import { happyResponders, statementOf, textbookWithIndex, uploadPages } from "./flow-fixtures.js";
 
 describe("ingestion edge cases", () => {
-  it("registers the same file revision once", async () => {
+  it("registers the same file and checksum once (R25)", async () => {
     const h = contentHarness(happyResponders());
     const { sourceDocumentId } = await textbookWithIndex(h);
     const first = await uploadPages(h, sourceDocumentId, "file_1", 1);
     const again = await h.content.registerUpload({ actor: curator, sourceDocumentId, sourceFileId: "file_1" });
     expect(again).toEqual({ uploadId: first.uploadId, created: false });
     expect(await h.repos().pageVersions.listCurrentBySource(sourceDocumentId)).toHaveLength(1);
+  });
+
+  it("flags a registered file whose bytes changed in Drive (R25)", async () => {
+    const h = contentHarness(happyResponders());
+    const { sourceDocumentId } = await textbookWithIndex(h);
+    h.sources.add("file_1", 1);
+    const { uploadId } = await h.content.registerUpload({ actor: curator, sourceDocumentId, sourceFileId: "file_1" });
+    h.sources.add("file_1", 1, "changed"); // overwritten before rendering
+    await expect(h.content.renderPages({ actor: curator, uploadId })).rejects.toThrow("error.upload.checksum_mismatch");
+    await expect(h.content.registerUpload({ actor: curator, sourceDocumentId, sourceFileId: "file_1" })).rejects.toThrow("error.upload.file_changed");
   });
 
   it("re-uploading a page supersedes the old version and keeps the fact and anchor IDs", async () => {
@@ -19,8 +29,8 @@ describe("ingestion edge cases", () => {
     const [row] = await h.content.queries.reviewQueue({ actor: curator, kind: "candidates", filter: {} });
     const { factId, anchorId } = await h.content.approveCandidateAsNewFact({ actor: curator, candidateId: row?.itemId as string });
 
-    await uploadPages(h, sourceDocumentId, "file_1", 1, "rev2");
-    const all = await h.repos().pageVersions.listByUpload((await h.repos().uploads.findByFile("file_1", "rev1"))?.id as string);
+    await uploadPages(h, sourceDocumentId, "file_2", 1); // a correction is a new file (R25)
+    const all = await h.repos().pageVersions.listByUpload((await h.repos().uploads.listByFile("file_1"))[0]?.id as string);
     expect(all[0]?.pipelineState).toBe("superseded");
     const [proposal] = await h.content.queries.reviewQueue({ actor: curator, kind: "candidates", filter: {} });
     const candidate = await h.repos().factCandidates.load(proposal?.itemId as string);

@@ -54,7 +54,7 @@ describe("spot checks", () => {
     const checks = await h.content.queries.reviewQueue({ actor: curator, kind: "spot_checks", filter: {} });
     expect(checks).toHaveLength(3);
     await h.content.setAutoApproval({ actor: curator, sourceDocumentId, itemKind: "fact_core", paused: true });
-    await uploadPages(h, sourceDocumentId, "file_2", 1, "rev9");
+    await uploadPages(h, sourceDocumentId, "file_2", 1);
     const queued = await h.content.queries.reviewQueue({ actor: curator, kind: "candidates", filter: {} });
     expect(queued.length).toBeGreaterThan(0); // paused: candidates go to the curator, not the AI check
 

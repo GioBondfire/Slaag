@@ -69,7 +69,7 @@ export function inMemoryContentRepositories(t: InMemoryTables): ContentRepositor
     series: { ...repo(series), findByName: async (name) => (await series.filter((s) => s.name.toLowerCase() === name.toLowerCase()))[0] },
     sourceDocuments: repo(table(t, "source_documents", SourceDocument.restore)),
     indexTrees: repo(table(t, "index_trees", IndexTree.restore)),
-    uploads: { ...repo(uploads), findByFile: async (f, rev) => (await uploads.filter((u) => u.sourceFileId === f && u.revision === rev))[0] },
+    uploads: { ...repo(uploads), listByFile: (f) => uploads.filter((u) => u.sourceFileId === f) },
     pages: repo(table(t, "pages", Page.restore)),
     pageVersions: {
       ...repo(pageVersions),

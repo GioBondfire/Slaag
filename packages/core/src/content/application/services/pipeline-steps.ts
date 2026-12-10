@@ -37,7 +37,7 @@ export async function submitReading(ctx: Ctx, deps: Deps, pv: PageVersion, queue
       attempt: pv.attemptsOf("read"),
       input: {
         pageVersionId: pv.id,
-        file: { sourceFileId: upload.sourceFileId, revision: upload.revision },
+        file: { sourceFileId: upload.sourceFileId, checksum: upload.checksum },
         fileIndex: pv.snapshot().fileIndex,
         spreadHalf: pv.snapshot().spreadHalf,
         imageRef: pv.imageRef,

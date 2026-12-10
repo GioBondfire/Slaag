@@ -30,7 +30,7 @@ export const uploadTableOfContents =
         subject: { sourceDocumentId: doc.id },
         subjectKey: `${doc.id}:${input.sourceFileId}:${input.revision}`,
         attempt: 1,
-        input: { sourceDocumentId: doc.id, tableOfContents: { sourceFileId: input.sourceFileId, revision: input.revision }, language: doc.language, standardNodes },
+        input: { sourceDocumentId: doc.id, tableOfContents: { sourceFileId: input.sourceFileId, checksum: null }, language: doc.language, standardNodes },
         urgency: "real_time",
       });
       queue(task);

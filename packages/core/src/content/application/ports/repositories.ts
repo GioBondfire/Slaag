@@ -40,7 +40,8 @@ export interface SeriesRepository extends Repository<Series> {
   findByName(name: string): Promise<Series | undefined>;
 }
 export interface UploadRepository extends Repository<Upload> {
-  findByFile(sourceFileId: string, revision: string): Promise<Upload | undefined>;
+  /** Uploads registered from this Drive file (one per distinct checksum). */
+  listByFile(sourceFileId: string): Promise<Upload[]>;
 }
 export interface PageVersionRepository extends Repository<PageVersion> {
   listByUpload(uploadId: string): Promise<PageVersion[]>;

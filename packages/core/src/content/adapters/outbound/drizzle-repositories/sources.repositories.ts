@@ -161,25 +161,23 @@ export function uploadRepository(db: Db): UploadRepository {
     table: c.uploads,
     whereId: (id) => eq(c.uploads.id, id),
     idOf: (r) => r.id as string,
-    toRow: ({ revision, pageRanges, uploadedBy, ...s }) => ({
+    toRow: ({ pageRanges, uploadedBy, ...s }) => ({
       ...s,
-      fileRevision: revision,
       pageRangeFrom: pageRanges.map((p) => p.from),
       pageRangeTo: pageRanges.map((p) => p.to),
       uploadedBy: actorText(uploadedBy),
     }),
     fromRow: (r) => {
-      const { fileRevision, pageRangeFrom, pageRangeTo, uploadedBy, revision: _rev, ...rest } = r;
+      const { pageRangeFrom, pageRangeTo, uploadedBy, revision: _rev, ...rest } = r;
       return {
         ...(rest as unknown as UploadState),
-        revision: fileRevision as string,
         pageRanges: (pageRangeFrom as number[]).map((from, i) => ({ from, to: (pageRangeTo as number[])[i] as number })),
         uploadedBy: actorRefOf(uploadedBy as string),
       };
     },
     restore: Upload.restore,
   });
-  return { ...base, findByFile: async (f, rev) => (await base.findWhere(and(eq(c.uploads.sourceFileId, f), eq(c.uploads.fileRevision, rev))))[0] };
+  return { ...base, listByFile: (f) => base.findWhere(eq(c.uploads.sourceFileId, f)) };
 }
 
 export function pageRepository(db: Db): Repository<Page> {

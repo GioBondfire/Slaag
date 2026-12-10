@@ -25,5 +25,5 @@ export const unconfiguredMediaStore: MediaStore = {
     throw new NotConfigured("media store (R2)");
   },
 };
-export const unconfiguredSourceRepository: SourceRepository = { fetch: fail("source repository (Drive)"), revisionOf: fail("source repository (Drive)") } as SourceRepository;
+export const unconfiguredSourceRepository: SourceRepository = { fetch: fail("source repository (Drive)") };
 export const unconfiguredPageRenderer: PageRenderer = { render: fail("page renderer") };

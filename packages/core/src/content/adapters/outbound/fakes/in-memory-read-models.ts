@@ -212,7 +212,7 @@ export function inMemoryReadModels(t: InMemoryTables): ContentReadModels {
           const uploads = c.pageVersionIds.flatMap((pv) => {
             const p = t.table<PageVersionState>("page_versions").get(pv)?.state;
             const u = p ? t.table<UploadState>("uploads").get(p.uploadId)?.state : undefined;
-            return u ? [{ uploadId: u.id, sourceFileId: u.sourceFileId, revision: u.revision }] : [];
+            return u ? [{ uploadId: u.id, sourceFileId: u.sourceFileId, checksum: u.checksum }] : [];
           });
           const doc = t.table<SourceDocumentState>("source_documents").get(a.sourceDocumentId)?.state;
           anchors.push({ anchorId: id, factId: a.factId, pageVersionIds: c.pageVersionIds, pageNumbers: c.pageNumbers, uploads, sourceDocument: { sourceDocumentId: a.sourceDocumentId, title: doc?.title ?? "" } });

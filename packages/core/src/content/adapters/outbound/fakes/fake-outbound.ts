@@ -43,21 +43,17 @@ export class InMemoryMediaStore implements MediaStore {
   }
 }
 
-/** Source repository with files registered by the test: fileId → revision and page count. */
+/** Source repository with files registered by the test: fileId → page count and a content label. */
 export class InMemorySourceRepository implements SourceRepository {
-  readonly files = new Map<string, { revision: string; pages: number }>();
-  add(fileId: string, pages: number, revision = "rev1"): void {
-    this.files.set(fileId, { revision, pages });
+  readonly files = new Map<string, { label: string; pages: number }>();
+  /** Registers (or replaces, to simulate a file changed in Drive) a file's content. */
+  add(fileId: string, pages: number, label = "v1"): void {
+    this.files.set(fileId, { label, pages });
   }
-  async fetch(fileId: string, revision: string) {
-    const f = this.files.get(fileId);
-    if (!f || f.revision !== revision) throw new Error(`file ${fileId}@${revision} not found`);
-    return { bytes: new TextEncoder().encode(`pages:${f.pages}`), contentType: "application/pdf" };
-  }
-  async revisionOf(fileId: string): Promise<string> {
+  async fetch(fileId: string) {
     const f = this.files.get(fileId);
     if (!f) throw new Error(`file ${fileId} not found`);
-    return f.revision;
+    return { bytes: new TextEncoder().encode(`pages:${f.pages}:${f.label}`), contentType: "application/pdf" };
   }
 }
 

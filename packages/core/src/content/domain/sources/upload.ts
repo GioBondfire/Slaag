@@ -9,7 +9,8 @@ export interface UploadState {
   id: string;
   sourceDocumentId: string;
   sourceFileId: string;
-  revision: string;
+  /** SHA-256 of the file's bytes, hex (R25). */
+  checksum: string;
   grade: number | null;
   section: string | null;
   pageRanges: { from: number; to: number }[];
@@ -22,13 +23,17 @@ export interface UploadState {
   rendered: boolean;
 }
 
-/** One registered source file revision with its tags (AC-C3). Idempotent on (source file ID, revision). */
+/**
+ * One registered source file with its tags (AC-C3). Identified by the Drive file ID and the SHA-256
+ * checksum of its bytes; idempotent on both (R25). A registered file is never replaced: a
+ * correction is a new file.
+ */
 export class Upload extends AggregateRoot<UploadState> {
   static restore(s: UploadState, r: number): Upload {
     return new Upload(s, r);
   }
   static register(id: string, s: Omit<UploadState, "id" | "pageVersionIds" | "rendered">): Upload {
-    invariant(s.sourceFileId.length > 0 && s.revision.length > 0, "error.upload.file_ref");
+    invariant(s.sourceFileId.length > 0 && /^[0-9a-f]{64}$/.test(s.checksum), "error.upload.file_ref");
     for (const r of s.pageRanges) invariant(r.from >= 1 && r.to >= r.from, "error.upload.page_range", r);
     const u = new Upload({ id, ...s, pageVersionIds: [], rendered: false }, 0);
     u.raise(contentEvent("UploadRegistered", s.uploadedAt, { uploadId: id, sourceDocumentId: s.sourceDocumentId }));
@@ -40,8 +45,8 @@ export class Upload extends AggregateRoot<UploadState> {
   get sourceFileId() {
     return this.state.sourceFileId;
   }
-  get revision() {
-    return this.state.revision;
+  get checksum() {
+    return this.state.checksum;
   }
   get editionLabel() {
     return this.state.editionLabel;
