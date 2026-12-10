@@ -309,7 +309,7 @@ All of these tables live in the PostgreSQL schema **`content`** (declared once w
 
 **Relational by default; JSONB in three places.** Fact cores, anchors and links are fully relational: typed columns, `text[]` for paraphrases and key terms, and one row per link so a merge can find every link pointing at a fact and liveness can check both ends. `jsonb` is used only where the shape varies by type, the data is a read-model snapshot, or it is an AI record:
 1. **Question bodies:** prompt, options, model answer and rubric (rubric format v1), whose shape differs by question type and which are always read whole.
-2. **Catalogue snapshots:** ready-made `LiveQuestion` and `FactRef` per live item, so `sessionBundle` is one indexed read with no joins; rebuildable.
+2. **Catalogue snapshots:** a ready-made `LiveQuestion` per live question, so `sessionBundle` is one indexed read with no joins; rebuildable. Facts are **not** snapshotted: the catalogue keeps one relational row per live anchor (fact, anchor, textbook, pages, index node, position type, tier, weight), indexed by textbook + page and textbook + node, and `resolveScope` computes effective importance per call (design review R3).
 3. **AI records:** raw outputs, proposal details, provenance details and eval scores; fields that are filtered (provider, model, cost, task kind) stay columns.
 
 Each `jsonb` value carries a format version and is validated with Zod in the repository mapper on write and read; a format change is upgraded in the mapper or by a data migration. The outbox and usage-limits tables are in `packages/db/src/schema/system/` (schema `system`); pg-boss manages its own tables in schema `pgboss`.
@@ -331,8 +331,8 @@ content/
 ├── questions.ts         ← questions, question_versions (body jsonb: prompt, options, model answer,
 │                          rubric v1), generation_runs (options and counts as jsonb)
 ├── review.ts            ← holds, review_batches, spot_checks, problem_reports, transition_log
-├── catalogue.ts         ← live catalogue projection: liveness stored, plus ready-made snapshots as jsonb
-│                          (LiveQuestion per live question, FactRef per live fact) for Prep's reads
+├── catalogue.ts         ← live catalogue projection: liveness stored; live_anchors (one row per live anchor,
+│                          indexed by textbook + page and textbook + node); LiveQuestion snapshots as jsonb
 └── index.ts
 migrations/              ← Drizzle Kit SQL, version-controlled (shared folder for all contexts)
 ```
