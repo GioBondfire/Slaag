@@ -4,7 +4,8 @@ The planned source layout for the Content context, file by file. It follows the 
 
 ## Rules this layout enforces
 
-- **Dependencies point inward:** `domain` imports nothing outside `domain`; `application` imports `domain`; `adapters` import `application` and `domain`. Checked by a dependency-rule lint in CI.
+- **Dependencies point inward:** `domain` imports nothing outside `domain` except the **shared kernel** (`shared/kernel/`: IDs, `Actor`, `Result`, money, dates; nothing context-specific); `application` imports `domain`; `adapters` import `application` and `domain`. Checked by a dependency-rule lint in CI. The domain never imports `public/`; `public/` re-exports domain definitions (Content design review, code structure, 2026-12-10).
+- **The tree below is the target map, not a scaffold.** Files and ports are added when a real use case needs them; a read port may serve a group of related screens. The first Content build step is the **vertical slice** (see the end of this file).
 - **Three entry points, each for one kind of caller** (design review R19), enforced by the package's `exports` list and a lint rule:
 
   | Import path | Contains | Who may import it |
@@ -58,9 +59,9 @@ content/
 │   ├── catalogue-contract/                   ← Published language, versioned
 │   │   ├── fact-ref.ts                       ← FactRef { factId, effectiveImportance, anchors in scope, links, lineage }
 │   │   ├── live-question.ts                  ← LiveQuestion { questionId, version, type, prompt, options, exhibit URL, … }
-│   │   ├── rubric-v1.ts                      ← Rubric format version 1 (Zod schema + types)
+│   │   ├── rubric-v1.ts                      ← re-exports domain/questions/rubric-v1.ts (defined in the domain)
 │   │   ├── question-types.ts                 ← question types, defined once
-│   │   ├── effective-importance.ts           ← effectiveImportance(fact, scope, anchorPreference?)
+│   │   ├── effective-importance.ts           ← re-exports domain/facts/importance.ts (defined in the domain)
 │   │   └── anchor-preference.ts
 │   └── events.ts                             ← events other contexts consume: FactsMerged, FactSplit, BrandContentLicenceChanged
 │
@@ -144,6 +145,8 @@ content/
 ├── application/                              ← RING 2: use cases, query services, ports
 │   ├── ports/
 │   │   ├── content-ai.ts                     ← submit(task, urgency) / collect(); task kinds
+│   │   ├── content-ai-tasks/                 ← provider-neutral input and output schema per task kind
+│   │   │                                       (moved from the adapter; adapters translate to and from these)
 │   │   ├── source-repository.ts              ← fetch(fileId); caller checks the checksum (R25)
 │   │   ├── media-store.ts                    ← putPrivate, signedStaffUrl, publish / unpublish, publicUrl (R16)
 │   │   ├── repositories.ts                   ← WRITE side: one interface per aggregate (load, save with
@@ -278,8 +281,7 @@ content/
         │   ├── routing-content-ai.ts         ← implements ContentAI; routes each task kind to its route
         │   │                                   (provider, model, prompt version) from the AI routing table;
         │   │                                   optional shadow route; tickets carry the provider for collect()
-        │   ├── task-schemas/                 ← ONE output schema per task kind, shared by every provider
-        │   │   └── page-reading.schema.ts, candidate-extraction.schema.ts, …
+        │   │                                   (task schemas live in application/ports/content-ai-tasks/)
         │   ├── pricing.ts                    ← price per model (input, output, cached, batch) → cost in USD
         │   ├── content-ai.contract.test.ts   ← one suite, run against every provider adapter and the fake
         │   ├── anthropic/                    ← one folder per provider, same shape
@@ -478,3 +480,16 @@ usage-limits/
 └── adapters/…                  ← Drizzle counters; UsageLimitReached → outbox
 ```
 Prep's `Marking` calls `usage-limits` before each model call; Content does not use it yet.
+
+## First build step: the vertical slice
+
+Agreed 2026-12-10 (Content design review, code structure). Before the full back office is built, one thin path proves the structure end to end on the real database and job queue:
+
+1. A back-office server function authenticates a curator and calls `ApproveCandidateAsNewFact` through `deps.content`.
+2. The use case authorises, loads the candidate at the expected version and calls the domain transition.
+3. Content's Unit of Work saves the candidate resolution, the fact, its anchor, the outbox event **and the live-catalogue update** in one transaction (R4, R20).
+4. Prep calls `resolveScope` through `@slaag/core/content` for a brand that holds the licence and finds the new fact; a brand without the licence does not (R15).
+
+Tests on this path: a double-clicked approval (applied once), two curators editing the same candidate at once (one wins, the other is told), and CI rejecting a deliberately forbidden import across each boundary (R19).
+
+**Each app gets only what it uses:** the parent and child web app gets the published catalogue and `reportProblem`; the back office gets the staff use cases and queries; the worker gets the job registrations from `@slaag/core/content/worker`.
