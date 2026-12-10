@@ -125,7 +125,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-A1: A parent can register and sign in only with **Google** or with **email and password**. No other sign-in methods are offered.
 - [ ] AC-A1a: Email-and-password registration requires email verification before the account can subscribe, a minimum password strength, and a self-service "forgot password" reset by emailed link. Repeated failed sign-ins are rate-limited. Passwords are stored only as strong salted hashes.
 - [ ] AC-A1b: A parent who registered with email and password can later sign in with Google using the same verified email address (and the reverse), and ends up in the same account rather than a duplicate.
-- [ ] AC-A2: Registration records the parent's POPIA consent for processing their children's data (timestamped).
+- [ ] AC-A2: Registration records the parent's POPIA consent for processing their children's data (timestamped). The **terms and conditions** state that children's prep answers are sent to **third-party AI models** to be marked. *(Further consent rules, such as guardian confirmation, consent scope, withdrawal, provider retention and redaction, are deferred by the owner, 2026-12-10.)*
 - [ ] AC-A3: Checkout uses PayFast onsite payment; the first charge is pro-rata to the 2nd of the next month, and recurring charges run on the 2nd.
 - [ ] AC-A4: A parent can start a card update from Slaag, which completes on PayFast.
 - [ ] AC-A5: A parent with an active subscription can add up to 3 children (Child members) to the account; a 4th is blocked with a clear message.
@@ -520,6 +520,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-10 | **Early access instead of a closed pilot** (PRD review point 1): January 2027 is public and paid, limited to supported textbooks (AC-L1a), behind a release gate (AC-L1b); slip rule for the Term 1 target (AC-L1c); February is the full launch (AC-L2). AC-E1, E2, E7 and E9 are measured during early access. |
 | 2026-12-10 | **Launch content released term by term** (PRD review point 2): each term live 2 weeks before it starts (AC-C23); usable coverage and "supported textbook" defined (AC-C38); what families see when content isn't ready (AC-C39). |
 | 2026-12-10 | **Textbook copyright risk deferred** (PRD review point 3): accepted by the owner for now; withdrawing a source (O13) stays parked. |
+| 2026-12-10 | **Third-party AI marking disclosed** (PRD review point 4): the terms and conditions say prep answers are sent to third-party AI models for marking (AC-A2); the rest of the children's-data lifecycle is deferred. |
 
 ## Interview Transcript
 <details>
