@@ -1,5 +1,5 @@
 import type { ActorRef } from "../../../shared/kernel/actor.js";
-import type { AiTask } from "../../domain/ingestion/ai-task.js";
+import type { AiTask } from "../../domain/ai-work/ai-task.js";
 import type { ReviewRoute } from "../../domain/review/review-policies.js";
 import type { VersionedAggregate } from "../../domain/review/versioned-aggregate.js";
 import type { Ctx, Deps } from "../deps.js";

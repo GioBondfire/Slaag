@@ -4,9 +4,9 @@ import type { Db } from "../../../../shared/adapters/drizzle/types.js";
 import type { CatalogueAnchorRow, CatalogueFactRow } from "../../../application/ports/catalogue-projection.js";
 import type { CatalogueReads, SelectableFact } from "../../../application/ports/read-models.js";
 import type { FactLink } from "../../../domain/facts/fact-link-set.js";
-import { effectiveImportance } from "../../../public/catalogue-contract/effective-importance.js";
-import type { FactRef } from "../../../public/catalogue-contract/fact-ref.js";
-import type { LiveQuestion } from "../../../public/catalogue-contract/live-question.js";
+import { effectiveImportance } from "../../../domain/facts/effective-importance.js";
+import type { FactRef } from "../../../domain/catalogue/fact-ref.js";
+import type { LiveQuestion } from "../../../domain/catalogue/live-question.js";
 import { indexTreeRepository } from "../drizzle-repositories/sources.repositories.js";
 import { reviveJson } from "../drizzle-repositories/support.js";
 

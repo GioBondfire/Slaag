@@ -1,13 +1,13 @@
 import { type Actor, requireSystemOrCurator } from "../../../../shared/kernel/actor.js";
 import { DomainError } from "../../../../shared/kernel/errors.js";
 import type { MicroUsd } from "../../../../shared/kernel/money.js";
-import { routeKey } from "../../../domain/ingestion/provenance.js";
-import type { AiTask } from "../../../domain/ingestion/ai-task.js";
+import { routeKey } from "../../../domain/ai-work/provenance.js";
+import type { AiTask } from "../../../domain/ai-work/ai-task.js";
 import type { SourceCounts } from "../../../domain/questions/generation-run.js";
 import { MechanicalRubric } from "../../../domain/questions/mechanical-rubric.js";
 import { assertQuestionContent, Question, type QuestionContent } from "../../../domain/questions/question.js";
-import { isMechanical } from "../../../public/catalogue-contract/question-types.js";
-import { RUBRIC_FORMAT_VERSION } from "../../../public/catalogue-contract/rubric-v1.js";
+import { isMechanical } from "../../../domain/questions/question-types.js";
+import { RUBRIC_FORMAT_VERSION } from "../../../domain/questions/rubric-v1.js";
 import { type Ctx, commit, type Deps } from "../../deps.js";
 import type { TaskOutput } from "../../ports/content-ai.js";
 import { queueAiTask, SYSTEM_REF, withAiDispatch } from "../../services/ai-dispatch.js";

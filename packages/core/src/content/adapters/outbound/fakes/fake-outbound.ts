@@ -1,8 +1,8 @@
 import type { EvalRunReads } from "../../../application/ports/eval-runs.js";
 import type { MediaAudience, MediaStore } from "../../../application/ports/media-store.js";
 import type { PageRenderer, SourceRepository } from "../../../application/ports/source-repository.js";
-import type { AiTaskKind } from "../../../domain/ingestion/ai-routing-table.js";
-import { type AiRoute, routeKey } from "../../../domain/ingestion/provenance.js";
+import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
+import { type AiRoute, routeKey } from "../../../domain/ai-work/provenance.js";
 
 /** Media store keeping bytes in memory; refs are sequential, URLs say who they are for. */
 export class InMemoryMediaStore implements MediaStore {

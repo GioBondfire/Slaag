@@ -1,6 +1,6 @@
 import { AggregateRoot } from "../../../shared/kernel/aggregate.js";
 import { invariant } from "../../../shared/kernel/errors.js";
-import { type RandomSource, sample } from "../../../shared/ports/random.js";
+import { type RandomSource, sample } from "../../../shared/kernel/random.js";
 import { ContentSettings } from "../content-settings.js";
 import { contentEvent } from "../events.js";
 

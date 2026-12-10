@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { LINK_TYPES } from "../../../../domain/facts/fact-link-set.js";
-import { IMPORTANCE_TIERS } from "../../../../domain/facts/importance.js";
-import { EXHIBIT_TYPES, FACT_TYPES, IMPORTANCE_SIGNALS, POSITION_TYPES } from "../../../../domain/facts/value-objects/index.js";
-import { LAYOUT_BLOCK_KINDS } from "../../../../domain/sources/page-version.js";
-import { DIFFICULTIES, QUESTION_TYPES, type QuestionType } from "../../../../public/catalogue-contract/question-types.js";
+import { LINK_TYPES } from "../../../domain/facts/fact-link-set.js";
+import { IMPORTANCE_TIERS } from "../../../domain/facts/importance.js";
+import { EXHIBIT_TYPES, FACT_TYPES, IMPORTANCE_SIGNALS, POSITION_TYPES } from "../../../domain/facts/value-objects/index.js";
+import { LAYOUT_BLOCK_KINDS } from "../../../domain/sources/page-version.js";
+import { DIFFICULTIES, QUESTION_TYPES, type QuestionType } from "../../../domain/questions/question-types.js";
 
 /** Building blocks shared by the task output schemas. Coordinates are relative (0–1). */
 const unit = z.number().min(0).max(1);

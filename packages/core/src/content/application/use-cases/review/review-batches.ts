@@ -1,6 +1,6 @@
 import { type Actor, actorRef, requireCurator, requireSystemOrCurator } from "../../../../shared/kernel/actor.js";
 import { invariant } from "../../../../shared/kernel/errors.js";
-import { ReviewBatch } from "../../../domain/review/review-batch.js";
+import { ReviewBatch } from "../../../domain/questions/review-batch.js";
 import type { QuestionContent } from "../../../domain/questions/question.js";
 import { type Ctx, commit, type Deps } from "../../deps.js";
 import { SYSTEM_REF } from "../../services/ai-dispatch.js";

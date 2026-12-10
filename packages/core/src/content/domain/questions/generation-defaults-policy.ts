@@ -1,6 +1,6 @@
 import type { ImportanceTier } from "../facts/importance.js";
 import type { FactType } from "../facts/value-objects/index.js";
-import type { QuestionType } from "../../public/catalogue-contract/question-types.js";
+import type { QuestionType } from "./question-types.js";
 
 /**
  * Defaults for the generation dialog (AC-C13): questions per fact by effective tier

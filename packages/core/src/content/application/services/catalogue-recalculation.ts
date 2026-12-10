@@ -1,6 +1,6 @@
 import { LivenessRules } from "../../domain/catalogue/liveness-rules.js";
 import type { ItemKind } from "../../domain/review/versioned-item.js";
-import type { LiveQuestion } from "../../public/catalogue-contract/live-question.js";
+import type { LiveQuestion } from "../../domain/catalogue/live-question.js";
 import type { Ctx, Deps } from "../deps.js";
 
 /**

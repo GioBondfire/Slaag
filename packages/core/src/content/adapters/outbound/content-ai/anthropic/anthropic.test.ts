@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_TASK_KINDS } from "../../../../domain/ingestion/ai-routing-table.js";
+import { AI_TASK_KINDS } from "../../../../domain/ai-work/ai-routing-table.js";
 import { loadPrompt } from "./anthropic-content-ai.js";
 import { translateAnthropicOutput } from "./translate.js";
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SequenceRandom } from "../../../shared/adapters/fakes/fakes.js";
 import { T0 } from "../../test-support/builders.js";
-import { ProblemReport } from "./problem-report.js";
-import { ReviewBatch } from "./review-batch.js";
+import { ProblemReport } from "../questions/problem-report.js";
+import { ReviewBatch } from "../questions/review-batch.js";
 import { ReviewPolicies } from "./review-policies.js";
 import { ReviewerMode } from "./reviewer-mode.js";
 import { SpotCheckTally } from "./spot-check.js";

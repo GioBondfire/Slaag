@@ -1,6 +1,6 @@
 import type { z } from "zod";
-import type { TaskOutput } from "../../../../application/ports/content-ai.js";
-import type { AiTaskKind } from "../../../../domain/ingestion/ai-routing-table.js";
+import type { TaskOutput } from "../content-ai.js";
+import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
 import { AiReviewOutput } from "./ai-review.schema.js";
 import { CandidateExtractionOutput } from "./candidate-extraction.schema.js";
 import { DuplicateQuestionCheckOutput } from "./duplicate-question-check.schema.js";

@@ -1,7 +1,6 @@
 /**
- * @slaag/core/content: the public interface for other contexts, plus createContentApplication for
- * composition roots (apps/backoffice, apps/worker). Nothing else in content/ is importable.
+ * @slaag/core/content: Content's published interface (R19). Any context (Prep, Account) may import
+ * it; it holds only public/: the ContentCatalogue, the catalogue contract and published events.
+ * Composition roots use @slaag/core/content/server; apps/worker uses @slaag/core/content/worker.
  */
 export * from "./public/index.js";
-export { type ContentApplication, createContentApplication } from "./application/content-application.js";
-export type { ContentAdapters } from "./application/deps.js";

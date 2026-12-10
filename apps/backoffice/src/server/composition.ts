@@ -1,5 +1,4 @@
-import { type ContentApplication, createContentApplication } from "@slaag/core/content";
-import { AnthropicContentAI, DEFAULT_TYPICAL_USAGE, Pricing, postgresContentAdapters } from "@slaag/core/content/adapters";
+import { AnthropicContentAI, type ContentApplication, createContentApplication, DEFAULT_TYPICAL_USAGE, Pricing, postgresContentAdapters } from "@slaag/core/content/server";
 import type { Db } from "@slaag/core/shared/adapters";
 import { drizzle } from "@slaag/db/orm";
 import { Pool } from "pg";

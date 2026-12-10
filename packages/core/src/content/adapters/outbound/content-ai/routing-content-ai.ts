@@ -1,11 +1,11 @@
 import type { MicroUsd } from "../../../../shared/kernel/money.js";
 import type { RandomSource } from "../../../../shared/ports/random.js";
 import type { CollectedResult, ContentAI, ContentAiTask, Submission, Urgency } from "../../../application/ports/content-ai.js";
-import type { AiTaskKind } from "../../../domain/ingestion/ai-routing-table.js";
-import type { AiRoute } from "../../../domain/ingestion/provenance.js";
+import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
+import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 import type { Pricing } from "./pricing.js";
 import type { ProviderAdapter, ProviderResult } from "./provider-adapter.js";
-import { validateTaskOutput } from "./task-schemas/index.js";
+import { validateTaskOutput } from "../../../application/ports/content-ai-tasks/index.js";
 
 /** The current champion and shadow routes per task kind (the AI routing table, read by the composition root). */
 export interface RouteSource {

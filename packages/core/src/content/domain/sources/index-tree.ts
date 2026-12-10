@@ -2,7 +2,7 @@ import type { ActorRef } from "../../../shared/kernel/actor.js";
 import { AggregateRoot } from "../../../shared/kernel/aggregate.js";
 import { invariant } from "../../../shared/kernel/errors.js";
 import { contentEvent } from "../events.js";
-import type { Provenance } from "../ingestion/provenance.js";
+import type { Provenance } from "../ai-work/provenance.js";
 import type { StandardNodeRef } from "../facts/value-objects/index.js";
 
 export type IndexLevel = "term" | "topic" | "subtopic";

@@ -1,8 +1,8 @@
 import { type Actor, actorRef, requireAdministrator } from "../../../../shared/kernel/actor.js";
 import { invariant } from "../../../../shared/kernel/errors.js";
-import type { AiTaskKind } from "../../../domain/ingestion/ai-routing-table.js";
-import { AiRoutingTable } from "../../../domain/ingestion/ai-routing-table.js";
-import type { AiRoute } from "../../../domain/ingestion/provenance.js";
+import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
+import { AiRoutingTable } from "../../../domain/ai-work/ai-routing-table.js";
+import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 import { commit, type Deps } from "../../deps.js";
 
 async function passingRun(deps: Deps, kind: AiTaskKind, route: AiRoute): Promise<string> {

@@ -1,5 +1,5 @@
 import { invariant } from "../../../shared/kernel/errors.js";
-import type { ModelAnswer } from "../../public/catalogue-contract/live-question.js";
+import type { ModelAnswer } from "../catalogue/live-question.js";
 
 export type { ModelAnswer };
 

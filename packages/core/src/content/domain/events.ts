@@ -1,4 +1,4 @@
-import type { DomainEvent } from "../../shared/ports/event-publisher.js";
+import type { DomainEvent } from "../../shared/kernel/domain-event.js";
 import type { EditImpact } from "./review/edit-impact.js";
 import type { HoldReason } from "./review/hold.js";
 import type { ItemKind } from "./review/versioned-item.js";

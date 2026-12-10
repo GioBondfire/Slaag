@@ -1,5 +1,5 @@
-import type { AiTaskKind } from "../../../domain/ingestion/ai-routing-table.js";
-import type { AiRoute } from "../../../domain/ingestion/provenance.js";
+import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
+import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 
 /** Token usage of one task, as the provider reports it (for cost). */
 export interface Usage {

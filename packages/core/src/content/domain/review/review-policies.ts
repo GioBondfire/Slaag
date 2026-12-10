@@ -1,5 +1,5 @@
-import type { RandomSource } from "../../../shared/ports/random.js";
-import { isMechanical, type QuestionType } from "../../public/catalogue-contract/question-types.js";
+import type { RandomSource } from "../../../shared/kernel/random.js";
+import { isMechanical, type QuestionType } from "../questions/question-types.js";
 import { ContentSettings } from "../content-settings.js";
 import type { ReviewerModeValue } from "./reviewer-mode.js";
 import type { ItemKind } from "./versioned-item.js";

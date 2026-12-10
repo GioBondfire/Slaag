@@ -1,7 +1,7 @@
 import { type Actor, requireCurator } from "../../../../shared/kernel/actor.js";
 import { invariant } from "../../../../shared/kernel/errors.js";
 import type { MicroUsd } from "../../../../shared/kernel/money.js";
-import type { AiTaskKind } from "../../../domain/ingestion/ai-routing-table.js";
+import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
 import { commit, type Deps } from "../../deps.js";
 import { withAiDispatch } from "../../services/ai-dispatch.js";
 import { proposeMatches, submitExtraction, submitReading } from "../../services/pipeline-steps.js";

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { TaskOutput } from "../../../../application/ports/content-ai.js";
-import { WrittenRubricV1 } from "../../../../public/catalogue-contract/rubric-v1.js";
+import type { TaskOutput } from "../content-ai.js";
+import { WrittenRubricV1 } from "../../../domain/questions/rubric-v1.js";
 import { AnswerKey, CoreChange, ModelAnswer, QuestionBody } from "./shared.js";
 
 export const RegenerationOutput = z.object({

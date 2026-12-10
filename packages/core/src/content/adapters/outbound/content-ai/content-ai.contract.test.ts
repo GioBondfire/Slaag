@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SequenceRandom } from "../../../../shared/adapters/fakes/fakes.js";
-import type { AiRoute } from "../../../domain/ingestion/provenance.js";
+import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 import { FakeContentAI } from "../fakes/fake-content-ai.js";
 import { ScriptedProvider } from "../fakes/scripted-provider.js";
 import { contentAiContract } from "./content-ai.contract.js";

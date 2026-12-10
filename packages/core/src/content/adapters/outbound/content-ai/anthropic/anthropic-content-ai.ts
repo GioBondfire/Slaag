@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import type { AiTaskKind } from "../../../../domain/ingestion/ai-routing-table.js";
+import type { AiTaskKind } from "../../../../domain/ai-work/ai-routing-table.js";
 import type { ProviderAdapter, ProviderJob, ProviderResult } from "../provider-adapter.js";
 
 /** Prompt file for a task kind and prompt version, e.g. prompts/page-reading.v1.md. */

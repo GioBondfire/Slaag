@@ -5,8 +5,9 @@
   "type": "module",
   "exports": {
     "./content": "./src/content/index.ts",
-    "./content/adapters": "./src/content/adapters/index.ts",
+    "./content/server": "./src/content/server.ts",
     "./content/testing": "./src/content/adapters/outbound/fakes/index.ts",
+    "./content/worker": "./src/content/worker.ts",
     "./shared": "./src/shared/index.ts",
     "./shared/adapters": "./src/shared/adapters/index.ts",
     "./shared/testing": "./src/shared/adapters/fakes/index.ts"

@@ -1,8 +1,8 @@
 import { actorRef, SYSTEM } from "../../../shared/kernel/actor.js";
 import { invariant } from "../../../shared/kernel/errors.js";
-import type { Provenance } from "../../domain/ingestion/provenance.js";
-import type { AiTaskKind } from "../../domain/ingestion/ai-routing-table.js";
-import { AiTask } from "../../domain/ingestion/ai-task.js";
+import type { Provenance } from "../../domain/ai-work/provenance.js";
+import type { AiTaskKind } from "../../domain/ai-work/ai-routing-table.js";
+import { AiTask } from "../../domain/ai-work/ai-task.js";
 import { type Ctx, commit, type Deps } from "../deps.js";
 import type { TaskInput, Urgency } from "../ports/content-ai.js";
 

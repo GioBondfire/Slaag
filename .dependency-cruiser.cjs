@@ -2,7 +2,7 @@
  * The dependency rule (ARCHITECTURE.md › Layer Map; CONTENT-MODULE-STRUCTURE.md › Rules):
  * domain imports nothing outside domain (plus the catalogue contract and the shared kernel/ports);
  * application imports domain; adapters import application and domain. Only content/public (and the
- * composition entry content/index.ts) is visible outside the context.
+ * the entry points content/index.ts, server.ts and worker.ts) is visible outside the context.
  */
 const CONTENT = "^packages/core/src/content/";
 module.exports = {
@@ -16,7 +16,7 @@ module.exports = {
         pathNot: [
           `${CONTENT}domain/`,
           `${CONTENT}public/catalogue-contract/`,
-          "^packages/core/src/shared/(kernel|ports)/",
+          "^packages/core/src/shared/kernel/",
           "^packages/core/src/shared/adapters/fakes/", // test files only (see test-only rule)
           `${CONTENT}test-support/`,
           "node_modules/zod",
@@ -47,12 +47,26 @@ module.exports = {
     {
       name: "only-public-content-outside-the-context",
       severity: "error",
-      comment: "Outside packages/core/src/content, import only content/index.ts, content/public/ or content/adapters/index.ts (composition roots).",
+      comment: "Outside packages/core/src/content, import only the entry points (index.ts, server.ts, worker.ts) or content/public/.",
       from: { pathNot: [CONTENT] },
       to: {
         path: CONTENT,
-        pathNot: [`${CONTENT}index\\.ts$`, `${CONTENT}public/`, `${CONTENT}adapters/index\\.ts$`, `${CONTENT}adapters/outbound/fakes/index\\.ts$`],
+        pathNot: [`${CONTENT}index\\.ts$`, `${CONTENT}public/`, `${CONTENT}(server|worker)\\.ts$`, `${CONTENT}adapters/outbound/fakes/index\\.ts$`],
       },
+    },
+    {
+      name: "content-server-only-in-composition-roots",
+      severity: "error",
+      comment: "@slaag/core/content/server is for the apps' composition roots only (design review R19).",
+      from: { pathNot: [CONTENT, "/composition\\.ts$", "\\.test\\.ts$"] },
+      to: { path: `${CONTENT}server\\.ts$` },
+    },
+    {
+      name: "content-worker-only-in-apps-worker",
+      severity: "error",
+      comment: "@slaag/core/content/worker is for apps/worker only (design review R19).",
+      from: { pathNot: [CONTENT, "^apps/worker/", "\\.test\\.ts$"] },
+      to: { path: `${CONTENT}worker\\.ts$` },
     },
     {
       name: "fakes-only-in-tests",

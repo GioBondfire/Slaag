@@ -2,9 +2,9 @@ import type { Actor } from "../../shared/kernel/actor.js";
 import type { ContentApplication } from "../application/content-application.js";
 import type { SessionConstraints } from "../application/ports/read-models.js";
 import type { Scope } from "../domain/facts/value-objects/index.js";
-import type { AnchorPreference } from "./catalogue-contract/anchor-preference.js";
-import type { FactLineageRef, FactRef } from "./catalogue-contract/fact-ref.js";
-import type { LiveQuestion } from "./catalogue-contract/live-question.js";
+import type { AnchorPreference } from "../domain/facts/anchor-preference.js";
+import type { FactLineageRef, FactRef } from "../domain/catalogue/fact-ref.js";
+import type { LiveQuestion } from "../domain/catalogue/live-question.js";
 
 export type { Scope, SessionConstraints };
 

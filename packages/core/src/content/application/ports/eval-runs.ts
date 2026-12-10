@@ -1,5 +1,5 @@
-import type { AiTaskKind } from "../../domain/ingestion/ai-routing-table.js";
-import type { AiRoute } from "../../domain/ingestion/provenance.js";
+import type { AiTaskKind } from "../../domain/ai-work/ai-routing-table.js";
+import type { AiRoute } from "../../domain/ai-work/provenance.js";
 
 /** Eval runs written by evals/content (content.eval_runs). SetAiRoute checks for a passing run. */
 export interface EvalRunReads {

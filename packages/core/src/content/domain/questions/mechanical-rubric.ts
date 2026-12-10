@@ -1,7 +1,7 @@
 import { invariant } from "../../../shared/kernel/errors.js";
-import type { QuestionBody } from "../../public/catalogue-contract/live-question.js";
-import { isMechanical, type QuestionType } from "../../public/catalogue-contract/question-types.js";
-import { RUBRIC_FORMAT_VERSION, type RubricV1, type WrittenRubricV1 } from "../../public/catalogue-contract/rubric-v1.js";
+import type { QuestionBody } from "../catalogue/live-question.js";
+import { isMechanical, type QuestionType } from "./question-types.js";
+import { RUBRIC_FORMAT_VERSION, type RubricV1, type WrittenRubricV1 } from "./rubric-v1.js";
 
 /** The answer key the generator returns with a mechanical question; the rubric is derived from it by code. */
 export type AnswerKey =

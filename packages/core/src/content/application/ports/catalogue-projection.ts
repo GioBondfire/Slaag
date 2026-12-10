@@ -1,7 +1,7 @@
 import type { ImportanceTier } from "../../domain/facts/importance.js";
 import type { FactLink } from "../../domain/facts/fact-link-set.js";
 import type { PositionType } from "../../domain/facts/value-objects/index.js";
-import type { LiveQuestion } from "../../public/catalogue-contract/live-question.js";
+import type { LiveQuestion } from "../../domain/catalogue/live-question.js";
 
 export interface CatalogueFactRow {
   factId: string;

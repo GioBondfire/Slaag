@@ -2,12 +2,12 @@ import type { InMemoryTables } from "../../../../shared/adapters/fakes/in-memory
 import type { ActorRef } from "../../../../shared/kernel/actor.js";
 import type { CatalogueQuestionRow } from "../../../application/ports/catalogue-projection.js";
 import type { ContentReadModels, ReviewQueueRow, SourceFilter, WorkQueueRow } from "../../../application/ports/read-models.js";
-import type { AiTaskState } from "../../../domain/ingestion/ai-task.js";
+import type { AiTaskState } from "../../../domain/ai-work/ai-task.js";
 import type { FactCandidateState } from "../../../domain/ingestion/fact-candidate.js";
 import type { SourcePipelineState } from "../../../domain/ingestion/source-pipeline.js";
 import type { GenerationRunState } from "../../../domain/questions/generation-run.js";
-import type { ProblemReportState } from "../../../domain/review/problem-report.js";
-import type { ReviewBatchState } from "../../../domain/review/review-batch.js";
+import type { ProblemReportState } from "../../../domain/questions/problem-report.js";
+import type { ReviewBatchState } from "../../../domain/questions/review-batch.js";
 import type { SpotCheckState, SpotCheckTallyState } from "../../../domain/review/spot-check.js";
 import type { ItemKind, VersionedItemState } from "../../../domain/review/versioned-item.js";
 import type { BrandContentLicenceState } from "../../../domain/sources/brand-content-licence.js";

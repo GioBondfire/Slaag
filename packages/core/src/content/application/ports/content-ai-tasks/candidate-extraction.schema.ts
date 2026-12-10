@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TaskOutput } from "../../../../application/ports/content-ai.js";
+import type { TaskOutput } from "../content-ai.js";
 import { FactType, ImportanceSignal, ImportanceTier, LinkType, PositionType, Region } from "./shared.js";
 
 export const CandidateExtractionOutput = z.object({

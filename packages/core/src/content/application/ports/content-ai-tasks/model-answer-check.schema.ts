@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TaskOutput } from "../../../../application/ports/content-ai.js";
+import type { TaskOutput } from "../content-ai.js";
 
 export const ModelAnswerCheckOutput = z.object({
   results: z.array(z.object({ key: z.string(), onlyFromFacts: z.boolean(), reason: z.string().nullable() })),

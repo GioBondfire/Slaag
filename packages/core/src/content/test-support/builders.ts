@@ -2,7 +2,7 @@ import type { ActorRef } from "../../shared/kernel/actor.js";
 import type { FactCore } from "../domain/facts/fact-core.js";
 import type { AnchorContent } from "../domain/facts/source-anchor.js";
 import type { QuestionContent } from "../domain/questions/question.js";
-import { RUBRIC_FORMAT_VERSION } from "../public/catalogue-contract/rubric-v1.js";
+import { RUBRIC_FORMAT_VERSION } from "../domain/questions/rubric-v1.js";
 
 export const T0 = new Date("2027-01-10T08:00:00Z");
 export const curatorRef: ActorRef = { kind: "staff", userId: "u_curator" };

@@ -3,7 +3,7 @@ import type { VersionedAggregate } from "../../domain/review/versioned-aggregate
 import type { ItemKind } from "../../domain/review/versioned-item.js";
 import { ReviewPolicies } from "../../domain/review/review-policies.js";
 import { SpotCheck } from "../../domain/review/spot-check.js";
-import type { QuestionType } from "../../public/catalogue-contract/question-types.js";
+import type { QuestionType } from "../../domain/questions/question-types.js";
 import { type Ctx, commit, type Deps } from "../deps.js";
 import type { Repository } from "../ports/repositories.js";
 

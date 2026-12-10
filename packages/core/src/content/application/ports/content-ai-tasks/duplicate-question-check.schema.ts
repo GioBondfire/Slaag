@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TaskOutput } from "../../../../application/ports/content-ai.js";
+import type { TaskOutput } from "../content-ai.js";
 
 export const DuplicateQuestionCheckOutput = z.object({
   duplicates: z.array(z.object({ key: z.string(), similarTo: z.string() })),

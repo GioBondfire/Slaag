@@ -1,6 +1,6 @@
 import type { MicroUsd } from "../../../../shared/kernel/money.js";
-import type { AiTaskKind } from "../../../domain/ingestion/ai-routing-table.js";
-import type { AiRoute } from "../../../domain/ingestion/provenance.js";
+import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
+import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 import type { Usage } from "./provider-adapter.js";
 
 /** Price per million tokens in USD, per model; batch runs at `batchDiscount` of the price. */

@@ -7,7 +7,7 @@ import {
   PIPELINE_STEP_JOB,
   type PipelineStepJob,
   pipelineStepJob,
-} from "@slaag/core/content/adapters";
+} from "@slaag/core/content/worker";
 import { type DeliveredEventHandler, OutboxRelay } from "@slaag/core/shared/adapters";
 import type { WorkerDeps } from "../composition.js";
 

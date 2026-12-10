@@ -1,5 +1,5 @@
 import { type Actor, requireSystem } from "../../../../shared/kernel/actor.js";
-import type { AiTaskKind } from "../../../domain/ingestion/ai-routing-table.js";
+import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
 import { commit, type Deps } from "../../deps.js";
 import { dispatchQueued } from "../../services/ai-dispatch.js";
 

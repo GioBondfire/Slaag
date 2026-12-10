@@ -3,7 +3,7 @@ import { invariant } from "../../../shared/kernel/errors.js";
 import { Fact } from "../../domain/facts/fact.js";
 import { type FactLink, FactLinkSet } from "../../domain/facts/fact-link-set.js";
 import { SourceAnchor } from "../../domain/facts/source-anchor.js";
-import type { AiTask } from "../../domain/ingestion/ai-task.js";
+import type { AiTask } from "../../domain/ai-work/ai-task.js";
 import type { FactCandidate } from "../../domain/ingestion/fact-candidate.js";
 import { type Ctx, commit, type Deps } from "../deps.js";
 import { submitForReview } from "./review-submission.js";

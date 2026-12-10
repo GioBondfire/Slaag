@@ -1,7 +1,7 @@
 import { AggregateRoot } from "../../../shared/kernel/aggregate.js";
 import { invariant } from "../../../shared/kernel/errors.js";
 import { contentEvent } from "../events.js";
-import type { Provenance } from "../ingestion/provenance.js";
+import type { Provenance } from "../ai-work/provenance.js";
 import type { PageRegion } from "../facts/value-objects/index.js";
 import type { QualityReport, QualityResult } from "./page-quality-policy.js";
 import { PageQualityPolicy } from "./page-quality-policy.js";

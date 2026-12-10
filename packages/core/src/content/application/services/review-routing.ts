@@ -1,5 +1,5 @@
-import type { AiTask } from "../../domain/ingestion/ai-task.js";
-import type { QuestionType } from "../../public/catalogue-contract/question-types.js";
+import type { AiTask } from "../../domain/ai-work/ai-task.js";
+import type { QuestionType } from "../../domain/questions/question-types.js";
 import { ReviewPolicies, type ReviewRoute } from "../../domain/review/review-policies.js";
 import { ReviewerMode, reviewerModeId } from "../../domain/review/reviewer-mode.js";
 import { SpotCheckTally } from "../../domain/review/spot-check.js";

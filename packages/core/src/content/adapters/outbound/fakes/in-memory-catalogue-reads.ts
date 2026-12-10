@@ -4,10 +4,10 @@ import type { CatalogueReads, SelectableFact, SessionConstraints } from "../../.
 import type { Scope } from "../../../domain/facts/value-objects/index.js";
 import { IndexTree, type IndexTreeState } from "../../../domain/sources/index-tree.js";
 import type { BrandContentLicenceState } from "../../../domain/sources/brand-content-licence.js";
-import type { AnchorPreference } from "../../../public/catalogue-contract/anchor-preference.js";
-import { effectiveImportance } from "../../../public/catalogue-contract/effective-importance.js";
-import type { FactLineageRef, FactRef } from "../../../public/catalogue-contract/fact-ref.js";
-import type { LiveQuestion } from "../../../public/catalogue-contract/live-question.js";
+import type { AnchorPreference } from "../../../domain/facts/anchor-preference.js";
+import { effectiveImportance } from "../../../domain/facts/effective-importance.js";
+import type { FactLineageRef, FactRef } from "../../../domain/catalogue/fact-ref.js";
+import type { LiveQuestion } from "../../../domain/catalogue/live-question.js";
 
 /**
  * CatalogueReads over the in-memory projection tables: the same rules as the SQL read model

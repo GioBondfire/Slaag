@@ -1,8 +1,8 @@
 import type { ActorRef } from "../../../shared/kernel/actor.js";
 import { invariant } from "../../../shared/kernel/errors.js";
-import type { ModelAnswer, QuestionBody } from "../../public/catalogue-contract/live-question.js";
-import { DIFFICULTIES, type Difficulty, QUESTION_TYPES, type QuestionType } from "../../public/catalogue-contract/question-types.js";
-import { RULE_KIND_BY_TYPE, RubricV1 } from "../../public/catalogue-contract/rubric-v1.js";
+import type { ModelAnswer, QuestionBody } from "../catalogue/live-question.js";
+import { DIFFICULTIES, type Difficulty, QUESTION_TYPES, type QuestionType } from "./question-types.js";
+import { RULE_KIND_BY_TYPE, RubricV1 } from "./rubric-v1.js";
 import { VersionedAggregate } from "../review/versioned-aggregate.js";
 import { VersionedItem, type VersionedItemState } from "../review/versioned-item.js";
 import type { Basis } from "./basis-policy.js";

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { InvariantViolation } from "../../../shared/kernel/errors.js";
 import { anchorContent, core, curatorRef, T0 } from "../../test-support/builders.js";
-import { AiRoutingTable } from "./ai-routing-table.js";
+import { AiRoutingTable } from "../ai-work/ai-routing-table.js";
 import { FactCandidate } from "./fact-candidate.js";
 import { ImportanceProposalPolicy } from "./importance-proposal-policy.js";
 import { ReconciliationOrder } from "./reconciliation-order.js";
-import { RetryPolicy } from "./retry-policy.js";
+import { RetryPolicy } from "../ai-work/retry-policy.js";
 import { SourcePipeline } from "./source-pipeline.js";
 
 const route = { provider: "anthropic", model: "m", promptVersion: "v1" };

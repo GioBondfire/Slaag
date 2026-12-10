@@ -1,14 +1,14 @@
 import type { GenerationOptions } from "../../domain/questions/generation-run.js";
 import type { FactSelection } from "../../domain/questions/fact-selection.js";
 import type { MicroUsd } from "../../../shared/kernel/money.js";
-import type { AiTaskKind } from "../../domain/ingestion/ai-routing-table.js";
-import type { AiRoute } from "../../domain/ingestion/provenance.js";
+import type { AiTaskKind } from "../../domain/ai-work/ai-routing-table.js";
+import type { AiRoute } from "../../domain/ai-work/provenance.js";
 import type { ItemKind } from "../../domain/review/versioned-item.js";
 import type { PipelineState } from "../../domain/sources/page-version.js";
-import type { AnchorPreference } from "../../public/catalogue-contract/anchor-preference.js";
-import type { FactLineageRef, FactRef } from "../../public/catalogue-contract/fact-ref.js";
-import type { LiveQuestion } from "../../public/catalogue-contract/live-question.js";
-import type { Difficulty, QuestionType } from "../../public/catalogue-contract/question-types.js";
+import type { AnchorPreference } from "../../domain/facts/anchor-preference.js";
+import type { FactLineageRef, FactRef } from "../../domain/catalogue/fact-ref.js";
+import type { LiveQuestion } from "../../domain/catalogue/live-question.js";
+import type { Difficulty, QuestionType } from "../../domain/questions/question-types.js";
 import type { Scope } from "../../domain/facts/value-objects/index.js";
 
 /**

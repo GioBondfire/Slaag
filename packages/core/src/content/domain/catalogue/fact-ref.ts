@@ -1,5 +1,5 @@
-import type { LinkType } from "../../domain/facts/fact-link-set.js";
-import type { EffectiveImportance } from "./effective-importance.js";
+import type { LinkType } from "../facts/fact-link-set.js";
+import type { EffectiveImportance } from "../facts/effective-importance.js";
 
 /** Published language: a live fact as Prep sees it. Never verbatim text or page images (AC-C24). */
 export interface FactRef {

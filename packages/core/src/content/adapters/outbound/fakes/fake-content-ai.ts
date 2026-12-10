@@ -1,7 +1,7 @@
 import type { MicroUsd } from "../../../../shared/kernel/money.js";
 import type { CollectedResult, ContentAI, ContentAiTask, Submission, TaskInput, TaskOutput, Urgency } from "../../../application/ports/content-ai.js";
-import type { AiTaskKind } from "../../../domain/ingestion/ai-routing-table.js";
-import type { AiRoute } from "../../../domain/ingestion/provenance.js";
+import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
+import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 
 export type FakeResponse<K extends AiTaskKind> = TaskOutput<K> | { fail: "transient_ai" | "charged_ai"; reason: string };
 export type FakeResponders = { [K in AiTaskKind]?: (input: TaskInput<K>, taskId: string) => FakeResponse<K> };

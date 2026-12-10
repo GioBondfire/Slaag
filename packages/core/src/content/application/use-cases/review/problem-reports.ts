@@ -1,7 +1,7 @@
 import { type Actor, actorRef, requireCurator } from "../../../../shared/kernel/actor.js";
 import { invariant, NotAuthorised } from "../../../../shared/kernel/errors.js";
 import { contentEvent } from "../../../domain/events.js";
-import { ProblemReport } from "../../../domain/review/problem-report.js";
+import { ProblemReport } from "../../../domain/questions/problem-report.js";
 import { commit, type Deps } from "../../deps.js";
 import { recalculate } from "../../services/catalogue-recalculation.js";
 

@@ -1,5 +1,5 @@
-import type { Difficulty, QuestionType } from "./question-types.js";
-import type { RubricV1 } from "./rubric-v1.js";
+import type { Difficulty, QuestionType } from "../questions/question-types.js";
+import type { RubricV1 } from "../questions/rubric-v1.js";
 
 /** The learner-visible body of a question. Which fields are used depends on the type. */
 export interface QuestionBody {

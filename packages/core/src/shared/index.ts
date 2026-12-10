@@ -7,5 +7,6 @@ export * from "./kernel/result.js";
 export * from "./ports/clock.js";
 export * from "./ports/event-publisher.js";
 export * from "./ports/job-queue.js";
-export * from "./ports/random.js";
+export * from "./kernel/random.js";
+export * from "./kernel/domain-event.js";
 export * from "./ports/unit-of-work.js";

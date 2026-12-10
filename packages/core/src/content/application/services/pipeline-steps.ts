@@ -1,6 +1,6 @@
-import type { AiTask } from "../../domain/ingestion/ai-task.js";
+import type { AiTask } from "../../domain/ai-work/ai-task.js";
 import { ReconciliationOrder, type ShortlistEntry } from "../../domain/ingestion/reconciliation-order.js";
-import { RetryPolicy } from "../../domain/ingestion/retry-policy.js";
+import { RetryPolicy } from "../../domain/ai-work/retry-policy.js";
 import { SourcePipeline } from "../../domain/ingestion/source-pipeline.js";
 import type { FailureKind, PageVersion, PipelineStep } from "../../domain/sources/page-version.js";
 import { type Ctx, commit, type Deps } from "../deps.js";
