@@ -287,7 +287,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.9 Question generation
 | Use case | Actor | Does |
 |---|---|---|
-| `PreviewGeneration` | Curator | Resolves the `FactSelection` and shows defaults per fact (effective importance, fact type); counts are **estimates** (the run shows actual counts) |
+| `PreviewGeneration` | Curator | Resolves the `FactSelection` and shows defaults per fact (effective importance, fact type); counts are **estimates** (the run shows actual counts); a selection over **200 facts** is shown split into several runs (R21) |
 | `StartGenerationRun` | Curator | Fixes selection, mode, overrides and urgency, and **pins a manifest**: the exact fact-core and anchor versions and each source's openness at the start (R11); submits `QuestionGeneration` tasks per fact or fact group per anchor source |
 | `RecordGeneratedQuestions` | Job (AI result) | Validates schema; **compares with the manifest**: a draft whose fact or anchor is no longer live or has a newer version, or a verbatim draft whose source is now closed, is discarded and logged (R11); derives mechanical rubrics; creates question drafts and submits each draft's **`ModelAnswerCheck`**, then its **`DuplicateQuestionCheck`** (against the fact's existing questions, rejected included), each its own AI task. Only a draft that passes both goes to AI review or Gate 2 |
 | `CompleteGenerationRun` | Job | When every draft has been through its checks: records counts and cost; ends the run as **completed**, **completed with failures** (failed facts listed for manual retry) or **cancelled**; emits `GenerationRunCompleted` |
@@ -366,7 +366,7 @@ Read models, not use cases; they don't load aggregates or call the domain. Each 
 | Handler | Trigger | Does |
 |---|---|---|
 | `UpdateLiveCatalogue` | **Called inside the same transaction** by every use case that changes liveness: approvals, holds, releases, retirements, merges and splits, **brand licence changes, source openness changes, exhibit changes** | Recalculates liveness of the item and its dependants, so the change is visible (or gone) the moment it commits; no outbox lag (design review R4) |
-| `RebuildLiveCatalogue` | Operator | Rebuilds the projection from the system of record |
+| `RebuildLiveCatalogue` | Operator | Rebuilds the projection from the system of record **one textbook at a time**, each in its own short transaction that locks that textbook, so concurrent changes to it wait; no switch-over step (R21) |
 
 ---
 
@@ -529,6 +529,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R18 | Module map and package rules describe different boundaries | Eight modules (Standards listed; AI work split out of Ingestion); modules organise files and are not enforced walls; CI enforces the layer rule and Content's outer boundary; one owner per type (`PageVersion` in Sources, exhibits in Fact model, review batches and problem reports in Question bank) (§2) |
 | R19 | The published boundary and composition root need distinct entry points | Three entry points (`@slaag/core/content`, `/server`, `/worker`) enforced by package exports, a lint rule and a compile test; owners for the catalogue contract, back-office shapes and AI provider formats; the easy-split claim removed; owner's rule: good modularisation, but performance comes first (CONTENT-MODULE-STRUCTURE.md › Rules) |
 | R20 | Shared Unit of Work can leak ownership and commit partial failures | Context-scoped Unit of Work (Content's repositories, outbox, job queue only); only Ok commits; jobs and events in the same transaction; no outside calls inside a transaction (R2 upload before, AI, CDN and email after commit as jobs); failure-injection tests on real PostgreSQL (CONTENT-MODULE-STRUCTURE.md › shared) |
+| R21 | Dependency indexes and bounded reads | Link tables question version → fact / anchor (pinned versions) / exhibit, indexed both ways; live anchors store first and last page; index nodes store their tree path; aggregates load live version + open draft only, history read by history queries; catalogue rebuilt one textbook per transaction; limits: shortlist 50, generation run 200 facts, fan-out batches of 500 |
 
 ### Still open
 | # | Open point | Suggested direction |

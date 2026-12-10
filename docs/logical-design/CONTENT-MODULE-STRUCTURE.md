@@ -323,6 +323,7 @@ Reading (queries):
 - The use case **orchestrates**: load through a repository port → call the domain → save through the port and publish events, in one transaction, opened through the **`UnitOfWork`** port (the Unit of Work pattern: everything one operation changes is committed together or rolled back together). `UnitOfWork.run(work)` hands `work` repositories and an event publisher bound to one database transaction; the Drizzle implementation commits when `work` returns and rolls back if it throws. The domain never calls a port.
 - Queries skip the domain: a read port returns screen-shaped rows directly.
 - **Imports point inward only.** `drizzle-repositories/` and `drizzle-queries/` import the port interfaces (to implement them) and `@slaag/db`. Nothing in `application/` or `domain/` imports an adapter or `@slaag/db`. Each app's composition root creates the concrete adapters and hands them to the use cases and queries; tests hand in the in-memory fakes.
+- **Load only what an edit needs** (R21): a repository loads an item's live version and any open draft, never its whole history; history and traceability queries read old versions. Background work that touches many items runs in **batches of 500** per transaction.
 - **One repository per aggregate:** an aggregate is the unit that is loaded, checked and saved as a whole (its invariants hold inside it; its version number guards concurrent edits). Other aggregates are referenced by ID only.
 
 ## `packages/db/src/schema/content/`
@@ -339,7 +340,8 @@ Each `jsonb` value carries a format version and is validated with Zod in the rep
 ```
 content/
 ├── sources.ts           ← series, source_documents, textbooks, uploads, pages, page_versions, brand_content_licences
-├── index-trees.ts       ← index_trees, index_nodes, index_node_standard_maps
+├── index-trees.ts       ← index_trees, index_nodes (tree path stored and indexed, so "this node and everything
+│                          under it" is one lookup; R21), index_node_standard_maps
 ├── standards.ts         ← standards, standard_nodes, standard_node_texts (per language), standard_node_candidates
 ├── ingestion.ts         ← ai_tasks (Slaag task ID, kind, target, input revision, route, attempt, state, provider ticket;
 │                          raw output as jsonb; R10), fact_candidates,
@@ -351,10 +353,12 @@ content/
 │                          link_set_versions, fact_links (one row per link; indexed both ends),
 │                          exhibits, exhibit_alternatives
 ├── questions.ts         ← questions, question_versions (body jsonb: prompt, options, model answer,
-│                          rubric v1), generation_runs (options and counts as jsonb)
+│                          rubric v1), question_version_facts, question_version_anchors (pinned versions, R5),
+│                          question_version_exhibits (each indexed both ways, so "every question using X"
+│                          is one lookup; R21), generation_runs (options and counts as jsonb; ≤ 200 facts)
 ├── review.ts            ← holds, review_batches, spot_checks, problem_reports, transition_log
-├── catalogue.ts         ← live catalogue projection: liveness stored; live_anchors (one row per live anchor,
-│                          indexed by textbook + page and textbook + node); LiveQuestion snapshots as jsonb
+├── catalogue.ts         ← live catalogue projection: liveness stored; live_anchors (one row per live anchor
+│                          with first and last page, indexed by textbook + page range and textbook + node path; R21); LiveQuestion snapshots as jsonb
 └── index.ts
 migrations/              ← Drizzle Kit SQL, version-controlled (shared folder for all contexts)
 ```
