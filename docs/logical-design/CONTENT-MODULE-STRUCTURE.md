@@ -14,7 +14,7 @@ The planned source layout for the Content context, file by file. It follows the 
   | `@slaag/core/content/worker` | Content's job and event-handler registrations | Only `apps/worker` |
 
   A test proves Prep fails to compile if it imports from `/server` or `/worker`. **Owners of data shapes:** the catalogue contract belongs to Content (`public/`); back-office screen inputs and outputs belong to `apps/backoffice`; AI provider request and response formats belong to Content's AI adapter (`adapters/outbound/content-ai/`).
-- **Good modularisation, but performance comes first** (owner's rule, R19): contexts stay in one process and one database, call each other in-process and may share a transaction where correctness or speed needs it (e.g. the catalogue update, R4). We do not design for splitting Content into its own service.
+- **Good modularisation, but performance comes first** (owner's rule, R19): contexts stay in one process and one database, call each other in-process; inside a context one transaction may span several aggregates where correctness or speed needs it (e.g. the catalogue update, R4). Across contexts, reads are in-process and writes go through events (R20). We do not design for splitting Content into its own service.
 - **One use case per file**, named after the operation. One query service per file.
 - **Inbound adapters are one thin step:** validate input, **authenticate** (resolve the request context: who is calling, with which role), call one use case or query, present the result.
 - **Use cases authorise.** Each use case receives the actor and enforces its own permission rule (e.g. only a system administrator may grant a brand licence; only curators may approve). The rule lives once, next to the operation, and holds however the use case is called: server function, REST route, job or script.
@@ -435,14 +435,15 @@ The ports every context needs, and their adapters. They are not Content's, but C
 ```
 shared/
 ├── ports/
-│   ├── unit-of-work.ts          ← UnitOfWork.run(work): repositories + EventPublisher bound to one transaction
+│   ├── unit-of-work.ts          ← UnitOfWork<R>.run(work): one context's repositories R + EventPublisher + JobQueue
+│   │                              bound to one transaction (context-scoped, R20)
 │   ├── event-publisher.ts       ← publish(events): written to the outbox inside the current transaction
 │   ├── job-queue.ts             ← enqueue / schedule, with a de-duplication key
 │   └── clock.ts                 ← now()
 ├── kernel/                      ← IDs, Result types, Actor (user or SYSTEM), money, dates
 └── adapters/
     ├── drizzle-unit-of-work.ts  ← opens a Drizzle transaction; builds each context's repositories on it;
-    │                              commits when work returns, rolls back if it throws
+    │                              commits only when work returns Ok; rolls back on an error Result or a throw (R20)
     ├── outbox-event-publisher.ts← inserts events into the outbox table in the same transaction
     ├── outbox-relay.ts          ← (worker) reads committed outbox rows and dispatches them to event handlers;
     │                              at-least-once, so handlers are idempotent
@@ -452,7 +453,13 @@ shared/
                                    JobQueue and a fixed Clock for tests; same contract suites as the real ones
 ```
 
-`DrizzleUnitOfWork` needs each context's repository classes to build them on the transaction. It receives them from the composition root (for example `{ content: contentRepositories, prep: prepRepositories }`) rather than importing the contexts, so `shared/` still depends on no context. The outbox table lives in the `system` schema (`packages/db/src/schema/system/`); pg-boss's tables in `pgboss`.
+`DrizzleUnitOfWork` needs each context's repository classes to build them on the transaction. It receives them from the composition root rather than importing the contexts, so `shared/` still depends on no context. **Each context gets its own instance** (`new DrizzleUnitOfWork(contentRepositories)` for Content, `new DrizzleUnitOfWork(prepRepositories)` for Prep), so a Content use case can never reach another context's repositories (design review R20).
+
+**Transaction rules (design review R20):**
+- **Only success commits.** An error `Result` rolls back exactly like a throw.
+- **Follow-up jobs and events are written in the same transaction** as the change: events through the outbox publisher, jobs through the pg-boss queue on the same connection. Both commit or neither does.
+- **No outside calls inside a transaction.** Media is uploaded to R2 *before* the transaction, which then stores the reference (an orphaned upload is removed by cleanup). AI submissions, CDN purges and emails run *after* commit, as jobs (R10, R16).
+- **Tests on real PostgreSQL:** inject a failure after the first write and another just before the outbox insert; nothing may be saved. The in-memory fake has no real transaction, so it is not used for these tests. The outbox table lives in the `system` schema (`packages/db/src/schema/system/`); pg-boss's tables in `pgboss`.
 
 ## `packages/core/src/usage-limits/` (generic module, for reference)
 
