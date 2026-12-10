@@ -175,6 +175,7 @@ content/
 │   │   │   ├── submit-extraction.ts
 │   │   │   ├── record-extraction.ts
 │   │   │   ├── propose-matches.ts            ← shortlist + one MatchJudgement per page
+│   │   │   ├── recheck-after-placement.ts       ← merge suggestions once a page is placed (R12)
 │   │   │   ├── record-match-judgement.ts
 │   │   │   └── reextract-pages.ts
 │   │   ├── candidates/                       ← Gate 1

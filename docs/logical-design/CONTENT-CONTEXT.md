@@ -145,7 +145,7 @@ VersionedItem<T>
 | `LineageRules` | Merge: new fact takes all anchors and links (re-pointed; links among merged facts dropped). Split: anchors and links assigned by the curator | Fact model |
 | `LivenessRules` | Fact, anchor, link and question liveness (see [ARCHITECTURE.md › the live catalogue](ARCHITECTURE.md#content-the-live-catalogue)) | Catalogue projection |
 | Review policies | **Reviewer mode** per textbook or subject: **AI review** (year-1 default: independent AI check of every item, confident → live, doubtful → curator queue, curator spot checks at a set rate) or **curator review** (Gate 1 full; light review for anchors and link sets; Gate 2 full for judgement types, sampled `ReviewBatch` for mechanical types); placement auto-approved | Review & Versioning |
-| `ReconciliationOrder` | Shortlist: the superseded page version's anchors first, then facts in the same language and subject mapped to the **same CAPS subtopic**, trimmed by key-term text search when large | Ingestion |
+| `ReconciliationOrder` | Shortlist (the existing facts a new candidate is compared with): the superseded page version's anchors first, then facts in the same language and subject mapped to the **same CAPS subtopic**, trimmed by key-term text search when large. **For a page not yet placed:** facts anchored in the same textbook within 5 pages either side, plus facts in the same grade and subject sharing a key term, **at most 50**. **Candidates still waiting in Gate 1** are always included (R12) | Ingestion |
 | `RetryPolicy` | Which failures retry automatically (free steps; transient AI failures) and which wait for a curator; when a source pauses | Ingestion |
 
 ### 4.4 Domain events
@@ -247,11 +247,12 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.5 Extraction and reconciliation
 | Use case | Actor | Does |
 |---|---|---|
-| `SubmitExtraction` | Job | Submits `CandidateExtraction` with neighbouring pages as context |
+| `SubmitExtraction` | Job | Submits `CandidateExtraction` with the previous and next page (their current versions) as context; a fact spanning two pages belongs to the page where it starts (R12) |
 | `RecordExtraction` | Job (AI result) | Creates `FactCandidate`s with anchors, signals, importance and links |
 | `ProposeMatches` | Job | Builds each candidate's shortlist (`ReconciliationOrder`: old page anchors, then same CAPS subtopic, trimmed by key-term text search) and submits **one** cheap-model `MatchJudgement` per page |
 | `RecordMatchJudgement` | Job (AI result) | Stores the `ReconciliationProposal` on the candidate; candidate enters Gate 1 |
 | `ReextractPages` | Curator | Re-runs extraction (e.g. new prompt) through the same reconciliation path |
+| `RecheckAfterPlacement` | Job (page placed, or a standard mapping changed) | Re-checks the facts first created from that page against the CAPS-subtopic shortlist; likely duplicates go to the curator as **merge suggestions**, never merged automatically (R12) |
 
 ### 6.6 Gate 1: resolving candidates
 | Use case | Actor | Does |
@@ -511,6 +512,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R9 | Placement doesn't fit the forward-only pipeline | Placement removed from the pipeline sequence; separate placement status per page version keyed to an index-tree revision; runs after `ClaimPage` and on every tree confirmation or correction; stale results discarded; manual placements locked. Tests: page uploaded after confirmation, old job after a newer correction, correction conflicting with a manual placement |
 | R10 | AI tasks can be lost or applied twice after a crash | `AiTask` recorded before sending, with Slaag's own ID, target, input revision, route and attempt; the ID travels with the task so a recovery job can find a lost ticket at the provider; result saved, then applied once in its own transaction; stale results discarded by input revision; unknown outcomes checked with the provider after its window, then failed for manual retry (§7). Tests: crash after sending, crash after collecting, result for a re-photographed page, the same result collected twice |
 | R11 | Generation and review don't re-check their inputs | Runs pin a manifest (versions, openness); drafts are discarded when their inputs changed; AI review applies only to the exact draft version; preview counts are estimates; run end states completed / completed with failures / cancelled; per draft: generated → model-answer check → duplicate check → AI review or Gate 2. Tests: fact retired mid-run, source closed during a verbatim run, curator edit before AI review, partial provider failure |
+| R12 | Matching when a page isn't placed yet | Unplaced pages get a capped shortlist (same book ±5 pages, plus same grade and subject sharing a key term, max 50); waiting Gate 1 candidates always included; `RecheckAfterPlacement` suggests merges once placed; extraction context is the previous and next page, and a spanning fact belongs to its starting page. Tests: unplaced page whose fact exists, the same fact in two editions uploaded together, a fact spanning pages 60–61 |
 
 ### Still open
 | # | Open point | Suggested direction |
