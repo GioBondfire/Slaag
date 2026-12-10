@@ -70,7 +70,7 @@ content/
 │   │   ├── source-document.ts                ← type (textbook | standard document), series, language, openness
 │   │   ├── textbook.ts                       ← spans editions; main edition
 │   │   ├── index-tree.ts                     ← nodes, page ranges, standard mappings, corrections
-│   │   ├── upload.ts                         ← idempotent on (source file ID, revision); edition label
+│   │   ├── upload.ts                         ← own copy + SHA-256 checksum; idempotent on the checksum (R25); edition label
 │   │   ├── page.ts                           ← identity (source, edition label, page number)
 │   │   ├── page-version.ts                   ← pipeline state machine, transcription, quality, provenance
 │   │   ├── brand-content-licence.ts
@@ -144,7 +144,7 @@ content/
 ├── application/                              ← RING 2: use cases, query services, ports
 │   ├── ports/
 │   │   ├── content-ai.ts                     ← submit(task, urgency) / collect(); task kinds
-│   │   ├── source-repository.ts              ← fetch(fileId, revision)
+│   │   ├── source-repository.ts              ← fetch(fileId): current content, copied into private storage at once (R25)
 │   │   ├── media-store.ts                    ← putPrivate, signedStaffUrl, publish / unpublish, publicUrl (R16)
 │   │   ├── repositories.ts                   ← WRITE side: one interface per aggregate (load, save with
 │   │   │                                       optimistic version check, nextId); domain types only

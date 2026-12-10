@@ -374,7 +374,7 @@ newer PageVersion of the same page → Superseded, only once the newer one has p
 ```
 Placement is **not** one of these states: each page version has a separate placement status keyed to an index-tree revision (Content design review R9, 2026-12-10). Page versions created from a PDF have no page number until reading finds it, then claim their page (R8).
 
-- **Intake** is idempotent per (source file ID, revision). Pages are rendered to images in `MediaStore` (content-hashed) for reviewers and diagram crops; the AI reads the **original PDF pages**.
+- **Intake** copies each PDF from Drive into Slaag's private storage with a SHA-256 checksum and is idempotent on that checksum; Drive's revision history is never relied on (design review R25). Pages are rendered to images in `MediaStore` (content-hashed) for reviewers and diagram crops; the AI reads the **original PDF pages**.
 - **Page identity:** (textbook, **edition label**, printed page number). Each upload carries an optional, curator-only **edition label** (never shown to parents); uploads without one belong to the textbook's **main edition**. Facts from every edition merge into the same facts as extra anchors. Parents' **page-range** scopes resolve against the main edition; index-node scopes don't depend on page numbers. Reading detects the printed page number(s). A photo of a **spread** is split into two page versions; a page whose number is unclear goes to a curator **"assign page number"** queue.
 - **Index tree not a gate:** pages are read, extracted and reconciled before the index tree is confirmed. `IndexTreeConfirmed` (and every later tree correction), and each newly claimed page when the tree is already confirmed, trigger **`PlacePages`** against the current tree revision (stale results discarded; manual placements locked): page → index node from the tree's page ranges; anchor → index node from its page and region, splitting a page at the headings captured during reading when a subtopic changes mid-page (an anchor spanning two pages goes by its start); the anchor's CAPS cross-reference comes from its node unless a curator set one. Placement creates a new anchor version that is **auto-approved** (derived from a confirmed tree), or fills in a draft anchor. Unclear cases (no heading to split on, an anchor between nodes) and pages outside every range go to a curator **"unplaced"** queue, counted in coverage. **Anchors can go live before they are placed:** page-range scopes include them at once, index-node scopes once placed; Prep picks this up at the next session plan.
 - **Extraction** runs per page with the neighbouring pages' transcripts as context; an anchor's region may span **two consecutive pages**.
@@ -657,7 +657,7 @@ Adopted 2026-11-16 (Phase 5); apply in every code review.
 | `MediaStore` | Content | 3 |
 | `ConversionSink`, `AudienceSink` (ad platform, outbound) | Marketing | 2 (needed before the first campaign) |
 | `AdInsightsSource` (ad platform, inbound) | Marketing | 3 (repo script bridges until built) |
-| `SourceRepository` (source PDFs by file ID + revision) | Content | 2 |
+| `SourceRepository` (source PDFs by Drive file ID; copied at intake) | Content | 2 |
 
 ### Change impact (orthogonality)
 | Change | Modules touched | Guard |
