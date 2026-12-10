@@ -268,8 +268,8 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 |---|---|---|
 | `EditFactCore` | Curator | Opens (or joins) the one draft of the fact core |
 | `ApproveFactCore` | Curator | Approves with `EditImpact` minor or material |
-| `MergeFacts` | Curator | New fact from several; takes all anchors and links; lineage; `EditImpact` (default **material**); emits `FactsMerged` |
-| `SplitFact` | Curator | New facts from one; curator assigns anchors and links; lineage; `EditImpact` (default **material**); emits `FactSplit` |
+| `MergeFacts` | Curator | New fact from several; takes all anchors and links; lineage; `EditImpact` (default **material**); **in the same transaction** creates a new version of each affected question pointing to the new fact (minor: approved automatically, so it never stops being live; material: a Gate 2 draft, question held); emits `FactsMerged` (R6) |
+| `SplitFact` | Curator | New facts from one; curator assigns anchors and links; lineage; `EditImpact` (default **material**); **in the same transaction** each question follows the anchors it was written from, and its rubric key points follow the same mapping; a question whose anchors land on several new facts, or with a key point that can't be mapped, is material whatever the curator chose; emits `FactSplit` (R6) |
 | `RetireFact` | Curator | Retires a fact and its anchors |
 
 ### 6.8 Anchors and links
@@ -297,7 +297,6 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `RegenerateQuestionWithFeedback` | Curator | **Herskep met terugvoer** for questions: select question, model answer and/or rubric, write feedback; the AI produces a new draft version of the same question (one item, or a batch such as all "why" questions on one topic in a run), which goes back through review. Feedback stored with the version |
 | `ReviewQuestion` | Curator | Full review: approve, edit (question, model answer, rubric together), set difficulty, reject |
 | `RetireReplacedQuestions` | Event (`VersionApproved` in regenerate mode) | For each fact: once it has at least one approved replacement from the run **and** all the run's drafts for that fact are resolved, retires its old questions |
-| `RepointQuestionsAfterLineage` | Event (`FactsMerged` / `FactSplit`) | Re-points questions to the new fact(s) and sends them to Gate 2; held until then if the merge/split was material, live if minor |
 | `RetireQuestion` | Curator | Retires a question |
 
 ### 6.11 Holds and problem reports
@@ -394,7 +393,7 @@ Each one translates input, **authenticates** (resolves the request context: acto
 | **Back-office server functions** (staff only; authenticate and pass the actor; the use case authorises) | Curators, system administrators | Sections 6.1–6.11 commands and 6.12 queries |
 | **AI result collector** | Scheduled job | `CollectAiResults` → `Record…` use cases |
 | **Pipeline job handlers** | Job queue | `RenderPages`, `SubmitPageReading`, `SubmitExtraction`, `ProposeMatches`, `CompleteGenerationRun`, `CloseReviewBatch`, retries |
-| **Domain event handlers** | Outbox events | `PlacePages`, `OpenReviewBatches`, `RetireReplacedQuestions`, `RepointQuestionsAfterLineage` (the catalogue is updated inside each use case's transaction, not by a handler) |
+| **Domain event handlers** | Outbox events | `PlacePages`, `OpenReviewBatches`, `RetireReplacedQuestions` (questions are re-pointed inside `MergeFacts` and `SplitFact`, R6; the catalogue is updated inside each use case's transaction, not by a handler) |
 | **`ContentCatalogue` entry point** (in-process) | **Prep** | `resolveScope`, `sessionBundle`, `lineage` (queries on the live catalogue); `reportProblem` (use case) |
 
 ## 9. Outbound adapters
@@ -463,7 +462,7 @@ plus the events `FactsMerged` and `FactSplit`. Never verbatim text, page images,
 **Merge**
 1. Curator: `MergeFacts(a, b)` → fact `c` with all anchors and links; `a`, `b` retired.
 2. `FactsMerged` → Prep sets `c`'s mastery to the lower of `a` and `b` in every active assessment.
-3. Questions re-pointed to `c` and sent to Gate 2; held until approved, unless the curator marked the merge minor.
+3. In the same transaction as step 1, each question gets a new version pointing to `c`: approved automatically if the merge is minor (never stops being live), otherwise a Gate 2 draft with the question held.
 
 **Approval to live**
 1. The approving use case calls `UpdateLiveCatalogue` in the same transaction, which recalculates the item and its dependants; `VersionApproved` is published as an announcement.
@@ -504,6 +503,7 @@ Decisions on [CONTENT-LOGICAL-DESIGN-REVIEW.md](CONTENT-LOGICAL-DESIGN-REVIEW.md
 | R3 | A per-fact snapshot can't hold scope-relative importance | No `FactRef` snapshot; one catalogue row per live anchor, indexed by textbook + page and + node; effective importance computed per call with deterministic ties; two-page anchors on both pages; questions served only when all their facts are in scope (§9.1) |
 | R4 | Holds and revocations reach Prep late through the outbox | The catalogue is updated **in the same transaction** as every liveness change, including licence, openness and exhibit changes (§6.13). A session in progress keeps questions already sent and its answers are marked; the next bundle excludes what is no longer live. Exhibit images are served by 1-hour signed links. Large changes stay one transaction; rebuild remains a repair tool |
 | R5 | Live and historical content need different references | Each question version pins the exact fact-core, anchor and exhibit versions it was written from, alongside stable IDs for liveness. Anchor moves with unchanged wording keep approval; changed wording is **material** for a verbatim-based question (held, Gate 2) and minor by default for a paraphrase-based one. Traceability follows pinned versions. Test: an old response reconstructs what was served after re-anchoring |
+| R6 | A minor merge can't keep questions live as designed | Questions are re-pointed **inside** `MergeFacts`/`SplitFact` as new question versions (minor: approval carried over; material: Gate 2, held). Splits map questions and rubric key points by their anchors; unmappable cases are material. Prep maps late answers forward through `lineage` (following chains), applies each lineage event once by event ID, and treats a missing estimate as unpractised when taking the lower. Tests: minor merge stays live, split across two facts, late answer after merge then split, replayed `FactsMerged` |
 
 ### Still open
 | # | Open point | Suggested direction |

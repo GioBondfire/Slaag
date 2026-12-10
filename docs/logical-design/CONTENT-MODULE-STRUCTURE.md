@@ -214,7 +214,7 @@ content/
 │   │   │   ├── regenerate-question-with-feedback.ts
 │   │   │   ├── retire-question.ts
 │   │   │   ├── retire-replaced-questions.ts
-│   │   │   ├── repoint-questions-after-lineage.ts
+│   │   │   ├── repoint-questions.ts             ← used inside MergeFacts and SplitFact (same transaction, R6)
 │   │   │   ├── report-problem.ts
 │   │   │   ├── resolve-problem-reports.ts
 │   │   │   └── hold-or-release-item.ts
@@ -248,8 +248,7 @@ content/
     │   └── event-handlers/
     │       ├── on-index-tree-confirmed.ts    ← PlacePages
     │       ├── on-generation-run-completed.ts← OpenReviewBatches
-    │       ├── on-version-approved.ts        ← RetireReplacedQuestions
-    │       └── on-lineage.ts                 ← RepointQuestionsAfterLineage
+    │       └── on-version-approved.ts        ← RetireReplacedQuestions
     │
     └── outbound/
         ├── content-ai/                       ← ContentAI, provider-neutral from the start
