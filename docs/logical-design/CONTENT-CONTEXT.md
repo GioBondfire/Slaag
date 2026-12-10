@@ -167,7 +167,7 @@ VersionedItem<T>
 | `ProblemReportThresholdReached` | question | Announcement only (run log, notifications). The hold itself is placed inside `ReportProblem`, in the same transaction as the third report |
 | `StandardTreeConfirmed` | standard, source document, language | Sources (mapping proposals for textbook index trees) |
 | `ExhibitAlternativeApproved` | exhibit, alternative version | Catalogue projection (exhibit becomes learner-visible) |
-| `BrandContentLicenceChanged` | brand, source, granted / revoked | Catalogue projection; Family (textbook lists for enrolment) |
+| `BrandContentLicenceChanged` | brand, source, granted / revoked | Catalogue projection; Account (textbook lists for enrolment) |
 | `AiReviewCompleted` | item, verdict (confident / doubtful), reasons | Announcement only (run log). Auto-approval or queueing happens inside `RecordAiReview`, in the same transaction as the verdict |
 
 Where a reaction must happen together with the change (the hold on the third report, auto-approval after a confident AI review), the use case does it in the same transaction and the event is only an announcement; events trigger handlers only for reactions that may follow later.
