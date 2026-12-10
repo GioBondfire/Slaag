@@ -26,7 +26,6 @@ import { retryFailedStep } from "./use-cases/reading/retry-failed-step.js";
 import { setAiRoute, setShadowRoute } from "./use-cases/reading/set-ai-route.js";
 import { reportProblem, resolveProblemReports } from "./use-cases/review/problem-reports.js";
 import { recordAiReview } from "./use-cases/review/record-ai-review.js";
-import { repointQuestionsAfterLineage } from "./use-cases/review/repoint-after-lineage.js";
 import { openReviewBatches, reviewSampledQuestion, closeReviewBatch } from "./use-cases/review/review-batches.js";
 import { reviewItemVersion, retireItem } from "./use-cases/review/review-item-version.js";
 import { setReviewerMode, recordSpotCheck, setAutoApproval, releaseHold } from "./use-cases/review/reviewer-mode-and-spot-checks.js";
@@ -90,7 +89,6 @@ export function createContentApplication(deps: ContentAdapters) {
     reportProblem: reportProblem(deps),
     resolveProblemReports: resolveProblemReports(deps),
     recordAiReview: recordAiReview(deps),
-    repointQuestionsAfterLineage: repointQuestionsAfterLineage(deps),
     openReviewBatches: openReviewBatches(deps),
     reviewSampledQuestion: reviewSampledQuestion(deps),
     closeReviewBatch: closeReviewBatch(deps),

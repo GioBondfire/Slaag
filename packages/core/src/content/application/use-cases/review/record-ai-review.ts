@@ -57,7 +57,6 @@ export const recordAiReview =
             ? await approveCandidateAsNewFact(ctx, deps, c, SYSTEM_REF, "ai_review")
             : await acceptCandidateMatch(ctx, deps, c, SYSTEM_REF, "ai_review", queue);
         await maybeDrawSpotCheck(ctx, deps, { itemKind: "fact_core", itemId: res.factId, version: 1, sourceDocumentId: c.sourceDocumentId });
-        await recalculate(ctx, deps, "fact", res.factId);
         return finish("approved");
       }
 

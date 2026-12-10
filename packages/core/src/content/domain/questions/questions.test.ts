@@ -16,13 +16,24 @@ describe("Question", () => {
     expect(() => Question.draft("q", "src", null, { ...writtenQuestion(["f1"], ["a1"]), type: "why" }, curatorRef, T0)).toThrow(InvariantViolation);
   });
 
-  it("re-points facts after lineage as a new draft for Gate 2", () => {
+  it("after a material lineage change: a Gate 2 draft, question held (R6)", () => {
     const q = Question.draft("q", "src", null, writtenQuestion(["a"], ["an1"]), curatorRef, T0);
     q.approve(1, curatorRef, T0, { approval: "curator" });
-    q.repointFacts(new Map([["a", "c"]]), curatorRef, T0);
+    expect(q.followLineage(new Map([["a", "c"]]), "material", curatorRef, T0, "merge")).toEqual({ version: 2, outcome: "held_for_review" });
     expect(q.liveContent?.factIds).toEqual(["a"]);
+    expect(q.item.isHeld).toBe(true);
     expect(q.item.openDraft?.content.factIds).toEqual(["c"]);
     expect(q.item.openDraft?.content.modelAnswer.citedFactIds).toEqual(["c"]);
+    q.approve(2, curatorRef, T0, { approval: "curator" });
+    expect(q.item.isHeld).toBe(false);
+  });
+
+  it("after a minor lineage change: approved at once, never offline (R6)", () => {
+    const q = Question.draft("q", "src", null, writtenQuestion(["a"], ["an1"]), curatorRef, T0);
+    q.approve(1, curatorRef, T0, { approval: "curator" });
+    expect(q.followLineage(new Map([["a", "c"]]), "minor", curatorRef, T0, "merge")?.outcome).toBe("approved");
+    expect(q.liveContent?.factIds).toEqual(["c"]);
+    expect(q.item.isHeld).toBe(false);
   });
 
   it("VersionApproved carries the generation run", () => {

@@ -6,6 +6,7 @@ import { RULE_KIND_BY_TYPE, RubricV1 } from "./rubric-v1.js";
 import { VersionedAggregate } from "../review/versioned-aggregate.js";
 import { VersionedItem, type VersionedItemState } from "../review/versioned-item.js";
 import type { Basis } from "./basis-policy.js";
+import type { EditImpact } from "../review/edit-impact.js";
 import { assertModelAnswer } from "./model-answer.js";
 
 /** Question, model answer and rubric are versioned together (AC-C15c). */
@@ -91,22 +92,33 @@ export class Question extends VersionedAggregate<QuestionContent, QuestionState>
   }
 
   /**
-   * After a merge or split: re-points the question's facts (and model-answer citations) to the new
-   * fact(s) as a new draft for Gate 2 (RepointQuestionsAfterLineage). `retarget` maps an old FactId
-   * to the new FactId this question should use.
+   * After a merge or split (R6): a new version re-points the question's facts, model-answer
+   * citations and rubric key points through `retarget`. Minor, with no other draft open: approved at
+   * once (approval "derived"), so the question never stops being live. Material (or a draft already
+   * open, see CONTENT-IMPLEMENTATION.md): the version is left as a draft for Gate 2 and the question
+   * is held until it is approved. Returns null when the question uses none of the replaced facts.
    */
-  repointFacts(retarget: ReadonlyMap<string, string>, by: ActorRef, at: Date): number | null {
+  followLineage(
+    retarget: ReadonlyMap<string, string>,
+    impact: EditImpact,
+    by: ActorRef,
+    at: Date,
+    cause: string,
+  ): { version: number; outcome: "approved" | "held_for_review" } | null {
     const c = this.currentContent;
     if (!c.factIds.some((f) => retarget.has(f))) return null;
     const map = (ids: string[]) => [...new Set(ids.map((f) => retarget.get(f) ?? f))];
     const rubric = structuredClone(c.rubric);
     const written = rubric.rule.kind === "written" ? rubric.rule.written : rubric.rule.kind === "true_false" ? rubric.rule.correction : undefined;
     if (written) for (const k of written.keyPoints) k.factIds = map(k.factIds);
-    return this.propose(
-      { ...c, factIds: map(c.factIds), modelAnswer: { ...c.modelAnswer, citedFactIds: map(c.modelAnswer.citedFactIds) }, rubric },
-      by,
-      at,
-    );
+    const minor = impact === "minor" && !this.item.openDraft;
+    const version = this.propose({ ...c, factIds: map(c.factIds), modelAnswer: { ...c.modelAnswer, citedFactIds: map(c.modelAnswer.citedFactIds) }, rubric }, by, at);
+    if (minor) {
+      this.approve(version, by, at, { approval: "derived", editImpact: "minor" });
+      return { version, outcome: "approved" };
+    }
+    this.hold("material_edit_awaiting_review", by, at, cause);
+    return { version, outcome: "held_for_review" };
   }
 
   protected override approvalEventExtras(): { generationRunId?: string } {

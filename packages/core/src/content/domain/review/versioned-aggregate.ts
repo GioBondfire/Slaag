@@ -44,6 +44,8 @@ export abstract class VersionedAggregate<T, S extends { id: string; item: Versio
     if (options.edits !== undefined) this.validate(options.edits);
     this.validateForApproval(options.edits ?? this.item.version(number).content);
     const v = this.item.approve(number, by, at, options);
+    // Approving a new version resolves a material-edit hold (it was waiting for exactly this review).
+    this.release("material_edit_awaiting_review", by, at);
     this.raise(
       contentEvent("VersionApproved", at, {
         itemKind: this.itemKind,

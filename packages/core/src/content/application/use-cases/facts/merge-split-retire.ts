@@ -6,7 +6,9 @@ import { type FactLink, FactLinkSet } from "../../../domain/facts/fact-link-set.
 import { LineageRules } from "../../../domain/facts/lineage-rules.js";
 import type { EditImpact } from "../../../domain/review/edit-impact.js";
 import { type Ctx, commit, type Deps } from "../../deps.js";
+import { withAiDispatch } from "../../services/ai-dispatch.js";
 import { recalculate } from "../../services/catalogue-recalculation.js";
+import { repointQuestionsAfterLineage } from "../../services/lineage-questions.js";
 
 /** Re-points other facts' links from retired facts to their replacement (derived versions). */
 async function repointIncomingLinks(ctx: Ctx, deps: Deps, retarget: Map<string, string>, skip: Set<string>, by: ReturnType<typeof actorRef>): Promise<void> {
@@ -25,14 +27,14 @@ async function repointIncomingLinks(ctx: Ctx, deps: Deps, retarget: Map<string, 
 /**
  * Merges facts (AC-C16): a new fact with the given core takes every anchor and link of the merged
  * facts; incoming links are re-pointed; the merged facts are retired with mergedInto lineage.
- * Questions follow on FactsMerged (RepointQuestionsAfterLineage). Curator.
+ * Questions are re-pointed in the same transaction (R6). Curator.
  */
 export const mergeFacts =
   (deps: Deps) =>
   async (input: { actor: Actor; factIds: string[]; core: FactCore; editImpact: EditImpact }): Promise<{ factId: string }> => {
     requireCurator(input.actor);
     const by = actorRef(input.actor);
-    return deps.uow.run(async (ctx) => {
+    return withAiDispatch(deps, async (ctx, queue) => {
       const r = ctx.repos.content;
       const now = deps.clock.now();
       const from = await Promise.all(input.factIds.map((id) => r.facts.load(id)));
@@ -50,6 +52,7 @@ export const mergeFacts =
         await commit(ctx, r.facts, f);
       }
       await repointIncomingLinks(ctx, deps, new Map(input.factIds.map((f) => [f, id])), new Set([id]), by);
+      await repointQuestionsAfterLineage(ctx, deps, { from: input.factIds, into: [id], impact: input.editImpact, by, cause: `merge:${id}` }, queue);
       await ctx.events.publish([Fact.mergedEvent(input.factIds, id, input.editImpact, now)]);
       for (const f of [...input.factIds, id]) await recalculate(ctx, deps, "fact", f);
       return { factId: id };
@@ -59,14 +62,14 @@ export const mergeFacts =
 /**
  * Splits a fact (AC-C16): each part gets a core, the anchors and the outgoing links the curator
  * assigns to it. Incoming links go to the first part (CONTENT-IMPLEMENTATION.md). The old fact is
- * retired with splitInto lineage; questions follow on FactSplit. Curator.
+ * retired with splitInto lineage; questions are re-pointed in the same transaction (R6). Curator.
  */
 export const splitFact =
   (deps: Deps) =>
   async (input: { actor: Actor; factId: string; parts: { core: FactCore; anchorIds: string[]; links: FactLink[] }[]; editImpact: EditImpact }): Promise<{ factIds: string[] }> => {
     requireCurator(input.actor);
     const by = actorRef(input.actor);
-    return deps.uow.run(async (ctx) => {
+    return withAiDispatch(deps, async (ctx, queue) => {
       const r = ctx.repos.content;
       const now = deps.clock.now();
       const old = await r.facts.load(input.factId);
@@ -93,6 +96,7 @@ export const splitFact =
       old.retireSplitInto(ids, by, now);
       await commit(ctx, r.facts, old);
       await repointIncomingLinks(ctx, deps, new Map([[old.id, ids[0] as string]]), new Set(ids), by);
+      await repointQuestionsAfterLineage(ctx, deps, { from: [old.id], into: ids, impact: input.editImpact, by, cause: `split:${old.id}` }, queue);
       await ctx.events.publish([Fact.splitEvent(old.id, ids, input.editImpact, now)]);
       for (const f of [old.id, ...ids]) await recalculate(ctx, deps, "fact", f);
       return { factIds: ids };

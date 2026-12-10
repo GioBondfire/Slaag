@@ -139,4 +139,27 @@ describe("lineage", () => {
     expect(bundle.every((q) => q.factIds.includes(factId))).toBe(true);
     expect(await h.content.catalogue.sessionBundle("brand_1", sourceDocumentId, factIds, {})).toEqual([]);
   });
+
+  it("a minor merge keeps its questions live in the same transaction (R6)", async () => {
+    const h = contentHarness(happyResponders());
+    const { sourceDocumentId } = await textbookWithIndex(h, "ai_review");
+    await uploadPages(h, sourceDocumentId, "file_1", 2);
+    await h.content.startGenerationRun({
+      actor: curator,
+      selection: { kind: "ready_for_questions", sourceDocumentIds: [sourceDocumentId] },
+      options: { countOverrides: {}, types: ["define_term"], basis: "paraphrase" },
+    });
+    await h.settle();
+    const factIds = [...new Set((await h.repos().anchors.listBySource(sourceDocumentId)).map((a) => a.factId))];
+    const { factId } = await h.content.mergeFacts({
+      actor: curator,
+      factIds,
+      core: { canonicalStatement: "Saamgevoegde feit.", paraphrases: ["Een feit."], factType: "definition", keyTerms: ["saam"] },
+      editImpact: "minor",
+    });
+    // No settle: no handler or AI review is needed for the questions to stay live.
+    const bundle = await h.content.catalogue.sessionBundle("brand_1", sourceDocumentId, [factId], {});
+    expect(bundle.length).toBe(2);
+    expect(bundle.every((q) => q.factIds.includes(factId))).toBe(true);
+  });
 });

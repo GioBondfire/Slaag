@@ -6,6 +6,7 @@ import { SourceAnchor } from "../../domain/facts/source-anchor.js";
 import type { AiTask } from "../../domain/ai-work/ai-task.js";
 import type { FactCandidate } from "../../domain/ingestion/fact-candidate.js";
 import { type Ctx, commit, type Deps } from "../deps.js";
+import { recalculate } from "./catalogue-recalculation.js";
 import { submitForReview } from "./review-submission.js";
 
 type Approval = "curator" | "ai_review";
@@ -28,7 +29,7 @@ async function resolveLinks(ctx: Ctx, candidate: FactCandidate, ownFactId: strin
  * Sibling candidates already approved whose proposed links point at this candidate get the link
  * now that it has a FactId (derived version of their link set).
  */
-async function completeSiblingLinks(ctx: Ctx, candidate: FactCandidate, factId: string, by: ActorRef, at: Date): Promise<void> {
+async function completeSiblingLinks(ctx: Ctx, deps: Deps, candidate: FactCandidate, factId: string, by: ActorRef, at: Date): Promise<void> {
   const siblings = await ctx.repos.content.factCandidates.listByPageVersion(candidate.pageVersionId);
   for (const s of siblings) {
     const siblingFactId = s.resolution?.factId;
@@ -44,6 +45,7 @@ async function completeSiblingLinks(ctx: Ctx, candidate: FactCandidate, factId: 
     if (added.length === 0) continue;
     set.repointDerived([...current, ...added], by, at);
     await commit(ctx, ctx.repos.content.linkSets, set);
+    await recalculate(ctx, deps, "link_set", siblingFactId);
   }
 }
 
@@ -64,7 +66,7 @@ async function markPageResolvedIfDone(ctx: Ctx, pageVersionId: string): Promise<
   }
 }
 
-/** Gate 1: creates the Fact, its first SourceAnchor and its FactLinkSet, all approved. */
+/** Gate 1: creates the Fact, its first SourceAnchor and its FactLinkSet, all approved; the live catalogue changes in the same transaction (R4). */
 export async function approveCandidateAsNewFact(ctx: Ctx, deps: Deps, candidate: FactCandidate, by: ActorRef, approval: Approval) {
   const at = deps.clock.now();
   const r = ctx.repos.content;
@@ -78,9 +80,11 @@ export async function approveCandidateAsNewFact(ctx: Ctx, deps: Deps, candidate:
   await commit(ctx, r.anchors, anchor);
   await commit(ctx, r.linkSets, links);
   await commit(ctx, r.factCandidates, candidate);
-  await completeSiblingLinks(ctx, candidate, factId, by, at);
+  await completeSiblingLinks(ctx, deps, candidate, factId, by, at);
   await markSourceHasContent(ctx, candidate.sourceDocumentId);
   await markPageResolvedIfDone(ctx, candidate.pageVersionId);
+  // R4: the live catalogue changes in the same transaction as the approval.
+  await recalculate(ctx, deps, "fact", factId);
   return { factId, anchorId };
 }
 
@@ -121,6 +125,7 @@ export async function acceptCandidateMatch(ctx: Ctx, deps: Deps, candidate: Fact
   await commit(ctx, r.factCandidates, candidate);
   await markSourceHasContent(ctx, candidate.sourceDocumentId);
   await markPageResolvedIfDone(ctx, candidate.pageVersionId);
+  await recalculate(ctx, deps, "anchor", anchorId);
   return { factId: fact.id, anchorId };
 }
 
