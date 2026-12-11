@@ -130,8 +130,12 @@ Tests: 105 in memory (domain, use-case rules, flows, media, the ContentAI contra
 - **Back-office browser checks**: on 2026-12-11 Playwright drove the dev server against seeded PostgreSQL. It covered signed out (401 page), moderator (403 page), and a curator who approved, accepted a match for and rejected candidates, switched queue tabs and followed the nav links. That run found and fixed a silent failure on refused decisions and a Mantine hydration mismatch. Still left:
   - The review queue row does not say whether a match was proposed, so "Aanvaar pasmaat" shows on every candidate and answers `error.candidate.no_match_proposed` when there is none. Add the proposal to `ReviewQueueRow` and hide the button.
   - The browser run is a script outside the repository; there is no Playwright suite in CI yet.
-  - Seeding through the PostgreSQL harness logs pg's "client.query() when the client is already executing a query" deprecation warning: something issues overlapping queries on one transaction client. Find and serialise them before pg 9.
 - **Repository write efficiency**: child rows are deleted and reinserted on every save. That is correct but wasteful for items with long version histories.
+- **Worker run checks** (2026-12-11, local PostgreSQL). The real worker started, created the pg-boss schema, queues and the minute schedule, relayed the pending outbox and stopped cleanly on SIGTERM. With fake AI and file adapters swapped into its own wiring, it took a 3-page upload to Gate 1 by itself in about 2.5 minutes, with no relay errors. Found:
+  - **One failing event stops all event delivery, silently.** The relay stops at a failing event to keep global order, retries it about once a second with no limit, and logs nothing (an `UploadRegistered` for a missing upload reached 24 attempts in 25 s while the event behind it waited). Needs: log the failure, a retry limit with back-off, and parking the event (a dead-letter state) so later events flow. Also decide whether order must be global or only per aggregate.
+  - **`content.pipeline-step` and `content.close-review-batch` are registered but never sent**: nothing enqueues them, and the use cases have no `JobQueue` port. Only `content.collect-ai-results` runs.
+  - **Each AI step waits up to a minute** for the `* * * * *` result poll (about 60 s per step in the run).
+  - **Overlapping queries on one transaction client**: about ten `Promise.all` calls over repositories inside a unit of work (e.g. `catalogue-recalculation.ts`, `resolve-candidate.ts`, `drizzle-repositories/support.ts`). pg 8 queues them and warns; pg 9 will refuse them. Run them in sequence.
 - **`apps/web`**, Prep, `usage-limits` and the other contexts.
 
 ## Alignment with the design review (R1–R26)
