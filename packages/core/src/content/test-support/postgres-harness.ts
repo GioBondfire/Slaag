@@ -13,6 +13,7 @@ import { FakeContentAI, type FakeResponders } from "../adapters/outbound/fakes/f
 import { fakePageRenderer, InMemoryMediaStore, InMemorySourceRepository } from "../adapters/outbound/fakes/fake-outbound.js";
 import { createContentApplication } from "../application/content-application.js";
 import type { ContentHarness } from "./harness.js";
+import { contentEventOrderKey } from "../domain/events.js";
 
 /** Empties every content table and the outbox (tests only). */
 export async function resetDatabase(db: Db): Promise<void> {
@@ -35,7 +36,7 @@ export function postgresContentHarness(url: string, responders: FakeResponders =
   const ai = new FakeContentAI(responders);
   const sources = new InMemorySourceRepository();
   const deps = {
-    uow: new DrizzleUnitOfWork(db, (tx) => ({ content: contentRepositories(tx) }), "content"),
+    uow: new DrizzleUnitOfWork(db, (tx) => ({ content: contentRepositories(tx) }), "content", contentEventOrderKey),
     clock: new FixedClock(),
     ids: sequentialIds(),
     ai,
@@ -60,13 +61,14 @@ export function postgresContentHarness(url: string, responders: FakeResponders =
       }),
     ]),
   );
-  const relay = new OutboxRelay(db, handlers);
+  // A handler error fails the test at once (drainEvents rethrows it), so the relay need not log.
+  const relay = new OutboxRelay(db, handlers, { log: { retrying: () => {}, parked: () => {} } });
 
   async function drainEvents(): Promise<number> {
     let handled = 0;
     for (;;) {
-      const { relayed, failed } = await relay.relayOnce();
-      if (failed > 0) throw errors.at(-1);
+      const { relayed, failed, parked } = await relay.relayOnce();
+      if (failed > 0 || parked > 0) throw errors.at(-1);
       if (relayed === 0) return handled;
       handled += relayed;
     }

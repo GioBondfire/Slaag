@@ -50,6 +50,13 @@
       "when": 1796939943483,
       "tag": "0006_no_race_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796996102516,
+      "tag": "0007_outbox_retries",
+      "breakpoints": true
     }
   ]
 }

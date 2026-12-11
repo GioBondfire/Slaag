@@ -14,6 +14,7 @@ import { RoutingContentAI, routingTableRouteSource } from "./outbound/content-ai
 import { drizzleReadModels } from "./outbound/drizzle-queries/read-models.js";
 import { contentRepositories } from "./outbound/drizzle-repositories/index.js";
 import { unconfiguredMediaStore, unconfiguredPageRenderer, unconfiguredSourceRepository } from "./outbound/unconfigured.js";
+import { contentEventOrderKey } from "../domain/events.js";
 
 /**
  * Content's outbound adapters on PostgreSQL, for the apps' composition roots (backoffice and
@@ -30,7 +31,7 @@ export function postgresContentAdapters(options: {
   sources?: SourceRepository;
   renderer?: PageRenderer;
 }): ContentAdapters {
-  const uow = new DrizzleUnitOfWork(options.db, (tx) => ({ content: contentRepositories(tx) }), "content");
+  const uow = new DrizzleUnitOfWork(options.db, (tx) => ({ content: contentRepositories(tx) }), "content", contentEventOrderKey);
   return {
     uow,
     clock: systemClock,
