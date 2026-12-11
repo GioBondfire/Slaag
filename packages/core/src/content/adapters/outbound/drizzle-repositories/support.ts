@@ -4,6 +4,7 @@ import type { Db } from "../../../../shared/adapters/drizzle/types.js";
 import type { ActorRef } from "../../../../shared/kernel/actor.js";
 import { ConcurrencyConflict, NotFound } from "../../../../shared/kernel/errors.js";
 import type { Repository } from "../../../application/ports/repositories.js";
+import { inSequence } from "../../../../shared/kernel/in-sequence.js";
 
 export const actorText = (a: ActorRef): string => (a.kind === "system" ? `system:${a.process}` : `${a.kind}:${a.userId}`);
 export function actorRefOf(s: string): ActorRef {
@@ -131,7 +132,7 @@ export function rootRepository<S, A extends Persistable<S>>(spec: {
     },
     async findWhere(where) {
       const rows = (await db.select().from(spec.table).where(where)) as Record<string, unknown>[];
-      return Promise.all(rows.map((r) => hydrate(r, spec.idOf(r))));
+      return inSequence(rows, (r) => hydrate(r, spec.idOf(r)));
     },
   };
 }

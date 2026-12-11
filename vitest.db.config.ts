@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     include: ["packages/**/src/**/*.db.test.ts", "apps/**/src/**/*.db.test.ts"],
     environment: "node",
+    setupFiles: ["./test/db-setup.ts"],
     fileParallelism: false,
     testTimeout: 30_000,
   },

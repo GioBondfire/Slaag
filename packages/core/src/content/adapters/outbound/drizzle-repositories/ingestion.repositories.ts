@@ -10,6 +10,7 @@ import { StandardNode, type StandardNodeState } from "../../../domain/standards/
 import { StandardNodeCandidate, type StandardNodeCandidateState } from "../../../domain/standards/standard-node-candidate.js";
 import { NotFound } from "../../../../shared/kernel/errors.js";
 import { actorRefOf, actorText, compact, eq, rootRepository, saveRoot } from "./support.js";
+import { inSequence } from "../../../../shared/kernel/in-sequence.js";
 
 type Row = Record<string, unknown>;
 
@@ -123,7 +124,7 @@ export function aiTaskRepository(db: Db): AiTaskRepository {
   });
   const byStatus = async (statuses: string[], limit: number) => {
     const rows = await db.select({ id: t.id }).from(t).where(inArray(t.status, statuses)).orderBy(asc(t.submittedAt)).limit(limit);
-    return Promise.all(rows.map((r) => base.load(r.id)));
+    return inSequence(rows, (r) => base.load(r.id));
   };
   return { ...base, listUnrecorded: (limit) => byStatus(["done", "failed"], limit), listQueued: (limit) => byStatus(["queued"], limit) };
 }

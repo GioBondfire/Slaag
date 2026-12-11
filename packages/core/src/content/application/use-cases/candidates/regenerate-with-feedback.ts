@@ -7,6 +7,7 @@ import { queueAiTask, SYSTEM_REF, withAiDispatch } from "../../services/ai-dispa
 import { submitForReview } from "../../services/review-submission.js";
 import { sourceOf } from "../../services/versioned-items.js";
 import { toQuestionContent } from "../generation/record-generated-questions.js";
+import { inSequence } from "../../../../shared/kernel/in-sequence.js";
 
 type Target = "candidate" | "fact" | "question";
 
@@ -44,7 +45,7 @@ export const regenerateWithFeedback =
         const core = (await r.facts.find(f))?.core;
         if (core) facts.push({ factId: f, statement: core.canonicalStatement });
       }
-      const attempt = (await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => r.aiTasks.find(`regeneration:${input.target}:${input.id}:${n}`)))).filter(Boolean).length + 1;
+      const attempt = (await inSequence([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], (n) => r.aiTasks.find(`regeneration:${input.target}:${input.id}:${n}`))).filter(Boolean).length + 1;
       const task = await queueAiTask(ctx, deps, {
         kind: "regeneration",
         subject: { target: input.target, id: input.id },

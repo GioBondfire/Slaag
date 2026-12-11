@@ -3,6 +3,7 @@ import type { ItemKind } from "../../domain/review/versioned-item.js";
 import type { LiveQuestion } from "../../domain/catalogue/live-question.js";
 import { contentEvent } from "../../domain/events.js";
 import type { Ctx, Deps } from "../deps.js";
+import { inSequence } from "../../../shared/kernel/in-sequence.js";
 
 /**
  * Recalculates the stored liveness of an item and its dependants in the live catalogue projection
@@ -87,13 +88,11 @@ async function recalculateQuestion(ctx: Ctx, deps: Deps, questionId: string): Pr
     await r.catalogue.upsertQuestion({ questionId, sourceDocumentId: q.sourceDocumentId, live: false, factIds: q.factIds, anchorIds: [], snapshot: null });
     return;
   }
-  const factsLive = await Promise.all(content.factIds.map((f) => factLive(ctx, f)));
-  const anchorsLive = await Promise.all(
-    content.anchorIds.map(async (id) => {
-      const a = await r.anchors.find(id);
-      return a ? LivenessRules.anchor({ available: a.item.isAvailable }, await factLive(ctx, a.factId)) : false;
-    }),
-  );
+  const factsLive = await inSequence(content.factIds, (f) => factLive(ctx, f));
+  const anchorsLive = await inSequence(content.anchorIds, async (id) => {
+    const a = await r.anchors.find(id);
+    return a ? LivenessRules.anchor({ available: a.item.isAvailable }, await factLive(ctx, a.factId)) : false;
+  });
   const live = LivenessRules.question({ available: q.item.isAvailable }, factsLive, anchorsLive);
   let exhibitUrl: string | null = null;
   if (content.exhibitId) {

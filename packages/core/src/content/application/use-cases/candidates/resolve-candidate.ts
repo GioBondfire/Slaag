@@ -6,6 +6,7 @@ import type { FactCore } from "../../../domain/facts/fact-core.js";
 import { commit, type Deps } from "../../deps.js";
 import { withAiDispatch } from "../../services/ai-dispatch.js";
 import { acceptCandidateMatch, approveCandidateAsNewFact, markPageResolvedIfDone, rejectCandidate } from "../../services/candidate-resolution.js";
+import { inSequence } from "../../../../shared/kernel/in-sequence.js";
 
 /** Gate 1: approve a candidate as a new fact, optionally with edits made while deciding. Curator. */
 export const approveCandidateAsNewFactUseCase =
@@ -70,7 +71,7 @@ export const combineCandidates =
       const r = ctx.repos.content;
       const [firstId, ...restIds] = input.candidateIds as [string, ...string[]];
       const first = await r.factCandidates.load(firstId);
-      const rest = await Promise.all(restIds.map((id) => r.factCandidates.load(id)));
+      const rest = await inSequence(restIds, (id) => r.factCandidates.load(id));
       for (const c of rest) invariant(c.language === first.language && !c.isResolved, "error.candidate.combine_mismatch", { candidateId: c.id });
       first.edit({ core: input.core }, by, deps.clock.now());
       const { factId, anchorId } = await approveCandidateAsNewFact(ctx, deps, first, by, "curator");

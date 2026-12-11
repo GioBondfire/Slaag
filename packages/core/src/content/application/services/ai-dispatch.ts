@@ -5,6 +5,7 @@ import type { AiTaskKind } from "../../domain/ai-work/ai-routing-table.js";
 import { AiTask } from "../../domain/ai-work/ai-task.js";
 import { type Ctx, commit, type Deps } from "../deps.js";
 import type { TaskInput, Urgency } from "../ports/content-ai.js";
+import { inSequence } from "../../../shared/kernel/in-sequence.js";
 
 /**
  * Queues an AI task inside the current transaction. It is handed to ContentAI only after commit
@@ -27,7 +28,7 @@ export async function queueAiTask<K extends AiTaskKind>(
 export async function dispatchQueued(deps: Deps, taskIds?: readonly string[]): Promise<number> {
   const queued = await deps.uow.run(async (ctx) =>
     taskIds
-      ? (await Promise.all(taskIds.map((id) => ctx.repos.content.aiTasks.find(id)))).filter((t): t is AiTask => t?.status === "queued")
+      ? (await inSequence(taskIds, (id) => ctx.repos.content.aiTasks.find(id))).filter((t): t is AiTask => t?.status === "queued")
       : ctx.repos.content.aiTasks.listQueued(100),
   );
   let dispatched = 0;

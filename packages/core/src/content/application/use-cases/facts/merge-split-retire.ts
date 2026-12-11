@@ -9,6 +9,7 @@ import { type Ctx, commit, type Deps } from "../../deps.js";
 import { withAiDispatch } from "../../services/ai-dispatch.js";
 import { recalculate } from "../../services/catalogue-recalculation.js";
 import { repointQuestionsAfterLineage } from "../../services/lineage-questions.js";
+import { inSequence } from "../../../../shared/kernel/in-sequence.js";
 
 /** Re-points other facts' links from retired facts to their replacement (derived versions). */
 async function repointIncomingLinks(ctx: Ctx, deps: Deps, retarget: Map<string, string>, skip: Set<string>, by: ReturnType<typeof actorRef>): Promise<void> {
@@ -37,10 +38,10 @@ export const mergeFacts =
     return withAiDispatch(deps, async (ctx, queue) => {
       const r = ctx.repos.content;
       const now = deps.clock.now();
-      const from = await Promise.all(input.factIds.map((id) => r.facts.load(id)));
+      const from = await inSequence(input.factIds, (id) => r.facts.load(id));
       const id = deps.ids.next("fact");
       const merged = Fact.fromMerge(id, input.core, from, by, now, input.editImpact);
-      const sets = await Promise.all(from.map(async (f) => (await r.linkSets.find(f.id))?.liveLinks ?? []));
+      const sets = await inSequence(from, async (f) => (await r.linkSets.find(f.id))?.liveLinks ?? []);
       await commit(ctx, r.facts, merged);
       await commit(ctx, r.linkSets, FactLinkSet.createApproved(id, LineageRules.mergedLinks(input.factIds, sets), by, now, "derived"));
       for (const f of from) {
