@@ -1,5 +1,5 @@
 import "@mantine/core/styles.css";
-import { AppShell, ColorSchemeScript, Group, MantineProvider, Anchor as MLink, Title } from "@mantine/core";
+import { AppShell, ColorSchemeScript, Group, MantineProvider, Anchor as MLink, mantineHtmlProps, Title } from "@mantine/core";
 import { createRootRoute, type ErrorComponentProps, HeadContent, Link, Outlet, Scripts } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ErrorNotice } from "../components/error-notice";
@@ -48,7 +48,7 @@ function Shell({ children }: { children: ReactNode }) {
 
 function Document({ children }: { children: ReactNode }) {
   return (
-    <html lang="af">
+    <html lang="af" {...mantineHtmlProps}>
       <head>
         <HeadContent />
         <ColorSchemeScript />

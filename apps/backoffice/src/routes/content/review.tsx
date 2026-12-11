@@ -1,5 +1,6 @@
-import { Button, Group, SegmentedControl, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Button, Group, SegmentedControl, Stack, Table, Text, Title } from "@mantine/core";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 import { z } from "zod";
 import { acceptCandidateMatchFn, approveCandidateAsNewFactFn, rejectCandidateFn, reviewQueueFn } from "../../server/content/review.functions";
 
@@ -18,8 +19,15 @@ function ReviewPage() {
   const { kind } = Route.useSearch();
   const navigate = Route.useNavigate();
   const router = useRouter();
+  const [failure, setFailure] = useState<string | null>(null);
+  /** Runs a decision; a refusal (422, 409, 403…) is shown above the queue instead of failing silently. */
   const act = async (work: Promise<unknown>) => {
-    await work;
+    setFailure(null);
+    try {
+      await work;
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : "error.unexpected");
+    }
     await router.invalidate();
   };
   return (
@@ -30,6 +38,11 @@ function ReviewPage() {
         onChange={(k) => navigate({ search: { kind: k as typeof kind } })}
         data={["candidates", "fact_cores", "anchors", "questions", "sampled_questions", "problem_reports", "spot_checks"]}
       />
+      {failure && (
+        <Alert color="red" title="Kon nie gedoen word nie" withCloseButton onClose={() => setFailure(null)}>
+          {failure}
+        </Alert>
+      )}
       <Table striped>
         <Table.Tbody>
           {rows.map((r) => (
