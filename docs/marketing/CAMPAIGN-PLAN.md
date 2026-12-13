@@ -106,7 +106,7 @@ The term is split into thirds, plus a short warm-up before school opens and a ho
 
 ## B1. Dates
 
-Term 1 runs from **Wednesday 13 January to Friday 19 March 2027** (48 school days); Term 2 opens on 6 April 2027 ([2027 school calendar](https://www.gov.za/about-sa/school-calendar)). **Start gate:** the campaign starts on **5 January 2027 if the product works**; otherwise every date below moves with the product.
+Term 1 runs from **Wednesday 13 January to Friday 19 March 2027** (48 school days); Term 2 opens on 6 April 2027 ([2027 school calendar](https://www.gov.za/about-sa/school-calendar)). **Start gate:** the campaign starts on **5 January 2027 if the product works**, meaning the release gate in [PRD AC-L1b](../PRD.md#launch--year-1-success) is met; otherwise every date below moves with the product. If it slips, the target date stays 19 March, the warning lines move with the actual start, and the 250 target is reviewed after a slip of more than 2 weeks (AC-L1c).
 
 | Phase | Dates | Weeks |
 |---|---|---|

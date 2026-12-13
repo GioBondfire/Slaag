@@ -10,11 +10,11 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 | **LLM grader** | Synchronous; the child waits | 1 s / **4 s total budget** | Opens at ≥50% failures or timeouts in 30 s (min. 20 calls); half-open after 30 s | **≤30 concurrent calls**; when full, Verdict = Close immediately | None (time budget) | Verdict **Close** at once; child continues; Close answers queued for moderator marking (AC-E12); Close is neutral for mastery | designed |
 | **Payment provider**: user-facing (checkout, card update) | Synchronous | 2 s / 10 s | Opens after 5 failures in 60 s; half-open after 60 s | ≤10 concurrent | None (the parent retries) | Friendly "try again shortly"; no account change; children unaffected (Access held locally) | designed |
 | **Payment provider**: background (cancel, amount change, status check) | Work queue | 2 s / 15 s | Shared with the row above | Own queue lane | Exponential backoff + jitter, ≤6 attempts over ~24 h, idempotency key; then flag staff | Delayed; reversion unconfirmed before the next billing date alerts staff (AC-A33) | designed |
-| **Payment provider**: inbound webhooks | Received | — | — | — | Provider redelivers | Verify authenticity → save to inbox → acknowledge fast → process in the background; **daily reconciliation** against provider status catches lost webhooks | designed |
+| **Payment provider**: inbound webhooks | Received | — | — | — | Provider redelivers | Verify authenticity → save to inbox → acknowledge fast → process in the background. **Collection checks** (status per mandate after each billing date, daily while Overdue) detect failed collections and pauses, and catch lost notifications (PayFast is not relied on to notify failures) | designed |
 | **Social identity provider** | Synchronous (sign-in) | 2 s / 5 s | Opens after 5 failures in 60 s | ≤10 concurrent | None | Email + password sign-in still works; children unaffected (device credentials are local) | designed |
 | **Email provider** | Work queue only | 5 s / 10 s | Yes | **Two lanes:** billing + alert emails first; digest and other bulk mail after | Backoff + jitter up to 24 h, idempotency key | Emails delayed; nothing user-facing waits on them | designed |
 | **Push provider** | Work queue only | 2 s / 5 s | Yes | Own lane | ≤3 attempts within 10 min; **dropped once stale** (30 min after the session time) | In-app reminders; parents still receive alert emails | designed |
-| **AI content provider** | Back office, background batch | 5 s / 120 s per call | Yes | **Own workers, never shared with learner traffic** | ≤3 attempts, then item marked "retry needed" for the curator; cost budget per generation run | Back office shows "processing delayed"; learners unaffected (published content untouched) | designed |
+| **AI content provider** | Back office, background batch | 5 s / 120 s per call | Yes | **Own workers, never shared with learner traffic**; ≤ 20 tasks at the provider at once; ≤ 5 database connections | Failures that usually cost nothing (network errors, timeouts, "too busy") ≤3 attempts; a charged but unusable answer is **never** retried automatically; then "retry needed" for the curator. **Monthly Content AI budget** set by a system administrator covers all Content AI work: alert and side-by-side samples stop at 80%, no new work sent at 100%; tasks already sent finish and are applied (Content design review R24) | Back office shows "processing delayed"; learners unaffected (published content untouched) | designed |
 | **Object storage** | Reads via edge cache; uploads from back office | 2 s / 30 s (uploads) | Yes | — | ≤3 attempts on upload | Missing diagram shows a placeholder; label-the-diagram questions left out of that session's bundle | designed |
 | **System of record** (internal) | Synchronous | Statement limit **2 s** for learner and parent requests; 60 s for batch and reports | — | **Separate connection limits** for learner traffic, back office, jobs and reports | Retry only transient conflicts, with backoff | Fail fast with a friendly error | designed |
 | **Work queue** (internal) | — | — | — | Lanes per priority (above) | At least once; after the last attempt → **dead-letter + alert** | — | designed |
@@ -34,6 +34,11 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 | Invalid push tokens | Removed when the push provider reports them invalid |
 | Logs | Rotated; retention period to be set with the backup retention to-do |
 | Suspended/cancelled family data | 30-day warning, then deletion at 12 months (AC-A16) |
+| Database backups (point-in-time recovery) | **35 days** (Content design review R25) |
+| Original textbook PDFs | Kept in Google Drive, the only store; never overwritten or deleted once registered (R25) |
+| Page images, crops, exhibits referred to by any record | Kept |
+| Images nothing refers to (unused crops, abandoned uploads) | Deleted once nothing has referred to them for **60 days**, which is longer than the 35-day backup window, so a restored database never points to a deleted image (R25) |
+| Raw Content AI outputs | **12 months**, then reduced to the summary (task kind, route, model, prompt version, cost); accepted results live in fact and question versions (R25) |
 
 **Self-inflicted load**
 - [ ] Landing pages (marketing campaigns and partners) served from the edge cache (a partner newsletter can reach hundreds of thousands of members at once). (Owner: team, P1)
@@ -59,10 +64,12 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 - Error-budget burn rate too high
 - Oldest queue message older than 5 min
 - Webhook in the inbox unprocessed for more than 15 min
+- Collection checks not completed by 12:00 on the day after a billing date
 - A circuit breaker **stays** open for more than 10 min (opening alone is expected behaviour)
 - Amount change (fee change; offer reversion after launch) unconfirmed before the next billing date
 - Close rate or LLM cost per session spikes
 - Anything in the dead-letter queue
+- **Content (R24):** Content AI spend reaches 80% or 100% of the monthly budget; a generation run not finished after 24 hours; oldest task waiting at the AI provider (tracked separately from our own job backlog); review backlog size and oldest item; cost per approved question and per approved fact (dashboard)
 
 **Correlation:** every request gets a correlation ID that is carried through events, jobs and outbound calls.
 
@@ -76,7 +83,7 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 - **Deploy windows:** no deploys 14:00–21:00 SAST; none in exam weeks without a reason.
 
 ### Capacity & failure testing before the pilot
-- [ ] Load test to **3× the session-due burst (~600 req/s)**; document the first resource to saturate. (Owner: team, due: before Jan 2027 pilot, P1)
+- [ ] Load test to **3× the session-due burst (~600 req/s)**; document the first resource to saturate. A large textbook ingestion runs **during** the simulated learner peak; the test passes only if learner response times stay within target (Content design review R24). (Owner: team, due: before Jan 2027 pilot, P1)
 - [ ] 24-hour soak test at ~80% of the tested capacity, to catch leaks. (Owner: team, due: before pilot, P1)
 - [ ] One **GameDay**, run by the team on a non-production environment with approved tooling: LLM grader down, payment webhooks delayed, restore from backup within RTO. (Owner: team, due: before pilot, P1)
 - No failure injection in production in year 1.

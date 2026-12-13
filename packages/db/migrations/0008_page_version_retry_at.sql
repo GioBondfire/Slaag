@@ -1,0 +1,2 @@
+ALTER TABLE "content"."page_versions" ADD COLUMN "failure_retry_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "page_versions_retry_due_idx" ON "content"."page_versions" USING btree ("failure_retry_at") WHERE state = 'failed' and failure_retry_at is not null;

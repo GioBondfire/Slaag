@@ -1,0 +1,6 @@
+CREATE UNIQUE INDEX "anchor_versions_open_draft_uq" ON "content"."anchor_versions" USING btree ("anchor_id") WHERE "content"."anchor_versions"."state" in ('draft', 'in_review');--> statement-breakpoint
+CREATE UNIQUE INDEX "exhibit_alternative_versions_open_draft_uq" ON "content"."exhibit_alternative_versions" USING btree ("exhibit_id") WHERE "content"."exhibit_alternative_versions"."state" in ('draft', 'in_review');--> statement-breakpoint
+CREATE UNIQUE INDEX "fact_core_versions_open_draft_uq" ON "content"."fact_core_versions" USING btree ("fact_id") WHERE "content"."fact_core_versions"."state" in ('draft', 'in_review');--> statement-breakpoint
+CREATE UNIQUE INDEX "link_set_versions_open_draft_uq" ON "content"."link_set_versions" USING btree ("fact_id") WHERE "content"."link_set_versions"."state" in ('draft', 'in_review');--> statement-breakpoint
+CREATE UNIQUE INDEX "question_versions_open_draft_uq" ON "content"."question_versions" USING btree ("question_id") WHERE "content"."question_versions"."state" in ('draft', 'in_review');--> statement-breakpoint
+CREATE UNIQUE INDEX "pages_printed_page_uq" ON "content"."pages" USING btree ("source_document_id",coalesce("edition_label", ''),"page_number");

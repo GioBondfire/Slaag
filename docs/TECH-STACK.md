@@ -21,7 +21,7 @@ This is the "separate architecture document" referenced in the PRD's Constraints
 | K2 | Learner data hosted in the EU with a GDPR-governed provider (decided 2026-11-16; PRD amended 2026-11-16 to allow international hosting); POPIA s72 cross-border transfer (DPA + privacy notice); parent consent for children's data recorded | PRD § Constraints; *Hosting → Provider & region* |
 | K3 | Responsive web app (also serves iPhone/iPad users) + native Android app on Google Play, same features; no iOS app | PRD § Constraints, Technical Context |
 | K4 | Runs on 2 GB RAM Android phones; a 15-min session uses < 5 MB data | PRD § Constraints |
-| K5 | Parents: Google or email+password only, explicit linking; children: no login, parent-issued one-time code/QR (15 min, single use) creating a revocable device credential | PRD AC-A1…A11 |
+| K5 | Parents: Google or email+password only, automatic linking on a matching verified email; children: no login, parent-issued one-time code/QR (15 min, single use) creating a revocable device credential | PRD AC-A1…A11 |
 | K6 | PayFast onsite checkout + recurring billing, web-only checkout, webhook-driven lifecycle; Android shows no prices | PRD § Accounts & billing |
 | K7 | Multi-brand: brand = configuration record; one Android app per brand from one codebase; per-brand domains, OAuth clients, push, email domains, PayFast merchants; shared parent identity across brands | PRD § Multi-brand |
 | K8 | Language-driven everywhere (web, Android, email, push, landing pages); Afrikaans now, English behind a flag | PRD § Language, AC-X |
@@ -38,7 +38,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Languages:** TypeScript for web and backend (unified full stack); Kotlin for Android (native — not React Native, Flutter or Rust).
 - **Web + backend:** TanStack Start (React + TypeScript), Server Routes for REST APIs and Server Functions for in-app calls; business logic in shared TypeScript services independent of the framework.
 - **Validation & contracts:** Zod throughout, with TypeScript types inferred from Zod; OpenAPI generated from Zod (`@asteasolutions/zod-to-openapi`).
-- **Auth:** Better Auth (Google OAuth + email/password, explicit account linking).
+- **Auth:** Better Auth (Google OAuth + email/password, automatic account linking on a matching verified email).
 - **Data:** PostgreSQL; Drizzle ORM; Drizzle Kit with version-controlled SQL migrations.
 - **Android:** Jetpack Compose; MVVM + Repository; Retrofit + OkHttp; OpenAPI Generator → Kotlin client and DTOs.
 - **Hosting:** Hetzner Cloud; start on CX33 (4 vCPU, 8 GB), resize to CX43 (8 vCPU, 16 GB) for exam periods; web, backend, Better Auth and PostgreSQL on one VPS until separation is justified; Docker; Coolify.
@@ -79,7 +79,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | API | Versioning ◆ | Contract version (v1, v2) separate from app version; compile-time default, server config may select among versions the build supports; fixed trusted origins | decided |
 | API | Minimum supported app version | Server-driven minSupportedVersionCode (block + Play in-app update) and recommendedVersionCode (nudge) | decided |
 | API | Validation, types and contract | Zod throughout; OpenAPI for `/api/mobile/*` only via @asteasolutions/zod-to-openapi (v8+, Zod v4); OpenAPI Generator → Kotlin client + DTOs | decided |
-| Identity | Auth library & parent sign-in ◆ | Better Auth, self-hosted; Google OAuth + email/password, explicit account linking | decided |
+| Identity | Auth library & parent sign-in ◆ | Better Auth, self-hosted; Google OAuth + email/password, automatic account linking on a matching verified email | decided |
 | Identity | Child device linking ◆ | Separate device-credential module (hashed one-time codes, rate-limited redemption, opaque long-lived device token, parent revokes) | decided |
 | Identity | Android session model | Credential Manager → Google ID token → Better Auth ID-token sign-in; email/password via mobile API; bearer token stored encrypted (Android Keystore key) | decided |
 | Identity | Cross-brand parent sign-in | — | pending (research) |
@@ -103,6 +103,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Shared | Design tokens & brand theming | `packages/brands/<brand>.json` → generated Compose theme per flavor + seeded brand record driving the Mantine theme | decided |
 | Integrations | AI: page reading ◆ | PDFs directly to Claude Sonnet 5.5 (`claude-sonnet-5-5`); Batch API for production runs, real-time for urgent ingestion | decided |
 | Integrations | AI: content pipeline ◆ | Claude Opus 5.5 (`claude-opus-5-5`) via Batch API; real-time for curator-initiated runs | decided |
+| Integrations | AI: content providers | Multi-provider behind one `ContentAI` routing adapter; route per task kind (provider, model, prompt version) switched freely by a system administrator and judged by people from production signals (no evaluation gate, 2026-12-10); optional side-by-side samples from a second route. Anthropic is the initial route for every task; other providers are added as needed, each first added to the processor list | decided |
 | Integrations | AI: grader | Claude Haiku 5.5 (`claude-haiku-5-5`) primary, Claude Sonnet 5.5 (`claude-sonnet-5-5`) escalation, real-time | decided |
 | Integrations | Transactional email | Amazon SES (EU region) + React Email templates rendered in pg-boss jobs; per-brand verified domains | decided |
 | Integrations | Payments | PayFast (fixed by PRD) | decided |
@@ -175,7 +176,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Webhook intake (PayFast ITN)
-- **Choice:** A Server Route receives each ITN and verifies it: signature, source host, PayFast's server-to-server validation call, and amount. It stores the raw event in a `webhook_events` inbox table with an idempotency key and returns 200 quickly. A pg-boss job then applies the event to the subscription state machine (Active → Overdue → Suspended, etc.).
+- **Choice:** A Server Route receives each ITN and verifies it: signature over the fields in the order received plus the passphrase, source host, and PayFast's server-to-server validation call (`VALID` required for `COMPLETE`; a `CANCELLED` ITN answers `INVALID` there, so it is confirmed with the Subscriptions API `fetch` instead). It stores the raw event in a `webhook_events` inbox table keyed by (`pf_payment_id`, `payment_status`) and returns 200 quickly. A pg-boss job then applies the event to the billing account and subscriptions. Failed collections and pauses are detected by a scheduled **collection check** (`fetch` per subscription after each billing date), not by ITNs (sandbox spike, 2026-12-01).
 - **Category:** Build
 - **Why:** PayFast can notify on every failed collection attempt (K6); the inbox makes processing idempotent, replayable and auditable, and keeps the response fast so PayFast doesn't retry.
 - **Alternatives rejected:** inline processing — failures trigger PayFast retries and leave no record to replay.
@@ -206,6 +207,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Preference:** matched
 - **Alternatives rejected:** Prisma — further from SQL, heavier runtime.
 - **Consequence:** migrations follow expand/contract so older Android releases keep working within a mobile API version.
+- **Schemas:** one PostgreSQL schema per bounded context (`content`, `prep`, `account`, `identity`, …), plus `system` (outbox, usage limits and other cross-cutting technical tables) and `pgboss` (pg-boss's `schema` option); tables declared with Drizzle `pgSchema`, so names are schema-qualified with no prefixes; Better Auth's tables are defined in the `identity` schema. **Relational by default:** `jsonb` only for question bodies (varying by type), read-model snapshots and AI records, validated with Zod (drizzle-zod) in the repository mapper. One database user for the app today; a role per context is created for later database-level enforcement ([ARCHITECTURE.md › Data & Consistency Decisions](logical-design/ARCHITECTURE.md#data--consistency-decisions)).
 - **Status:** decided
 
 #### Source document repository
@@ -213,19 +215,19 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Category:** Integrate
 - **Why:** User choice. Source PDFs are copyrighted textbook content, not learner data.
 - **Preference:** specified by the user
-- **Notes:** use a Shared Drive (not a personal My Drive) so files outlive staff accounts; give the service account read access to the ingestion folder only; record the Drive file ID and revision on each source document so re-uploads (replace-and-redo, PRD § Content) are traceable.
+- **Notes:** use a Shared Drive (not a personal My Drive) so files outlive staff accounts; give the service account read access to the ingestion folder only; Google Drive is the **only store of original PDFs**; Slaag keeps no copy. Slaag records each file's ID and checksum. Drive's revision history is **never** relied on (it expires old versions): a registered PDF is never overwritten or deleted, a correction is uploaded as a new file, and a checksum mismatch is flagged for a curator (Content design review R25, 2026-12-10).
 - **Status:** decided
 
 #### User-facing images & content files
-- **Choice:** Cloudflare R2 (S3-compatible API) for images and content files the apps display (diagram-labelling images, textbook page crops, mascots, brand assets), delivered through the Cloudflare CDN.
+- **Choice:** Cloudflare R2 (S3-compatible API) for images and content files the apps display (open exhibits such as diagram-labelling images, mascots, brand assets), delivered through the Cloudflare CDN. Textbook page photos, uploads and crops from closed sources are kept in a separate **private** bucket that is never on the CDN; staff open them through short-lived signed links (about 10 minutes) issued after a role check (Content design review R16, 2026-12-10).
 - **Category:** Buy
 - **Why:** No egress fees; CDN edge locations in South Africa give children fast image loads despite the EU-hosted backend; caching helps the < 5 MB per session budget (K4).
 - **Preference:** specified by the user
-- **Notes:** access through the S3 SDK behind a storage abstraction; content-hashed file names so CDN caches never serve stale images; consider an EU jurisdiction bucket. Images hold textbook content, not learner data.
+- **Notes:** access through the S3 SDK behind a storage abstraction; content-hashed file names so CDN caches never serve stale images; when an open exhibit is hidden, retired or its source becomes closed, its file is deleted from the public bucket and purged from the CDN; consider an EU jurisdiction bucket. Images hold textbook content, not learner data.
 - **Status:** decided
 
 #### Backups
-- **Choice:** Continuous WAL archiving with point-in-time recovery (WAL-G or pgBackRest; tool chosen at setup) to Cloudflare R2 — a different provider from the server, so one object-storage service covers backups and content; Coolify scheduled `pg_dump` as a second, simpler copy; Hetzner daily server backups. A restore drill runs before the January 2027 pilot and is repeated each term.
+- **Choice:** Continuous WAL archiving with point-in-time recovery (WAL-G or pgBackRest; tool chosen at setup) to Cloudflare R2 — a different provider from the server, so one object-storage service covers backups and content; Coolify scheduled `pg_dump` as a second, simpler copy; Hetzner daily server backups. Point-in-time recovery window **35 days**. A restore drill runs before the January 2027 pilot and is repeated each term; it also checks that an older upload, one of its approved questions and its images still open, and that the live catalogue rebuilds (Content design review R25). Generated images in R2 have no separate backup: they can be generated again from the original PDFs in Google Drive.
 - **Category:** Build
 - **Why:** PostgreSQL on one VPS is the only copy of all data, including billing webhooks and children's answers; PITR limits loss to minutes. A different provider protects against a provider- or site-level failure.
 - **Alternatives rejected:** daily dumps + snapshots only — up to a day of answers and billing events could be lost; Hetzner Object Storage as the target — an extra object-storage service and same provider as the server.
@@ -306,7 +308,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 ### Identity & access
 
 #### Auth library & parent sign-in ◆
-- **Choice:** Better Auth, self-hosted inside the TanStack Start app with its tables in PostgreSQL: Google OAuth and email/password with explicit account linking; email verification, password reset and its built-in rate limiter (AC-A1–A1b); the bearer plugin for Android; staff sign-in for the back office with roles. Children do not use Better Auth (see *Child device linking*).
+- **Choice:** Better Auth, self-hosted inside the TanStack Start app with its tables in PostgreSQL: Google OAuth and email/password with automatic account linking on a matching verified email; email verification, password reset and its built-in rate limiter (AC-A1–A1b); the bearer plugin for Android; staff sign-in for the back office with roles. Children do not use Better Auth (see *Child device linking*).
 - **Category:** New
 - **Why:** low cost, portability, identity data stays in the application database (K2); covers K5 parent requirements.
 - **Preference:** matched
@@ -499,7 +501,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Choice:** PayFast
 - **Category:** Integrate
 - **Why:** fixed by the PRD (K6).
-- **Open (sandbox spike before the pilot; [BILLING-CONTEXT.md › O-B1](logical-design/BILLING-CONTEXT.md#11-open-points)):** changing the recurring amount by API (now needed for standard fee changes, not only offers); an ITN per failed attempt; a paused status after the final retry; a card-expiry signal; masked card details; fetching subscription status (reconciliation); cancelling by API; a subscription with no initial amount; ad-hoc charges on a token (second products, D9); the minimum amount.
+- **Spike results (2026-12-01; [PAYFAST-SANDBOX-SPIKE.md](spikes/PAYFAST-SANDBOX-SPIKE.md#7-findings)):** subscription checkout with pro-rata or R0 initial amount and billing on the 2nd, ITN verification, `fetch`, amount change by API (no ITN), cancel by API (with ITN) all work; minimum charge R5; no card details or card-expiry signal; ad-hoc charges on a subscription token always take the recurring amount; the onsite modal fails on a plain-HTTP page (re-test on HTTPS). Failure and retry behaviour couldn't be observed in the sandbox.
 - **Status:** decided
 
 ### Back office
