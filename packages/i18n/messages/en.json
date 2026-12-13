@@ -5,6 +5,7 @@
   "bo_nav_pipeline": "Pipeline",
   "bo_nav_review": "Review queue",
   "bo_nav_render_failures": "Render failures",
+  "bo_language_label": "Language",
   "bo_error_refused_title": "No access",
   "bo_error_refused_body": "Sign in with a staff account that may see this page.",
   "bo_error_failed_title": "Something went wrong",
