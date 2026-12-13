@@ -64,6 +64,13 @@
       "when": 1797151166032,
       "tag": "0008_page_version_retry_at",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797152647234,
+      "tag": "0009_upload_render_failure",
+      "breakpoints": true
     }
   ]
 }

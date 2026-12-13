@@ -46,11 +46,17 @@ export class InMemoryMediaStore implements MediaStore {
 /** Source repository with files registered by the test: fileId → page count and a content label. */
 export class InMemorySourceRepository implements SourceRepository {
   readonly files = new Map<string, { label: string; pages: number }>();
+  /** Simulates Drive being unreachable for the next `fetches` fetches. */
+  unavailableFor = 0;
   /** Registers (or replaces, to simulate a file changed in Drive) a file's content. */
   add(fileId: string, pages: number, label = "v1"): void {
     this.files.set(fileId, { label, pages });
   }
   async fetch(fileId: string) {
+    if (this.unavailableFor > 0) {
+      this.unavailableFor--;
+      throw new Error("Drive unavailable");
+    }
     const f = this.files.get(fileId);
     if (!f) throw new Error(`file ${fileId} not found`);
     return { bytes: new TextEncoder().encode(`pages:${f.pages}:${f.label}`), contentType: "application/pdf" };

@@ -85,8 +85,18 @@ export const uploads = content.table("uploads", {
   urgency: text("urgency").notNull(),
   pageVersionIds: text("page_version_ids").array().notNull(),
   rendered: boolean("rendered").notNull(),
+  /** Failed render attempts, and the last failure while the upload waits for a retry. */
+  renderAttempts: integer("render_attempts").notNull().default(0),
+  renderFailureReason: text("render_failure_reason"),
+  renderFailureRetryable: boolean("render_failure_retryable"),
+  renderFailureAt: ts("render_failure_at"),
+  /** When the automatic render retry is due (the worker's minute sweep picks it up). */
+  renderRetryAt: ts("render_retry_at"),
   revision: revision(),
-}, (t) => [uniqueIndex("uploads_file_checksum_uq").on(t.sourceFileId, t.checksum)]);
+}, (t) => [
+  uniqueIndex("uploads_file_checksum_uq").on(t.sourceFileId, t.checksum),
+  index("uploads_render_retry_due_idx").on(t.renderRetryAt).where(sql`not rendered and render_retry_at is not null`),
+]);
 
 export const pages = content.table("pages", {
   id: text("id").primaryKey(),

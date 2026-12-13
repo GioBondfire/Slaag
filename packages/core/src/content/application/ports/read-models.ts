@@ -26,7 +26,8 @@ export interface PipelineStatusRow {
   seriesId: string | null;
   paused: boolean;
   countsByState: Partial<Record<PipelineState, number>>;
-  failures: { pageVersionId: string; uploadId: string; step: string; reason: string; kind: string }[];
+  /** Failed steps waiting for a retry. A failed render has no page version yet (`pageVersionId` null). */
+  failures: { pageVersionId: string | null; uploadId: string; step: string; reason: string; kind: string; retryAt: Date | null }[];
   aiCostMicroUsd: MicroUsd;
 }
 export interface PipelineStatusReads {

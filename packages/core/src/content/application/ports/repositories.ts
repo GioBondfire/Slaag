@@ -42,6 +42,8 @@ export interface SeriesRepository extends Repository<Series> {
 export interface UploadRepository extends Repository<Upload> {
   /** Uploads registered from this Drive file (one per distinct checksum). */
   listByFile(sourceFileId: string): Promise<Upload[]>;
+  /** Uploads whose automatic render retry is due, oldest first. */
+  listDueRenderRetryIds(now: Date, limit: number): Promise<string[]>;
 }
 export interface PageVersionRepository extends Repository<PageVersion> {
   listByUpload(uploadId: string): Promise<PageVersion[]>;

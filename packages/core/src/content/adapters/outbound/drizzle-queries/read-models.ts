@@ -82,6 +82,8 @@ export function drizzleReadModels(db: Db): ContentReadModels {
           .where(and(inArray(pv.sourceDocumentId, docIds), ne(pv.state, "superseded")))
           .groupBy(pv.sourceDocumentId, pv.state);
         const failures = await db.select().from(pv).where(and(inArray(pv.sourceDocumentId, docIds), eq(pv.state, "failed"), isNotNull(pv.failureStep)));
+        const u = c.uploads;
+        const renderFailures = await db.select().from(u).where(and(inArray(u.sourceDocumentId, docIds), eq(u.rendered, false), isNotNull(u.renderFailureReason)));
         const paused = await db.select().from(c.sourcePipelines).where(and(inArray(c.sourcePipelines.sourceDocumentId, docIds), isNotNull(c.sourcePipelines.pausedAt)));
         const cost = await db
           .select({ sourceDocumentId: pv.sourceDocumentId, n: sql<number>`coalesce(sum(${c.aiTasks.costMicroUsd}), 0)::bigint` })
@@ -95,9 +97,14 @@ export function drizzleReadModels(db: Db): ContentReadModels {
           seriesId: d.seriesId,
           paused: paused.some((p) => p.sourceDocumentId === d.id),
           countsByState: Object.fromEntries(counts.filter((x) => x.sourceDocumentId === d.id).map((x) => [x.state, x.n])),
-          failures: failures
-            .filter((p) => p.sourceDocumentId === d.id)
-            .map((p) => ({ pageVersionId: p.id, uploadId: p.uploadId, step: p.failureStep ?? "", reason: p.failureReason ?? "", kind: p.failureKind ?? "" })),
+          failures: [
+            ...renderFailures
+              .filter((x) => x.sourceDocumentId === d.id)
+              .map((x) => ({ pageVersionId: null, uploadId: x.id, step: "render", reason: x.renderFailureReason ?? "", kind: "free", retryAt: x.renderRetryAt })),
+            ...failures
+              .filter((p) => p.sourceDocumentId === d.id)
+              .map((p) => ({ pageVersionId: p.id, uploadId: p.uploadId, step: p.failureStep ?? "", reason: p.failureReason ?? "", kind: p.failureKind ?? "", retryAt: p.failureRetryAt })),
+          ],
           aiCostMicroUsd: Number(cost.find((x) => x.sourceDocumentId === d.id)?.n ?? 0),
         }));
       },

@@ -12,14 +12,67 @@ describe("ingestion edge cases", () => {
     expect(await h.repos().pageVersions.listCurrentBySource(sourceDocumentId)).toHaveLength(1);
   });
 
-  it("flags a registered file whose bytes changed in Drive (R25)", async () => {
+  it("flags a registered file whose bytes changed in Drive (R25), and never retries it", async () => {
     const h = contentHarness(happyResponders());
     const { sourceDocumentId } = await textbookWithIndex(h);
     h.sources.add("file_1", 1);
     const { uploadId } = await h.content.registerUpload({ actor: curator, sourceDocumentId, sourceFileId: "file_1" });
     h.sources.add("file_1", 1, "changed"); // overwritten before rendering
-    await expect(h.content.renderPages({ actor: curator, uploadId })).rejects.toThrow("error.upload.checksum_mismatch");
+    expect(await h.content.renderPages({ actor: curator, uploadId })).toEqual({ pageVersionIds: [], renderFailure: { reason: "error.upload.checksum_mismatch", retryable: false, at: h.clock.now() } });
+    const status = await h.content.queries.pipelineStatus({ actor: curator, filter: { sourceDocumentId } });
+    expect(status[0]?.failures).toEqual([{ pageVersionId: null, uploadId, step: "render", reason: "error.upload.checksum_mismatch", kind: "free", retryAt: null }]);
+    h.clock.advance(2 * 3_600_000);
+    expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 0, waitingOnPause: 0 });
+    await expect(h.content.retryRender({ actor: curator, uploadId })).rejects.toThrow("error.upload.render_not_retryable");
     await expect(h.content.registerUpload({ actor: curator, sourceDocumentId, sourceFileId: "file_1" })).rejects.toThrow("error.upload.file_changed");
+  });
+
+  it("records a failed render on the upload and retries it after RetryPolicy's delay", async () => {
+    const h = contentHarness(happyResponders());
+    const { sourceDocumentId } = await textbookWithIndex(h);
+    h.sources.add("file_1", 2);
+    const { uploadId } = await h.content.registerUpload({ actor: curator, sourceDocumentId, sourceFileId: "file_1" });
+    h.sources.unavailableFor = 1; // Drive goes down for one fetch, after registration
+    await h.settle();
+    const upload = await h.repos().uploads.load(uploadId);
+    expect(upload.rendered).toBe(false);
+    expect(upload.renderAttempts).toBe(1);
+    expect(upload.renderFailure).toEqual({ reason: "Drive unavailable", retryable: true, at: h.clock.now(), retryAt: new Date(h.clock.now().getTime() + 60_000) });
+    const status = await h.content.queries.pipelineStatus({ actor: curator, filter: { sourceDocumentId } });
+    expect(status[0]?.failures.map((f) => [f.step, f.pageVersionId])).toEqual([["render", null]]);
+
+    h.clock.advance(59_000);
+    expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 0, waitingOnPause: 0 });
+    h.clock.advance(1_000);
+    expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 1, waitingOnPause: 0 });
+    await h.settle();
+    const after = await h.content.queries.pipelineStatus({ actor: curator, filter: { sourceDocumentId } });
+    expect(after[0]?.countsByState).toEqual({ in_review: 2 });
+    expect(after[0]?.failures).toEqual([]);
+  });
+
+  it("after the automatic render retries run out, a curator's retry renders the upload", async () => {
+    const h = contentHarness(happyResponders());
+    const { sourceDocumentId } = await textbookWithIndex(h);
+    h.sources.add("file_1", 1);
+    const { uploadId } = await h.content.registerUpload({ actor: curator, sourceDocumentId, sourceFileId: "file_1" });
+    h.sources.unavailableFor = 99;
+    await h.settle();
+    for (const delay of [60_000, 600_000, 3_600_000]) {
+      h.clock.advance(delay);
+      expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 1, waitingOnPause: 0 });
+    }
+    const exhausted = await h.repos().uploads.load(uploadId);
+    expect(exhausted.renderAttempts).toBe(4);
+    expect(exhausted.renderFailure?.retryAt).toBeUndefined(); // waits for a curator
+    h.clock.advance(24 * 3_600_000);
+    expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 0, waitingOnPause: 0 });
+
+    h.sources.unavailableFor = 0;
+    expect((await h.content.retryRender({ actor: curator, uploadId })).pageVersionIds).toHaveLength(1);
+    await h.settle();
+    const status = await h.content.queries.pipelineStatus({ actor: curator, filter: { sourceDocumentId } });
+    expect(status[0]?.countsByState).toEqual({ in_review: 1 });
   });
 
   it("re-uploading a page supersedes the old version and keeps the fact and anchor IDs", async () => {

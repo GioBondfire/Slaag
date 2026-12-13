@@ -64,9 +64,14 @@ export function inMemoryReadModels(t: InMemoryTables): ContentReadModels {
             seriesId: s.seriesId,
             paused: t.table<SourcePipelineState>("source_pipelines").get(s.id)?.state.paused != null,
             countsByState: counts,
-            failures: mine
-              .filter((p) => p.state === "failed" && p.failure)
-              .map((p) => ({ pageVersionId: p.id, uploadId: p.uploadId, step: p.failure?.step ?? "", reason: p.failure?.reason ?? "", kind: p.failure?.kind ?? "" })),
+            failures: [
+              ...rows<UploadState>("uploads")
+                .filter((u) => u.sourceDocumentId === s.id && !u.rendered && u.renderFailure)
+                .map((u) => ({ pageVersionId: null, uploadId: u.id, step: "render", reason: u.renderFailure?.reason ?? "", kind: "free", retryAt: u.renderFailure?.retryAt ?? null })),
+              ...mine
+                .filter((p) => p.state === "failed" && p.failure)
+                .map((p) => ({ pageVersionId: p.id, uploadId: p.uploadId, step: p.failure?.step ?? "", reason: p.failure?.reason ?? "", kind: p.failure?.kind ?? "", retryAt: p.failure?.retryAt ?? null })),
+            ],
             aiCostMicroUsd: tasks.filter((x) => x.subject.pageVersionId && mine.some((p) => p.id === x.subject.pageVersionId)).reduce((n, x) => n + x.costMicroUsd, 0),
           };
         });

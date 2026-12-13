@@ -21,6 +21,23 @@ export interface UploadState {
   /** Page versions rendered from it (in file order). */
   pageVersionIds: string[];
   rendered: boolean;
+  /** Failed render attempts (fetching, checking, rendering or storing the file). */
+  renderAttempts: number;
+  /** The last render failure, while the upload waits for a retry; null once rendered. */
+  renderFailure: RenderFailure | null;
+}
+
+/**
+ * Rendering fails before any page version exists (page versions are made from the rendered
+ * images), so the failure is recorded on the upload. `retryable` is false for a file whose bytes
+ * changed in Drive (R25): a correction is a new file, so retrying cannot help.
+ */
+export interface RenderFailure {
+  reason: string;
+  retryable: boolean;
+  at: Date;
+  /** An automatic retry is due at this time (RetryPolicy's delay); none when it waits for a curator. */
+  retryAt?: Date;
 }
 
 /**
@@ -32,10 +49,10 @@ export class Upload extends AggregateRoot<UploadState> {
   static restore(s: UploadState, r: number): Upload {
     return new Upload(s, r);
   }
-  static register(id: string, s: Omit<UploadState, "id" | "pageVersionIds" | "rendered">): Upload {
+  static register(id: string, s: Omit<UploadState, "id" | "pageVersionIds" | "rendered" | "renderAttempts" | "renderFailure">): Upload {
     invariant(s.sourceFileId.length > 0 && /^[0-9a-f]{64}$/.test(s.checksum), "error.upload.file_ref");
     for (const r of s.pageRanges) invariant(r.from >= 1 && r.to >= r.from, "error.upload.page_range", r);
-    const u = new Upload({ id, ...s, pageVersionIds: [], rendered: false }, 0);
+    const u = new Upload({ id, ...s, pageVersionIds: [], rendered: false, renderAttempts: 0, renderFailure: null }, 0);
     u.raise(contentEvent("UploadRegistered", s.uploadedAt, { uploadId: id, sourceDocumentId: s.sourceDocumentId }));
     return u;
   }
@@ -60,9 +77,42 @@ export class Upload extends AggregateRoot<UploadState> {
   get pageVersionIds(): readonly string[] {
     return this.state.pageVersionIds;
   }
+  get renderAttempts() {
+    return this.state.renderAttempts;
+  }
+  get renderFailure(): Readonly<RenderFailure> | null {
+    return this.state.renderFailure;
+  }
   markRendered(pageVersionIds: string[]): void {
     invariant(!this.state.rendered, "error.upload.already_rendered");
     this.state.pageVersionIds = pageVersionIds;
     this.state.rendered = true;
+    this.state.renderFailure = null;
+  }
+
+  /** A render attempt failed; the upload waits for an automatic or manual retry. */
+  failRender(reason: string, retryable: boolean, at: Date): void {
+    invariant(!this.state.rendered, "error.upload.already_rendered");
+    this.state.renderAttempts += 1;
+    this.state.renderFailure = { reason, retryable, at };
+  }
+
+  /** Schedules the automatic retry of a failed render (the delay comes from RetryPolicy). */
+  scheduleRenderRetry(at: Date): void {
+    invariant(this.state.renderFailure?.retryable === true, "error.upload.render_not_retryable");
+    this.state.renderFailure = { ...this.state.renderFailure, retryAt: at };
+  }
+
+  /** Failed with an automatic retry whose time has come. */
+  renderRetryDue(now: Date): boolean {
+    const at = this.state.rendered ? undefined : this.state.renderFailure?.retryAt;
+    return at !== undefined && at.getTime() <= now.getTime();
+  }
+
+  /** Clears the failure so the render can run again (automatic or by hand). */
+  prepareRenderRetry(): void {
+    invariant(!this.state.rendered && this.state.renderFailure, "error.upload.render_not_failed");
+    invariant(this.state.renderFailure.retryable, "error.upload.render_not_retryable");
+    this.state.renderFailure = null;
   }
 }

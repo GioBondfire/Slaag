@@ -161,23 +161,43 @@ export function uploadRepository(db: Db): UploadRepository {
     table: c.uploads,
     whereId: (id) => eq(c.uploads.id, id),
     idOf: (r) => r.id as string,
-    toRow: ({ pageRanges, uploadedBy, ...s }) => ({
+    toRow: ({ pageRanges, uploadedBy, renderFailure, ...s }) => ({
       ...s,
+      renderFailureReason: renderFailure?.reason ?? null,
+      renderFailureRetryable: renderFailure?.retryable ?? null,
+      renderFailureAt: renderFailure?.at ?? null,
+      renderRetryAt: renderFailure?.retryAt ?? null,
       pageRangeFrom: pageRanges.map((p) => p.from),
       pageRangeTo: pageRanges.map((p) => p.to),
       uploadedBy: actorText(uploadedBy),
     }),
     fromRow: (r) => {
-      const { pageRangeFrom, pageRangeTo, uploadedBy, revision: _rev, ...rest } = r;
+      const { pageRangeFrom, pageRangeTo, uploadedBy, renderFailureReason, renderFailureRetryable, renderFailureAt, renderRetryAt, revision: _rev, ...rest } = r;
       return {
         ...(rest as unknown as UploadState),
+        renderFailure: renderFailureReason
+          ? (compact({ reason: renderFailureReason, retryable: renderFailureRetryable, at: renderFailureAt, retryAt: renderRetryAt }) as UploadState["renderFailure"])
+          : null,
         pageRanges: (pageRangeFrom as number[]).map((from, i) => ({ from, to: (pageRangeTo as number[])[i] as number })),
         uploadedBy: actorRefOf(uploadedBy as string),
       };
     },
     restore: Upload.restore,
   });
-  return { ...base, listByFile: (f) => base.findWhere(eq(c.uploads.sourceFileId, f)) };
+  const u = c.uploads;
+  return {
+    ...base,
+    listByFile: (f) => base.findWhere(eq(u.sourceFileId, f)),
+    listDueRenderRetryIds: async (now, limit) =>
+      (
+        await db
+          .select({ id: u.id })
+          .from(u)
+          .where(and(eq(u.rendered, false), isNotNull(u.renderRetryAt), lte(u.renderRetryAt, now)))
+          .orderBy(asc(u.renderRetryAt))
+          .limit(limit)
+      ).map((r) => r.id),
+  };
 }
 
 export function pageRepository(db: Db): Repository<Page> {

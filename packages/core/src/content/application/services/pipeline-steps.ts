@@ -9,7 +9,7 @@ import { routeCandidateToGate1 } from "./review-routing.js";
 
 type Queue = (t: AiTask) => void;
 
-async function pipelineOf(ctx: Ctx, sourceDocumentId: string): Promise<SourcePipeline> {
+export async function pipelineOf(ctx: Ctx, sourceDocumentId: string): Promise<SourcePipeline> {
   return (await ctx.repos.content.sourcePipelines.find(sourceDocumentId)) ?? SourcePipeline.start(sourceDocumentId);
 }
 
