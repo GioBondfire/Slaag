@@ -23,10 +23,11 @@ import { resumeSourcePipeline } from "./use-cases/reading/pause-resume-source-pi
 import { recordPageReading } from "./use-cases/reading/record-page-reading.js";
 import { recordStepFailure } from "./use-cases/reading/record-step-failure.js";
 import { retryFailedStep } from "./use-cases/reading/retry-failed-step.js";
+import { runDueRetries } from "./use-cases/reading/run-due-retries.js";
 import { setAiRoute, setShadowRoute } from "./use-cases/reading/set-ai-route.js";
 import { reportProblem, resolveProblemReports } from "./use-cases/review/problem-reports.js";
 import { recordAiReview } from "./use-cases/review/record-ai-review.js";
-import { openReviewBatches, reviewSampledQuestion, closeReviewBatch } from "./use-cases/review/review-batches.js";
+import { openReviewBatches, reviewSampledQuestion } from "./use-cases/review/review-batches.js";
 import { reviewItemVersion, retireItem } from "./use-cases/review/review-item-version.js";
 import { setReviewerMode, recordSpotCheck, setAutoApproval, releaseHold } from "./use-cases/review/reviewer-mode-and-spot-checks.js";
 import { confirmIndexTree } from "./use-cases/sources/confirm-index-tree.js";
@@ -85,6 +86,7 @@ export function createContentApplication(deps: ContentAdapters) {
     recordPageReading: recordPageReading(deps),
     recordStepFailure: recordStepFailure(deps),
     retryFailedStep: retryFailedStep(deps),
+    runDueRetries: runDueRetries(deps),
     setAiRoute: setAiRoute(deps),
     setShadowRoute: setShadowRoute(deps),
     reportProblem: reportProblem(deps),
@@ -92,7 +94,6 @@ export function createContentApplication(deps: ContentAdapters) {
     recordAiReview: recordAiReview(deps),
     openReviewBatches: openReviewBatches(deps),
     reviewSampledQuestion: reviewSampledQuestion(deps),
-    closeReviewBatch: closeReviewBatch(deps),
     reviewItemVersion: reviewItemVersion(deps),
     retireItem: retireItem(deps),
     setReviewerMode: setReviewerMode(deps),

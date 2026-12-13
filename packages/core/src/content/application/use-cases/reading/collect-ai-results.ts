@@ -18,6 +18,8 @@ export const collectAiResults =
   (deps: Deps, recorders: AiResultRecorders) =>
   async (input: { actor: Actor; limit?: number }): Promise<{ collected: number; recorded: number; failedToRecord: string[] }> => {
     requireSystem(input.actor);
+    // Called every few seconds by the worker: with nothing outstanding, don't ask the provider.
+    if (!(await deps.uow.run((ctx) => ctx.repos.content.aiTasks.hasOutstanding()))) return { collected: 0, recorded: 0, failedToRecord: [] };
     await dispatchQueued(deps);
     const results = await deps.ai.collect(input.limit ?? 100);
     const stored: string[] = [];

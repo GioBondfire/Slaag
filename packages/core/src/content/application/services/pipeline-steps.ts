@@ -146,7 +146,8 @@ export async function proposeMatches(ctx: Ctx, deps: Deps, pv: PageVersion, queu
 /**
  * A failed pipeline step: the page version goes to Failed with the reason; the source's failure
  * count rises (pausing it past the threshold); RetryPolicy decides whether to retry automatically.
- * Automatic retries resubmit at once (v1: the delay is left to the job/AI adapters).
+ * An automatic retry is scheduled after RetryPolicy's delay (`retryAt`); the worker's minute sweep
+ * (`runDueRetries`) resubmits it once due and the source is not paused.
  */
 export async function handleStepFailure(
   ctx: Ctx,
@@ -154,24 +155,26 @@ export async function handleStepFailure(
   pv: PageVersion,
   step: PipelineStep,
   failure: { reason: string; kind: FailureKind; providerMessage?: string },
-  queue: Queue,
-): Promise<"retried" | "failed"> {
+): Promise<"retry_scheduled" | "failed"> {
   const r = ctx.repos.content;
   pv.fail(step, failure.reason, failure.kind, deps.clock.now(), failure.providerMessage);
   const pipeline = await pipelineOf(ctx, pv.sourceDocumentId);
   pipeline.recordFailure(deps.clock.now());
   await commit(ctx, r.sourcePipelines, pipeline);
   const decision = RetryPolicy.decide(failure.kind, pv.attemptsOf(step));
-  if (decision.retry && !pipeline.paused) {
-    pv.prepareRetry();
-    await commit(ctx, r.pageVersions, pv);
-    if (step === "read") await submitReading(ctx, deps, pv, queue);
-    if (step === "extract") await submitExtraction(ctx, deps, pv, queue);
-    if (step === "match") await proposeMatches(ctx, deps, pv, queue);
-    return "retried";
-  }
+  if (decision.retry) pv.scheduleRetry(new Date(deps.clock.now().getTime() + decision.delayMs));
   await commit(ctx, r.pageVersions, pv);
-  return "failed";
+  return decision.retry ? "retry_scheduled" : "failed";
+}
+
+/** Runs a failed step again from the state it starts from (automatic retry, manual retry). */
+export async function resubmitStep(ctx: Ctx, deps: Deps, pv: PageVersion, queue: Queue): Promise<PipelineStep> {
+  const step = pv.prepareRetry();
+  await commit(ctx, ctx.repos.content.pageVersions, pv);
+  if (step === "read") await submitReading(ctx, deps, pv, queue);
+  if (step === "extract") await submitExtraction(ctx, deps, pv, queue);
+  if (step === "match") await proposeMatches(ctx, deps, pv, queue);
+  return step;
 }
 
 export async function recordStepSuccess(ctx: Ctx, sourceDocumentId: string): Promise<void> {

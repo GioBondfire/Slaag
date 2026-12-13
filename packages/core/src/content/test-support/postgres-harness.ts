@@ -82,6 +82,6 @@ export function postgresContentHarness(url: string, responders: FakeResponders =
     throw new Error("harness did not settle");
   }
 
-  const h = { content, deps, ai, sources, db, pool, repos: () => contentRepositories(db), drainEvents, settle };
+  const h = { content, deps, ai, sources, clock: deps.clock, db, pool, repos: () => contentRepositories(db), drainEvents, settle };
   return h as typeof h & ContentHarness;
 }

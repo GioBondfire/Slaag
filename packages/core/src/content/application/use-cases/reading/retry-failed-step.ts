@@ -4,7 +4,7 @@ import type { MicroUsd } from "../../../../shared/kernel/money.js";
 import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
 import { commit, type Deps } from "../../deps.js";
 import { withAiDispatch } from "../../services/ai-dispatch.js";
-import { proposeMatches, submitExtraction, submitReading } from "../../services/pipeline-steps.js";
+import { resubmitStep } from "../../services/pipeline-steps.js";
 
 const KIND_OF = { read: "page_reading", extract: "candidate_extraction", match: "match_judgement" } as const;
 
@@ -36,11 +36,7 @@ export const retryFailedStep =
       for (const f of failed) {
         const pv = await ctx.repos.content.pageVersions.load(f.id);
         if (pv.pipelineState !== "failed") continue;
-        const step = pv.prepareRetry();
-        await commit(ctx, ctx.repos.content.pageVersions, pv);
-        if (step === "read") await submitReading(ctx, deps, pv, queue);
-        if (step === "extract") await submitExtraction(ctx, deps, pv, queue);
-        if (step === "match") await proposeMatches(ctx, deps, pv, queue);
+        await resubmitStep(ctx, deps, pv, queue);
         retried.push(pv.id);
       }
       return { estimatedCostMicroUsd: estimate, retried };

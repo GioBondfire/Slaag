@@ -1,5 +1,5 @@
 import { contentSchema as c } from "@slaag/db";
-import { asc, isNotNull, ne, sql } from "@slaag/db/orm";
+import { asc, isNotNull, lte, ne, sql } from "@slaag/db/orm";
 import type { Db } from "../../../../shared/adapters/drizzle/types.js";
 import type { PageVersionRepository, Repository, SeriesRepository, UploadRepository } from "../../../application/ports/repositories.js";
 import type { StandardNodeRef } from "../../../domain/facts/value-objects/index.js";
@@ -211,17 +211,18 @@ export function pageVersionRepository(db: Db): PageVersionRepository {
       failureKind: failure?.kind ?? null,
       failureProviderMessage: failure?.providerMessage ?? null,
       failureAt: failure?.at ?? null,
+      failureRetryAt: failure?.retryAt ?? null,
       placementStatus: placement.status,
       placementNodeIds: placement.nodeIds,
     }),
     fromRow: (r) => {
-      const { failureStep, failureReason, failureKind, failureProviderMessage, failureAt, placementStatus, placementNodeIds, revision: _rev, ...rest } = r;
+      const { failureStep, failureReason, failureKind, failureProviderMessage, failureAt, failureRetryAt, placementStatus, placementNodeIds, revision: _rev, ...rest } = r;
       const s = rest as unknown as PageVersionState;
       return {
         ...s,
         provenance: reviveProvenance(s.provenance),
         failure: failureStep
-          ? (compact({ step: failureStep, reason: failureReason, kind: failureKind, providerMessage: failureProviderMessage, at: failureAt }) as PageVersionState["failure"])
+          ? (compact({ step: failureStep, reason: failureReason, kind: failureKind, providerMessage: failureProviderMessage, at: failureAt, retryAt: failureRetryAt }) as PageVersionState["failure"])
           : null,
         placement: { status: placementStatus as PageVersionState["placement"]["status"], nodeIds: placementNodeIds as string[] },
       };
@@ -231,6 +232,15 @@ export function pageVersionRepository(db: Db): PageVersionRepository {
   return {
     ...base,
     listByUpload: (id) => base.findWhere(eq(t.uploadId, id)),
+    listDueRetryIds: async (now, limit) =>
+      (
+        await db
+          .select({ id: t.id })
+          .from(t)
+          .where(and(eq(t.state, "failed"), isNotNull(t.failureRetryAt), lte(t.failureRetryAt, now)))
+          .orderBy(asc(t.failureRetryAt))
+          .limit(limit)
+      ).map((r) => r.id),
     listCurrentBySource: async (id) => (await base.findWhere(and(eq(t.sourceDocumentId, id), ne(t.state, "superseded")))).sort((a, b) => a.id.localeCompare(b.id)),
     listNeighbours: async (pv, distance) => {
       const n = pv.printedPageNumber;

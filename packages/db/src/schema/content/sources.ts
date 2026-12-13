@@ -118,6 +118,8 @@ export const pageVersions = content.table("page_versions", {
   failureKind: text("failure_kind"),
   failureProviderMessage: text("failure_provider_message"),
   failureAt: ts("failure_at"),
+  /** When the failed step's automatic retry is due (the worker's minute sweep picks it up). */
+  failureRetryAt: ts("failure_retry_at"),
   attempts: jsonb("attempts").notNull(),
   /** AI records: transcript with layout blocks, quality verdict, provenance per step. */
   transcription: jsonb("transcription"),
@@ -132,6 +134,7 @@ export const pageVersions = content.table("page_versions", {
   index("page_versions_source_idx").on(t.sourceDocumentId, t.state),
   index("page_versions_upload_idx").on(t.uploadId),
   index("page_versions_number_idx").on(t.sourceDocumentId, t.editionLabel, t.printedPageNumber),
+  index("page_versions_retry_due_idx").on(t.failureRetryAt).where(sql`state = 'failed' and failure_retry_at is not null`),
 ]);
 
 export const sourcePipelines = content.table("source_pipelines", {

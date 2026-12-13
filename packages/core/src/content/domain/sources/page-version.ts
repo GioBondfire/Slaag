@@ -64,6 +64,8 @@ export interface PageFailure {
   kind: FailureKind;
   providerMessage?: string;
   at: Date;
+  /** An automatic retry is due at this time (RetryPolicy's delay); none when it waits for a curator. */
+  retryAt?: Date;
 }
 
 export interface PageVersionState {
@@ -254,7 +256,19 @@ export class PageVersion extends AggregateRoot<PageVersionState> {
     this.raise(contentEvent("PageVersionFailed", at, { pageVersionId: this.id, sourceDocumentId: this.sourceDocumentId, step, reason }));
   }
 
-  /** Back to the state the failed step starts from, so the step can run again. */
+  /** Schedules the automatic retry of the failed step (the delay comes from RetryPolicy). */
+  scheduleRetry(at: Date): void {
+    invariant(this.state.state === "failed" && this.state.failure, "error.page_version.not_failed");
+    this.state.failure = { ...this.state.failure, retryAt: at };
+  }
+
+  /** Failed with an automatic retry whose time has come. */
+  retryDue(now: Date): boolean {
+    const at = this.state.state === "failed" ? this.state.failure?.retryAt : undefined;
+    return at !== undefined && at.getTime() <= now.getTime();
+  }
+
+  /** Back to the state the failed step starts from, so the step can run again (automatic or by hand). */
   prepareRetry(): PipelineStep {
     invariant(this.state.state === "failed" && this.state.failure, "error.page_version.not_failed");
     const step = this.state.failure.step;

@@ -49,6 +49,8 @@ export interface PageVersionRepository extends Repository<PageVersion> {
   listCurrentBySource(sourceDocumentId: string): Promise<PageVersion[]>;
   /** Neighbouring current page versions (by printed page number and edition), for extraction context. */
   listNeighbours(pageVersion: PageVersion, distance: number): Promise<PageVersion[]>;
+  /** Failed page versions whose automatic retry is due, oldest first. */
+  listDueRetryIds(now: Date, limit: number): Promise<string[]>;
 }
 export interface FactCandidateRepository extends Repository<FactCandidate> {
   listByPageVersion(pageVersionId: string): Promise<FactCandidate[]>;
@@ -97,6 +99,8 @@ export interface AiTaskRepository extends Repository<AiTask> {
   listUnrecorded(limit: number): Promise<AiTask[]>;
   /** Queued but not yet handed to ContentAI (submission happens after commit; retried by a sweep). */
   listQueued(limit: number): Promise<AiTask[]>;
+  /** Any task still waiting to be submitted, collected or recorded (cheap: the 5-second poll asks it). */
+  hasOutstanding(): Promise<boolean>;
 }
 export interface SpotCheckRepository extends Repository<SpotCheck> {
   findForItem(itemKind: string, itemId: string, version: number): Promise<SpotCheck | undefined>;

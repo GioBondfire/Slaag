@@ -74,6 +74,11 @@ export function inMemoryContentRepositories(t: InMemoryTables): ContentRepositor
     pageVersions: {
       ...repo(pageVersions),
       listByUpload: (id) => pageVersions.filter((p) => p.uploadId === id),
+      listDueRetryIds: async (now, limit) =>
+        (await pageVersions.filter((p) => p.state === "failed" && p.failure?.retryAt !== undefined && p.failure.retryAt.getTime() <= now.getTime()))
+          .sort((a, b) => (a.failure?.retryAt?.getTime() ?? 0) - (b.failure?.retryAt?.getTime() ?? 0))
+          .slice(0, limit)
+          .map((p) => p.id),
       listCurrentBySource: async (id) => (await pageVersions.filter((p) => p.sourceDocumentId === id && p.state !== "superseded")).sort((a, b) => a.id.localeCompare(b.id)),
       listNeighbours: async (pv, distance) => {
         const n = pv.printedPageNumber;
@@ -99,6 +104,7 @@ export function inMemoryContentRepositories(t: InMemoryTables): ContentRepositor
       ...repo(aiTasks),
       listUnrecorded: async (limit) => (await aiTasks.filter((a) => a.status === "done" || a.status === "failed")).slice(0, limit),
       listQueued: async (limit) => (await aiTasks.filter((a) => a.status === "queued")).slice(0, limit),
+      hasOutstanding: async () => (await aiTasks.filter((a) => ["queued", "submitted", "done", "failed"].includes(a.status))).length > 0,
     },
     aiRoutingTable: repo(table(t, "ai_routing_table", AiRoutingTable.restore)),
     facts: { ...repo(facts), listByIds: (ids) => facts.filter((f) => ids.includes(f.id)) },

@@ -86,14 +86,3 @@ export const reviewSampledQuestion =
       return { batch: (await closeIfReady(ctx, deps, batch)) ?? "open" };
     });
   };
-
-/** The scheduled job closes batches whose samples are all reviewed (safety net). Job. */
-export const closeReviewBatch =
-  (deps: Deps) =>
-  async (input: { actor: Actor; reviewBatchId: string }): Promise<{ batch: "open" | "passed" | "failed" }> => {
-    requireSystemOrCurator(input.actor);
-    return deps.uow.run(async (ctx) => {
-      const batch = await ctx.repos.content.reviewBatches.load(input.reviewBatchId);
-      return { batch: (await closeIfReady(ctx, deps, batch)) ?? "open" };
-    });
-  };

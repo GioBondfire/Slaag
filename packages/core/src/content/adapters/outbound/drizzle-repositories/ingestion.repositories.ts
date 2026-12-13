@@ -15,6 +15,9 @@ import { inSequence } from "../../../../shared/kernel/in-sequence.js";
 type Row = Record<string, unknown>;
 
 /** Revives ISO date strings (from JSONB) under the given keys, recursively. */
+/** AI task statuses that still need work: submit, collect or record. */
+const OUTSTANDING = ["queued", "submitted", "done", "failed"];
+
 export function reviveDates<T>(v: T, keys: readonly string[] = ["at"]): T {
   if (Array.isArray(v)) return v.map((x) => reviveDates(x, keys)) as T;
   if (v && typeof v === "object" && !(v instanceof Date)) {
@@ -126,7 +129,12 @@ export function aiTaskRepository(db: Db): AiTaskRepository {
     const rows = await db.select({ id: t.id }).from(t).where(inArray(t.status, statuses)).orderBy(asc(t.submittedAt)).limit(limit);
     return inSequence(rows, (r) => base.load(r.id));
   };
-  return { ...base, listUnrecorded: (limit) => byStatus(["done", "failed"], limit), listQueued: (limit) => byStatus(["queued"], limit) };
+  return {
+    ...base,
+    listUnrecorded: (limit) => byStatus(["done", "failed"], limit),
+    listQueued: (limit) => byStatus(["queued"], limit),
+    hasOutstanding: async () => (await db.select({ id: t.id }).from(t).where(inArray(t.status, OUTSTANDING)).limit(1)).length > 0,
+  };
 }
 
 /**

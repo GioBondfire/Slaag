@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { contentHarness, curator, system } from "../harness.js";
 import { happyResponders, statementOf, textbookWithIndex, uploadPages } from "./flow-fixtures.js";
 
@@ -43,7 +43,7 @@ describe("ingestion edge cases", () => {
     expect(anchor.item.versions).toHaveLength(2);
   });
 
-  it("retries a transient reading failure automatically", async () => {
+  it("retries a transient reading failure automatically, after RetryPolicy's delay", async () => {
     const responders = happyResponders();
     const ok = responders.page_reading;
     let calls = 0;
@@ -51,9 +51,68 @@ describe("ingestion edge cases", () => {
     const h = contentHarness(responders);
     const { sourceDocumentId } = await textbookWithIndex(h);
     await uploadPages(h, sourceDocumentId, "file_1", 1);
+    const [failed] = await h.repos().pageVersions.listCurrentBySource(sourceDocumentId);
+    expect(failed?.pipelineState).toBe("failed");
+    expect(failed?.failure?.retryAt).toEqual(new Date(h.clock.now().getTime() + 60_000));
+
+    h.clock.advance(59_000);
+    expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 0, waitingOnPause: 0 });
+    h.clock.advance(1_000);
+    expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 1, waitingOnPause: 0 });
+    await h.settle();
     const [pv] = await h.repos().pageVersions.listCurrentBySource(sourceDocumentId);
     expect(pv?.pipelineState).toBe("in_review");
     expect(pv?.attemptsOf("read")).toBe(2);
+    expect(pv?.failure).toBeNull();
+  });
+
+  it("holds due retries while the source is paused, and runs them once it is resumed", async () => {
+    const responders = happyResponders();
+    const ok = responders.page_reading;
+    const failedOnce = new Set<number>();
+    responders.page_reading = (input, id) =>
+      failedOnce.has(input.fileIndex) ? (ok as NonNullable<typeof ok>)(input, id) : (failedOnce.add(input.fileIndex), { fail: "transient_ai", reason: "overloaded" });
+    const h = contentHarness(responders);
+    const { sourceDocumentId } = await textbookWithIndex(h);
+    await uploadPages(h, sourceDocumentId, "file_1", 5); // 5 failures in a row pause the source
+    const status = await h.content.queries.pipelineStatus({ actor: curator, filter: { sourceDocumentId } });
+    expect(status[0]?.paused).toBe(true);
+
+    h.clock.advance(60_000);
+    expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 0, waitingOnPause: 5 });
+    await h.content.resumeSourcePipeline({ actor: curator, sourceDocumentId });
+    expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 5, waitingOnPause: 0 });
+    await h.settle();
+    const after = await h.content.queries.pipelineStatus({ actor: curator, filter: { sourceDocumentId } });
+    expect(after[0]?.countsByState).toEqual({ in_review: 5 });
+  });
+
+  it("collecting AI results with nothing outstanding does not ask the provider", async () => {
+    const h = contentHarness(happyResponders());
+    const collect = vi.spyOn(h.ai, "collect");
+    expect(await h.content.collectAiResults({ actor: system })).toEqual({ collected: 0, recorded: 0, failedToRecord: [] });
+    expect(collect).not.toHaveBeenCalled();
+    const { sourceDocumentId } = await textbookWithIndex(h); // submits an index proposal
+    await h.content.uploadTableOfContents({ actor: curator, sourceDocumentId, sourceFileId: "toc2", revision: "r2" });
+    await h.content.collectAiResults({ actor: system });
+    expect(collect).toHaveBeenCalled();
+  });
+
+  it("a manual retry replaces a scheduled one", async () => {
+    const responders = happyResponders();
+    const ok = responders.page_reading;
+    responders.page_reading = () => ({ fail: "transient_ai", reason: "overloaded" });
+    const h = contentHarness(responders);
+    const { sourceDocumentId } = await textbookWithIndex(h);
+    await uploadPages(h, sourceDocumentId, "file_1", 1);
+    const [pv] = await h.repos().pageVersions.listCurrentBySource(sourceDocumentId);
+    expect(pv?.failure?.retryAt).toBeDefined();
+    h.ai.responders = { ...responders, page_reading: ok };
+    await h.content.retryFailedStep({ actor: curator, pageVersionIds: [pv?.id as string], confirm: true });
+    await h.settle();
+    h.clock.advance(60_000);
+    expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 0, waitingOnPause: 0 });
+    expect((await h.repos().pageVersions.load(pv?.id as string)).pipelineState).toBe("in_review");
   });
 
   it("stops on bad AI output, then retries by hand after showing the cost", async () => {
