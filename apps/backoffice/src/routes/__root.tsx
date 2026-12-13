@@ -37,6 +37,9 @@ function Shell({ children }: { children: ReactNode }) {
               <MLink component={Link} to="/content/review">
                 Hersieningsry
               </MLink>
+              <MLink component={Link} to="/content/render-failures">
+                Omskakelfoute
+              </MLink>
             </Group>
           </AppShell.Header>
           <AppShell.Main>{children}</AppShell.Main>

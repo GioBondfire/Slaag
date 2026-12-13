@@ -50,7 +50,7 @@ describe.skipIf(!url)("delayed render retry on PostgreSQL", () => {
     expect(failed.renderFailure).toEqual({ reason: "Drive unavailable", retryable: true, at: h!.clock.now(), retryAt: new Date(h!.clock.now().getTime() + 60_000) });
     const status = await h!.content.queries.pipelineStatus({ actor: curator, filter: { sourceDocumentId } });
     expect(status[0]?.failures).toEqual([
-      { pageVersionId: null, uploadId, step: "render", reason: "Drive unavailable", kind: "free", retryAt: new Date(h!.clock.now().getTime() + 60_000) },
+      { pageVersionId: null, uploadId, step: "render", reason: "Drive unavailable", kind: "free", attempts: 1, retryable: true, retryAt: new Date(h!.clock.now().getTime() + 60_000) },
     ]);
     expect(await h!.repos().uploads.listDueRenderRetryIds(h!.clock.now(), 10)).toEqual([]);
 

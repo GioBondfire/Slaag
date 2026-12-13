@@ -1,4 +1,4 @@
-import { PageVersionsActionInput, PipelineStatusInput, PlaceAnchorManuallyInput, SourceDocumentRef, WorkQueueInput } from "@slaag/contracts/content";
+import { PageVersionsActionInput, PipelineStatusInput, PlaceAnchorManuallyInput, SourceDocumentRef, UploadRef, WorkQueueInput } from "@slaag/contracts/content";
 import { createServerFn } from "@tanstack/react-start";
 import { getDeps } from "../composition.js";
 import { call } from "../errors.js";
@@ -21,6 +21,11 @@ export const retryFailedStepFn = createServerFn({ method: "POST" })
   .middleware([staffAuth])
   .validator(PageVersionsActionInput)
   .handler(async ({ data, context }) => call(() => getDeps().content.retryFailedStep({ ...data, actor: context.actor })));
+
+export const retryRenderFn = createServerFn({ method: "POST" })
+  .middleware([staffAuth])
+  .validator(UploadRef)
+  .handler(async ({ data, context }) => call(() => getDeps().content.retryRender({ ...data, actor: context.actor })));
 
 export const reextractPagesFn = createServerFn({ method: "POST" })
   .middleware([staffAuth])

@@ -27,7 +27,18 @@ export interface PipelineStatusRow {
   paused: boolean;
   countsByState: Partial<Record<PipelineState, number>>;
   /** Failed steps waiting for a retry. A failed render has no page version yet (`pageVersionId` null). */
-  failures: { pageVersionId: string | null; uploadId: string; step: string; reason: string; kind: string; retryAt: Date | null }[];
+  failures: {
+    pageVersionId: string | null;
+    uploadId: string;
+    step: string;
+    reason: string;
+    kind: string;
+    /** Failed attempts of this step so far. */
+    attempts: number;
+    /** False only for a render of a file whose bytes changed in Drive (R25): it can never be retried. */
+    retryable: boolean;
+    retryAt: Date | null;
+  }[];
   aiCostMicroUsd: MicroUsd;
 }
 export interface PipelineStatusReads {

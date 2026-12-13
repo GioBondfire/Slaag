@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContentPipelineRouteImport } from './routes/content/pipeline'
+import { Route as ContentRenderFailuresRouteImport } from './routes/content/render-failures'
 import { Route as ContentReviewRouteImport } from './routes/content/review'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const ContentPipelineRoute = ContentPipelineRouteImport.update({
   path: '/content/pipeline',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContentRenderFailuresRoute = ContentRenderFailuresRouteImport.update({
+  id: '/content/render-failures',
+  path: '/content/render-failures',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContentReviewRoute = ContentReviewRouteImport.update({
   id: '/content/review',
   path: '/content/review',
@@ -32,30 +38,40 @@ const ContentReviewRoute = ContentReviewRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/content/pipeline': typeof ContentPipelineRoute
+  '/content/render-failures': typeof ContentRenderFailuresRoute
   '/content/review': typeof ContentReviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/content/pipeline': typeof ContentPipelineRoute
+  '/content/render-failures': typeof ContentRenderFailuresRoute
   '/content/review': typeof ContentReviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/content/pipeline': typeof ContentPipelineRoute
+  '/content/render-failures': typeof ContentRenderFailuresRoute
   '/content/review': typeof ContentReviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/content/pipeline' | '/content/review'
+  fullPaths:
+    '/' | '/content/pipeline' | '/content/render-failures' | '/content/review'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/content/pipeline' | '/content/review'
-  id: '__root__' | '/' | '/content/pipeline' | '/content/review'
+  to: '/' | '/content/pipeline' | '/content/render-failures' | '/content/review'
+  id:
+    | '__root__'
+    | '/'
+    | '/content/pipeline'
+    | '/content/render-failures'
+    | '/content/review'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ContentPipelineRoute: typeof ContentPipelineRoute
+  ContentRenderFailuresRoute: typeof ContentRenderFailuresRoute
   ContentReviewRoute: typeof ContentReviewRoute
 }
 
@@ -75,6 +91,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContentPipelineRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/content/render-failures': {
+      id: '/content/render-failures'
+      path: '/content/render-failures'
+      fullPath: '/content/render-failures'
+      preLoaderRoute: typeof ContentRenderFailuresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/content/review': {
       id: '/content/review'
       path: '/content/review'
@@ -88,6 +111,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ContentPipelineRoute: ContentPipelineRoute,
+  ContentRenderFailuresRoute: ContentRenderFailuresRoute,
   ContentReviewRoute: ContentReviewRoute,
 }
 export const routeTree = rootRouteImport

@@ -20,7 +20,7 @@ describe("ingestion edge cases", () => {
     h.sources.add("file_1", 1, "changed"); // overwritten before rendering
     expect(await h.content.renderPages({ actor: curator, uploadId })).toEqual({ pageVersionIds: [], renderFailure: { reason: "error.upload.checksum_mismatch", retryable: false, at: h.clock.now() } });
     const status = await h.content.queries.pipelineStatus({ actor: curator, filter: { sourceDocumentId } });
-    expect(status[0]?.failures).toEqual([{ pageVersionId: null, uploadId, step: "render", reason: "error.upload.checksum_mismatch", kind: "free", retryAt: null }]);
+    expect(status[0]?.failures).toEqual([{ pageVersionId: null, uploadId, step: "render", reason: "error.upload.checksum_mismatch", kind: "free", attempts: 1, retryable: false, retryAt: null }]);
     h.clock.advance(2 * 3_600_000);
     expect(await h.content.runDueRetries({ actor: system })).toEqual({ retried: 0, waitingOnPause: 0 });
     await expect(h.content.retryRender({ actor: curator, uploadId })).rejects.toThrow("error.upload.render_not_retryable");

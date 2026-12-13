@@ -100,10 +100,28 @@ export function drizzleReadModels(db: Db): ContentReadModels {
           failures: [
             ...renderFailures
               .filter((x) => x.sourceDocumentId === d.id)
-              .map((x) => ({ pageVersionId: null, uploadId: x.id, step: "render", reason: x.renderFailureReason ?? "", kind: "free", retryAt: x.renderRetryAt })),
+              .map((x) => ({
+                pageVersionId: null,
+                uploadId: x.id,
+                step: "render",
+                reason: x.renderFailureReason ?? "",
+                kind: "free",
+                attempts: x.renderAttempts,
+                retryable: x.renderFailureRetryable ?? true,
+                retryAt: x.renderRetryAt,
+              })),
             ...failures
               .filter((p) => p.sourceDocumentId === d.id)
-              .map((p) => ({ pageVersionId: p.id, uploadId: p.uploadId, step: p.failureStep ?? "", reason: p.failureReason ?? "", kind: p.failureKind ?? "", retryAt: p.failureRetryAt })),
+              .map((p) => ({
+                pageVersionId: p.id,
+                uploadId: p.uploadId,
+                step: p.failureStep ?? "",
+                reason: p.failureReason ?? "",
+                kind: p.failureKind ?? "",
+                attempts: (p.attempts as Record<string, number>)[p.failureStep ?? ""] ?? 0,
+                retryable: true,
+                retryAt: p.failureRetryAt,
+              })),
           ],
           aiCostMicroUsd: Number(cost.find((x) => x.sourceDocumentId === d.id)?.n ?? 0),
         }));
