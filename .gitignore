@@ -9,3 +9,6 @@ dist/
 !.env.example
 coverage/
 .tmp/
+# Paraglide output, compiled from packages/i18n by each app
+apps/*/src/paraglide/
+packages/i18n/project.inlang/cache/

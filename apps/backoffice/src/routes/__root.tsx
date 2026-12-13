@@ -3,9 +3,11 @@ import { AppShell, ColorSchemeScript, Group, MantineProvider, Anchor as MLink, m
 import { createRootRoute, type ErrorComponentProps, HeadContent, Link, Outlet, Scripts } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ErrorNotice } from "../components/error-notice";
+import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
 
 export const Route = createRootRoute({
-  head: () => ({ meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { title: "Slaag · Back office" }] }),
+  head: () => ({ meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { title: m.bo_document_title() }] }),
   component: () => (
     <Shell>
       <Outlet />
@@ -30,15 +32,15 @@ function Shell({ children }: { children: ReactNode }) {
         <AppShell header={{ height: 56 }} padding="md">
           <AppShell.Header>
             <Group h="100%" px="md" gap="lg">
-              <Title order={4}>Slaag</Title>
+              <Title order={4}>{m.bo_brand()}</Title>
               <MLink component={Link} to="/content/pipeline">
-                Pyplyn
+                {m.bo_nav_pipeline()}
               </MLink>
               <MLink component={Link} to="/content/review">
-                Hersieningsry
+                {m.bo_nav_review()}
               </MLink>
               <MLink component={Link} to="/content/render-failures">
-                Omskakelfoute
+                {m.bo_nav_render_failures()}
               </MLink>
             </Group>
           </AppShell.Header>
@@ -51,7 +53,7 @@ function Shell({ children }: { children: ReactNode }) {
 
 function Document({ children }: { children: ReactNode }) {
   return (
-    <html lang="af" {...mantineHtmlProps}>
+    <html lang={getLocale()} {...mantineHtmlProps}>
       <head>
         <HeadContent />
         <ColorSchemeScript />

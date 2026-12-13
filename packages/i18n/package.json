@@ -1,0 +1,10 @@
+{
+  "name": "@slaag/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Message catalogues (inlang project) shared by the apps; each app compiles them with Paraglide.",
+  "devDependencies": {
+    "@inlang/plugin-message-format": "^4.6.4"
+  }
+}
