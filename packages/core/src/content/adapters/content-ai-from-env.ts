@@ -17,12 +17,37 @@ export const OPENROUTER_PRICES: PriceTable = {
   "openrouter/anthropic/claude-opus-5.5": { inputPerMTok: 4, outputPerMTok: 20, cachedInputPerMTok: 4, batchDiscount: 1 },
 };
 
+const SONNET = "anthropic/claude-sonnet-5.5";
+const OPUS = "anthropic/claude-opus-5.5";
+const HAIKU = "anthropic/claude-haiku-5.5";
+
+/**
+ * The model per task kind on OpenRouter, used until the routing table names a route. From
+ * TECH-STACK.md › AI and CONTENT-CONTEXT.md › ContentAI: Sonnet reads pages and reviews (a different
+ * model from the producer), Opus extracts and generates, Haiku matches and checks duplicates.
+ * Kinds the docs do not name are marked (judgement, 2026-12-14).
+ */
+export const DEFAULT_OPENROUTER_MODELS: Record<AiTaskKind, string> = {
+  page_reading: SONNET,
+  candidate_extraction: OPUS,
+  question_generation: OPUS,
+  regeneration: OPUS, // judgement: the content pipeline's model, curator-initiated
+  index_proposal: OPUS, // judgement: once per book, maps the table of contents to standard nodes
+  standard_extraction: OPUS, // judgement: once per standard, structure matters more than cost
+  ai_review: SONNET,
+  model_answer_check: SONNET, // judgement: a checking role like ai_review, not the producer's model
+  match_judgement: HAIKU,
+  duplicate_question_check: HAIKU,
+  standard_node_match: HAIKU, // judgement: a matching task like match_judgement
+};
+
 /**
  * Content's AI providers, prices and fallback routes from the environment, for both apps'
  * composition roots:
  * - OPENROUTER_API_KEY: adds the OpenRouter adapter (results kept in PostgreSQL).
- * - OPENROUTER_MODEL (e.g. anthropic/claude-haiku-5.5): routes every task kind to that model until
- *   the routing table has a route for it.
+ * - Fallback routes (until the routing table has a route for a kind): DEFAULT_OPENROUTER_MODELS,
+ *   or, when OPENROUTER_MODEL is set (e.g. anthropic/claude-haiku-5.5 for cheap testing), that one
+ *   model for every kind.
  * - OPENROUTER_CONCURRENCY: calls in flight per process (default 4).
  * The Anthropic adapter stays registered (a stub) so stored routes naming it still resolve.
  */
@@ -32,8 +57,7 @@ export function contentAiFromEnv(env: NodeJS.ProcessEnv, db: Db): { providers: P
   const key = env.OPENROUTER_API_KEY;
   if (key) {
     providers.push(new OpenRouterContentAI({ apiKey: key, store: new DrizzleProviderResultStore(db), concurrency: env.OPENROUTER_CONCURRENCY ? Number(env.OPENROUTER_CONCURRENCY) : undefined }));
-    const model = env.OPENROUTER_MODEL;
-    if (model) for (const kind of AI_TASK_KINDS) fallbackRoutes[kind] = { provider: OPENROUTER_PROVIDER, model, promptVersion: "v1" };
+    for (const kind of AI_TASK_KINDS) fallbackRoutes[kind] = { provider: OPENROUTER_PROVIDER, model: env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODELS[kind], promptVersion: "v1" };
   } else if (env.OPENROUTER_MODEL) {
     throw new Error("OPENROUTER_MODEL is set but OPENROUTER_API_KEY is not");
   }
