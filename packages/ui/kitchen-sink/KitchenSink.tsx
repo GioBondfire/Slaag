@@ -3,8 +3,8 @@
 // apps/web mounts this at /kitchen-sink in development only; `pnpm --filter @slaag/ui kitchen-sink` runs it alone.
 import { useState, type ReactNode } from "react";
 import {
-  Alert, AnswerChoice, ArrowRightIcon, Button, ChildSummaryCard, CreditsCounter, FeedbackPanel, PlusIcon, ProgressBar,
-  ReadinessPill, SubjectChip, Tag, TextField, Toast,
+  Alert, AnswerChoice, ArrowRightIcon, Button, ChildSummaryCard, CreditsCounter, DataTable, FeedbackPanel, Logo, PageHeader, PlusIcon,
+  ProgressBar, ReadinessPill, SegmentedControl, SubjectChip, Tag, Text, TextField, Toast, TopBar, TopBarLink,
 } from "../src";
 import classes from "./KitchenSink.module.css";
 
@@ -49,6 +49,7 @@ const SECTIONS: [string, string][] = [
 export function KitchenSink() {
   const [picked, setPicked] = useState<string | null>(null);
   const choices = [{ id: "c", letter: "A", label: "12 uur" }, { id: "a", letter: "B", label: "24 uur" }, { id: "d", letter: "C", label: "28 dae" }, { id: "b", letter: "D", label: "365 dae" }];
+  const [period, setPeriod] = useState<"week" | "month" | "quarter">("week");
   const stateOf = (id: string) => (picked === null ? "idle" : id === "a" ? "correct" : id === picked ? "notYet" : "dimmed");
 
   return (
@@ -68,6 +69,16 @@ export function KitchenSink() {
 
       <main className={classes.main}>
         <Section id="foundations" num="01" title="Foundations" note="CSS variables from packages/brands/dist/slaag.css">
+          <Panel title="Page header & text (parent register)">
+            <PageHeader title="Omskakelfoute" description="Oplaaie wat nie in bladsybeelde omgeskakel kon word nie."
+              actions={<Button register="parent" variant="secondary">Laai weer</Button>} />
+            <div className={classes.row}>
+              <Specimen caption="Text · default"><Text>Bron hervat.</Text></Specimen>
+              <Specimen caption="muted · small"><Text tone="muted" size="small">Die stelsel probeer self weer.</Text></Specimen>
+              <Specimen caption="accent · doubts"><Text tone="accent" size="small">Bladsy 12 is dalk onleesbaar</Text></Specimen>
+              <Specimen caption="mono · ids"><Text mono size="small">upl_7f3a9c</Text></Specimen>
+            </div>
+          </Panel>
           <NotYet items="a token gallery (the canvas section is the reference; the values are in the generated CSS)" />
         </Section>
 
@@ -109,8 +120,14 @@ export function KitchenSink() {
             <Panel title="Child · typed answer">
               <TextField register="child" label="Jou antwoord" placeholder="Tik hier…" />
             </Panel>
+            <Panel title="Parent · choices">
+              <Specimen caption="SegmentedControl · views and filters">
+                <SegmentedControl label="Wys" value={period} onChange={setPeriod}
+                  options={[{ value: "week", label: "Week" }, { value: "month", label: "Maand" }, { value: "quarter", label: "Kwartaal" }]} />
+              </Specimen>
+            </Panel>
           </div>
-          <NotYet items="select, search, password, textarea, checkbox, radio, switch, segmented control, marked (partial) answer field" />
+          <NotYet items="select, search, password, textarea, checkbox, radio, switch, marked (partial) answer field" />
         </Section>
 
         <Section id="answers" num="04" title="Answer choices & feedback" note="Correct is lime, almost is orange, not yet is neutral. Never red.">
@@ -141,7 +158,7 @@ export function KitchenSink() {
             <Panel title="Tags & status">
               <div className={classes.row}>
                 <SubjectChip>Natuurwetenskappe · Deel 1</SubjectChip>
-                <Tag>Graad 5</Tag><Tag tone="new">Nuut</Tag><Tag tone="soon">Toets môre</Tag><Tag tone="problem">Betaling het misluk</Tag>
+                <Tag>Graad 5</Tag><Tag tone="new">Nuut</Tag><Tag tone="soon">Toets môre</Tag><Tag tone="ok">aktief</Tag><Tag tone="attention">gepouseer</Tag><Tag tone="problem">Betaling het misluk</Tag>
               </div>
               <div className={classes.row}>
                 <ReadinessPill status="onTrack">Op koers</ReadinessPill>
@@ -193,10 +210,37 @@ export function KitchenSink() {
           <NotYet items="promo banner" />
         </Section>
 
-        <Section id="navigation" num="09" title="Navigation"><NotYet items="parent top bar, tabs, breadcrumbs, pagination, child session bar, child bottom bar" /></Section>
+        <Section id="navigation" num="09" title="Navigation">
+          <Panel title="Parent top bar (also the back office)">
+            <TopBar logo={<Logo />} navLabel="Ouer-navigasie">
+              <TopBarLink href="#navigation" aria-current="page">Oorsig</TopBarLink>
+              <TopBarLink href="#navigation">Toetse</TopBarLink>
+              <TopBarLink href="#navigation">Kinders</TopBarLink>
+              <TopBarLink href="#navigation">Rekening</TopBarLink>
+            </TopBar>
+          </Panel>
+          <NotYet items="account menu, tabs, breadcrumbs, pagination, child session bar, child bottom bar" />
+        </Section>
         <Section id="overlays" num="10" title="Overlays"><NotYet items="dialog, menu, tooltip (wrap Mantine Modal, Menu and Tooltip)" /></Section>
-        <Section id="data" num="11" title="Tables & data"><NotYet items="table (wrap Mantine Table)" /></Section>
-        <Section id="brand" num="12" title="Brand assets, avatars & icons"><NotYet items="logo, Snippie, avatars (the icons are exported from @slaag/ui)" /></Section>
+        <Section id="data" num="11" title="Tables & data">
+          <DataTable caption="Komende toetse" rowKey={(r) => r.id} empty="Geen toetse nie."
+            rows={[
+              { id: "1", child: "Anja", subject: "Wiskunde", date: "Vr 13 Des", sessions: "4 / 6", status: "onTrack" as const, label: "Op koers" },
+              { id: "2", child: "Anja", subject: "Natuurwetenskappe", date: "Do 18 Des", sessions: "1 / 6", status: "needsAttention" as const, label: "Benodig aandag" },
+              { id: "3", child: "Pieter", subject: "Afrikaans Huistaal", date: "Ma 12 Jan", sessions: "0 / 5", status: "notStarted" as const, label: "Nog nie begin nie" },
+            ]}
+            columns={[
+              { key: "child", header: "Kind", emphasis: true, cell: (r) => r.child },
+              { key: "subject", header: "Vak", cell: (r) => r.subject },
+              { key: "date", header: "Datum", cell: (r) => r.date },
+              { key: "sessions", header: "Sessies", align: "end", cell: (r) => r.sessions },
+              { key: "status", header: "Status", cell: (r) => <ReadinessPill status={r.status} compact>{r.label}</ReadinessPill> },
+              { key: "actions", header: "", label: "Aksies", cell: () => <Button register="parent" variant="tertiary">Besonderhede</Button> },
+            ]} />
+          <DataTable caption="Leë tabel" rows={[]} rowKey={() => ""} columns={[]} empty="Geen omskakelfoute nie." />
+        </Section>
+        <Section id="brand" num="12" title="Brand assets, avatars & icons"><Panel title="Logo"><div className={classes.row}><Specimen caption="Logo · dark (default)"><Logo /></Specimen></div></Panel>
+          <NotYet items="Snippie, avatars (the icons are exported from @slaag/ui)" /></Section>
       </main>
     </div>
   );

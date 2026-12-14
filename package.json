@@ -15,7 +15,7 @@
     "check": "pnpm typecheck && pnpm lint:deps && pnpm lint:ui && pnpm check:contrast && pnpm test",
     "brands:build": "pnpm --filter @slaag/brands build",
     "check:contrast": "node packages/brands/check-contrast.mjs",
-    "lint:ui": "eslint && stylelint \"apps/web/**/*.css\" \"packages/ui/**/*.css\" --allow-empty-input"
+    "lint:ui": "eslint && stylelint \"apps/web/**/*.css\" \"apps/backoffice/**/*.css\" \"packages/ui/**/*.css\" --allow-empty-input"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

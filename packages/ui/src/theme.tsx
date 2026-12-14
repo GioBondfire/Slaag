@@ -14,3 +14,6 @@ export const slaagTheme = createTheme(slaagMantineTheme);
 export function SlaagProvider({ children, theme = slaagTheme }: { children: ReactNode; theme?: ReturnType<typeof createTheme> }) {
   return <MantineProvider theme={theme}>{children}</MantineProvider>;
 }
+
+/** For the document head and <html> of a server-rendered app (TanStack Start): avoids a colour-scheme flash. */
+export { ColorSchemeScript, mantineHtmlProps } from "@mantine/core";

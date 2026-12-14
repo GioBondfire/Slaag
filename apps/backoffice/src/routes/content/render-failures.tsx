@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Button, DataTable, PageHeader, Stack, Tag, Text } from "@slaag/ui";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -100,97 +100,63 @@ function RenderFailuresPage() {
     });
 
   return (
-    <Stack>
-      <Title order={2}>Omskakelfoute</Title>
-      <Text c="dimmed" size="sm">
-        Oplaaie wat nie in bladsybeelde omgeskakel kon word nie. Die stelsel
-        probeer self weer ná 1 minuut, 10 minute en 1 uur; daarna wag dit vir
-        jou.
-      </Text>
+    <Stack gap="lg">
+      <PageHeader
+        title="Omskakelfoute"
+        description="Oplaaie wat nie in bladsybeelde omgeskakel kon word nie. Die stelsel probeer self weer ná 1 minuut, 10 minute en 1 uur; daarna wag dit vir jou."
+      />
       {outcome && (
-        <Alert
-          color={outcome.ok ? "green" : "red"}
-          title={outcome.title}
-          withCloseButton
-          onClose={() => setOutcome(null)}
-        >
+        <Alert kind={outcome.ok ? "success" : "danger"} title={outcome.title} closeLabel="Maak toe" onClose={() => setOutcome(null)}>
           {outcome.text}
         </Alert>
       )}
-      {rows.length === 0 ? (
-        <Text>Geen omskakelfoute nie.</Text>
-      ) : (
-        <Table striped>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Bron</Table.Th>
-              <Table.Th>Oplaai</Table.Th>
-              <Table.Th>Rede</Table.Th>
-              <Table.Th>Pogings</Table.Th>
-              <Table.Th>Volgende poging</Table.Th>
-              <Table.Th />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.map((f) => (
-              <Table.Tr key={f.uploadId} data-upload-id={f.uploadId}>
-                <Table.Td>{f.title}</Table.Td>
-                <Table.Td>
-                  <Text size="sm" ff="monospace">
-                    {f.uploadId}
-                  </Text>
-                </Table.Td>
-                <Table.Td>{reasonText(f.reason)}</Table.Td>
-                <Table.Td>{f.attempts}</Table.Td>
-                <Table.Td>
-                  {!f.retryable ? (
-                    <Stack gap={4}>
-                      <Badge color="red">lêer het verander</Badge>
-                      <Text size="sm">
-                        Laai die reggemaakte lêer as 'n nuwe oplaai op.
-                      </Text>
-                    </Stack>
-                  ) : f.retryAt ? (
-                    <Stack gap={4}>
-                      <Text size="sm">
-                        outomaties, {when.format(new Date(f.retryAt))}
-                      </Text>
-                      {f.paused && (
-                        <>
-                          <Badge color="orange">
-                            bron gepouseer: wag tot hervat
-                          </Badge>
-                          <Button
-                            size="compact-xs"
-                            variant="light"
-                            color="orange"
-                            loading={busy === f.sourceDocumentId}
-                            onClick={() => resume(f.sourceDocumentId, f.title)}
-                          >
-                            Hervat bron
-                          </Button>
-                        </>
-                      )}
-                    </Stack>
-                  ) : (
-                    <Badge color="gray">wag vir 'n kurator</Badge>
+      <DataTable
+        rows={rows}
+        rowKey={(f) => f.uploadId}
+        rowProps={(f) => ({ "data-upload-id": f.uploadId })}
+        empty="Geen omskakelfoute nie."
+        columns={[
+          { key: "source", header: "Bron", emphasis: true, cell: (f) => f.title },
+          { key: "upload", header: "Oplaai", mono: true, cell: (f) => f.uploadId },
+          { key: "reason", header: "Rede", cell: (f) => reasonText(f.reason) },
+          { key: "attempts", header: "Pogings", align: "end", cell: (f) => f.attempts },
+          {
+            key: "next",
+            header: "Volgende poging",
+            cell: (f) =>
+              !f.retryable ? (
+                <Stack gap="xs" align="flex-start">
+                  <Tag tone="problem">lêer het verander</Tag>
+                  <Text size="small">Laai die reggemaakte lêer as 'n nuwe oplaai op.</Text>
+                </Stack>
+              ) : f.retryAt ? (
+                <Stack gap="xs" align="flex-start">
+                  <Text size="small">outomaties, {when.format(new Date(f.retryAt))}</Text>
+                  {f.paused && (
+                    <>
+                      <Tag tone="attention">bron gepouseer: wag tot hervat</Tag>
+                      <Button register="parent" variant="secondary" loading={busy === f.sourceDocumentId} onClick={() => resume(f.sourceDocumentId, f.title)}>
+                        Hervat bron
+                      </Button>
+                    </>
                   )}
-                </Table.Td>
-                <Table.Td>
-                  <Button
-                    size="xs"
-                    disabled={!f.retryable}
-                    loading={busy === f.uploadId}
-                    onClick={() => retry(f.uploadId)}
-                  >
-                    Probeer nou
-                  </Button>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      )}
+                </Stack>
+              ) : (
+                <Tag>wag vir 'n kurator</Tag>
+              ),
+          },
+          {
+            key: "retry",
+            header: "",
+            label: "Aksie",
+            cell: (f) => (
+              <Button register="parent" disabled={!f.retryable} loading={busy === f.uploadId} onClick={() => retry(f.uploadId)}>
+                Probeer nou
+              </Button>
+            ),
+          },
+        ]}
+      />
     </Stack>
   );
 }

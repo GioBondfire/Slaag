@@ -6,7 +6,8 @@
   "exports": {
     "./slaag.json": "./slaag.json",
     "./*.css": "./dist/*.css",
-    "./*.mantine": "./dist/*.mantine.ts"
+    "./*.mantine": "./dist/*.mantine.ts",
+    "./assets/*": "./assets/*"
   },
   "scripts": {
     "build": "node build-css.mjs && node build-mantine.mjs && node build-compose.mjs",

@@ -86,6 +86,13 @@ const pairs = [
   ['color.text.subtle', 'color.surface.sunken', TEXT, 'answer choice letter: idle'],
   ['color.feedback.correct.text', 'color.feedback.correct.surface', LARGE, 'feedback title: correct'],
   ['color.text.danger', 'color.surface.default', TEXT, 'field error text'],
+  // Back office on the design system (2026-12-14): tags, table header, segmented control.
+  ['color.text.muted', 'color.surface.sunken', TEXT, 'tag: neutral; table header; segmented control'],
+  ['color.signature.onSoft', 'color.signature.soft', TEXT, 'tag: new'],
+  ['color.spark.onSoft', 'color.spark.soft', TEXT, 'tag: soon'],
+  ['color.primary.onSoft', 'color.primary.soft', TEXT, 'tag: ok; active top-bar link'],
+  ['color.text.accent', 'color.surface.accentSoft', TEXT, 'tag: attention'],
+  ['color.danger.onSoft', 'color.danger.soft', TEXT, 'tag: problem'],
 ];
 
 // Campaign headlines are large display text: 3:1 minimum.

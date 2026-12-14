@@ -6,8 +6,11 @@ export function SubjectChip({ children }: { children: string }) {
   return <span className={classes.subject}>{children}</span>;
 }
 
-/** neutral: facts (Graad 5). new: lime. soon: magenta (a test tomorrow). problem: red, real problems only. */
-export type TagTone = "neutral" | "new" | "soon" | "problem";
+/**
+ * neutral: facts (Graad 5). new: lime. soon: magenta (a test tomorrow). ok: teal, running as it should (aktief).
+ * attention: orange, waiting on someone (gepouseer). problem: red, real problems only.
+ */
+export type TagTone = "neutral" | "new" | "soon" | "ok" | "attention" | "problem";
 
 export function Tag({ tone = "neutral", children }: { tone?: TagTone; children: string }) {
   return <span className={classes.tag} data-tone={tone}>{children}</span>;

@@ -1,22 +1,17 @@
-import "@mantine/core/styles.css";
-import { AppShell, ColorSchemeScript, createTheme, Group, MantineProvider, Anchor as MLink, mantineHtmlProps, Title } from "@mantine/core";
-import { slaagMantineTheme } from "@slaag/brands/slaag.mantine";
+import { AppFrame, ColorSchemeScript, Logo, mantineHtmlProps, SlaagProvider, TopBar, TopBarLink } from "@slaag/ui";
 import { createRootRoute, type ErrorComponentProps, HeadContent, Link, Outlet, Scripts } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ErrorNotice } from "../components/error-notice";
 
-/**
- * The back office is stock Mantine with the brand primary colour only (DESIGN-BRIEF.md, "Back office").
- * The colour comes from the generated brand theme, so a brand change reaches staff screens too.
- */
-const theme = createTheme({
-  primaryColor: slaagMantineTheme.primaryColor,
-  primaryShade: slaagMantineTheme.primaryShade,
-  colors: { [slaagMantineTheme.primaryColor]: slaagMantineTheme.colors[slaagMantineTheme.primaryColor] },
-});
-
 export const Route = createRootRoute({
-  head: () => ({ meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { title: "Slaag · Back office" }] }),
+  head: () => ({
+    meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { title: "Slaag · Back office" }],
+    // Brand typefaces (Lexend for headings, Nunito for text), as in the kitchen sink. Staff-only app, so Google Fonts is fine for now.
+    links: [
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600&family=Nunito:wght@400;600;700;800;900&display=swap" },
+    ],
+  }),
   component: () => (
     <Shell>
       <Outlet />
@@ -37,25 +32,25 @@ function RootError(props: ErrorComponentProps) {
 function Shell({ children }: { children: ReactNode }) {
   return (
     <Document>
-      <MantineProvider theme={theme}>
-        <AppShell header={{ height: 56 }} padding="md">
-          <AppShell.Header>
-            <Group h="100%" px="md" gap="lg">
-              <Title order={4}>Slaag</Title>
-              <MLink component={Link} to="/content/pipeline">
+      <SlaagProvider>
+        <AppFrame
+          header={
+            <TopBar logo={<Logo label="Slaag · Back office" />} navLabel="Back office">
+              <TopBarLink component={Link} to="/content/pipeline">
                 Pyplyn
-              </MLink>
-              <MLink component={Link} to="/content/review">
+              </TopBarLink>
+              <TopBarLink component={Link} to="/content/review">
                 Hersieningsry
-              </MLink>
-              <MLink component={Link} to="/content/render-failures">
+              </TopBarLink>
+              <TopBarLink component={Link} to="/content/render-failures">
                 Omskakelfoute
-              </MLink>
-            </Group>
-          </AppShell.Header>
-          <AppShell.Main>{children}</AppShell.Main>
-        </AppShell>
-      </MantineProvider>
+              </TopBarLink>
+            </TopBar>
+          }
+        >
+          {children}
+        </AppFrame>
+      </SlaagProvider>
     </Document>
   );
 }

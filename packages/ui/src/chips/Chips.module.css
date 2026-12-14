@@ -12,10 +12,12 @@
   font-family: var(--font-text); font-size: var(--tag-font-size); font-weight: var(--tag-font-weight);
   background: var(--_fill); color: var(--_on);
 }
-.tag[data-tone="neutral"] { --_fill: var(--color-surface-sunken); --_on: var(--color-text-muted); }
-.tag[data-tone="new"] { --_fill: var(--color-signature-soft); --_on: var(--color-signature-on-soft); }
-.tag[data-tone="soon"] { --_fill: var(--color-spark-soft); --_on: var(--color-spark-on-soft); }
-.tag[data-tone="problem"] { --_fill: var(--color-danger-soft); --_on: var(--color-danger-on-soft); }
+.tag[data-tone="neutral"] { --_fill: var(--tag-tone-neutral-fill); --_on: var(--tag-tone-neutral-on); }
+.tag[data-tone="new"] { --_fill: var(--tag-tone-new-fill); --_on: var(--tag-tone-new-on); }
+.tag[data-tone="soon"] { --_fill: var(--tag-tone-soon-fill); --_on: var(--tag-tone-soon-on); }
+.tag[data-tone="ok"] { --_fill: var(--tag-tone-ok-fill); --_on: var(--tag-tone-ok-on); }
+.tag[data-tone="attention"] { --_fill: var(--tag-tone-attention-fill); --_on: var(--tag-tone-attention-on); }
+.tag[data-tone="problem"] { --_fill: var(--tag-tone-problem-fill); --_on: var(--tag-tone-problem-on); }
 .credits {
   display: inline-flex; align-items: center; gap: var(--space-2);
   height: var(--credits-counter-height); padding: 0 var(--credits-counter-padding-x); box-sizing: border-box;

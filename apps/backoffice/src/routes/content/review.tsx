@@ -1,10 +1,15 @@
-import { Alert, Button, Group, SegmentedControl, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Button, DataTable, Group, PageHeader, SegmentedControl, Stack, Text } from "@slaag/ui";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { acceptCandidateMatchFn, approveCandidateAsNewFactFn, rejectCandidateFn, reviewQueueFn } from "../../server/content/review.functions";
 
-const Search = z.object({ kind: z.enum(["candidates", "fact_cores", "anchors", "link_sets", "questions", "sampled_questions", "problem_reports", "spot_checks"]).default("candidates") });
+const KINDS = ["candidates", "fact_cores", "anchors", "link_sets", "questions", "sampled_questions", "problem_reports", "spot_checks"] as const;
+type Kind = (typeof KINDS)[number];
+/** The queues offered in the switcher (link_sets is reached by URL only, as before). */
+const SHOWN: Kind[] = ["candidates", "fact_cores", "anchors", "questions", "sampled_questions", "problem_reports", "spot_checks"];
+
+const Search = z.object({ kind: z.enum(KINDS).default("candidates") });
 
 /** The curator's review queues (minimal first-pass screen: list plus Gate 1 decisions). */
 export const Route = createFileRoute("/content/review")({
@@ -31,49 +36,54 @@ function ReviewPage() {
     await router.invalidate();
   };
   return (
-    <Stack>
-      <Title order={2}>Hersieningsry</Title>
-      <SegmentedControl
-        value={kind}
-        onChange={(k) => navigate({ search: { kind: k as typeof kind } })}
-        data={["candidates", "fact_cores", "anchors", "questions", "sampled_questions", "problem_reports", "spot_checks"]}
-      />
+    <Stack gap="lg">
+      <PageHeader title="Hersieningsry" description="Items wat op 'n kurator se besluit wag." />
+      <SegmentedControl label="Ry" value={kind} onChange={(k) => navigate({ search: { kind: k } })} options={SHOWN.map((k) => ({ value: k, label: k }))} />
       {failure && (
-        <Alert color="red" title="Kon nie gedoen word nie" withCloseButton onClose={() => setFailure(null)}>
+        <Alert kind="danger" title="Kon nie gedoen word nie" closeLabel="Maak toe" onClose={() => setFailure(null)}>
           {failure}
         </Alert>
       )}
-      <Table striped>
-        <Table.Tbody>
-          {rows.map((r) => (
-            <Table.Tr key={`${r.itemId}:${r.version ?? ""}`}>
-              <Table.Td>
+      <DataTable
+        rows={rows}
+        rowKey={(r) => `${r.itemId}:${r.version ?? ""}`}
+        empty="Niks in hierdie ry nie."
+        columns={[
+          {
+            key: "item",
+            header: "Item",
+            cell: (r) => (
+              <Stack gap="xs">
                 <Text>{r.summary}</Text>
                 {r.doubts.length > 0 && (
-                  <Text size="sm" c="orange">
+                  <Text tone="accent" size="small">
                     {r.doubts.join("; ")}
                   </Text>
                 )}
-              </Table.Td>
-              <Table.Td>
-                {r.itemKind === "fact_candidate" && (
-                  <Group gap="xs">
-                    <Button size="xs" onClick={() => act(approveCandidateAsNewFactFn({ data: { candidateId: r.itemId } }))}>
-                      Keur goed
-                    </Button>
-                    <Button size="xs" variant="light" onClick={() => act(acceptCandidateMatchFn({ data: { candidateId: r.itemId } }))}>
-                      Aanvaar pasmaat
-                    </Button>
-                    <Button size="xs" color="red" variant="light" onClick={() => act(rejectCandidateFn({ data: { candidateId: r.itemId, reason: "verwerp" } }))}>
-                      Verwerp
-                    </Button>
-                  </Group>
-                )}
-              </Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+              </Stack>
+            ),
+          },
+          {
+            key: "actions",
+            header: "",
+            label: "Besluite",
+            cell: (r) =>
+              r.itemKind === "fact_candidate" && (
+                <Group gap="xs" wrap="nowrap">
+                  <Button register="parent" onClick={() => act(approveCandidateAsNewFactFn({ data: { candidateId: r.itemId } }))}>
+                    Keur goed
+                  </Button>
+                  <Button register="parent" variant="tonal" onClick={() => act(acceptCandidateMatchFn({ data: { candidateId: r.itemId } }))}>
+                    Aanvaar pasmaat
+                  </Button>
+                  <Button register="parent" variant="secondary" onClick={() => act(rejectCandidateFn({ data: { candidateId: r.itemId, reason: "verwerp" } }))}>
+                    Verwerp
+                  </Button>
+                </Group>
+              ),
+          },
+        ]}
+      />
     </Stack>
   );
 }

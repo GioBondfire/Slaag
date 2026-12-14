@@ -1,4 +1,4 @@
-import { Alert } from "@mantine/core";
+import { Alert, Text } from "@slaag/ui";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 
 /** Refusal keys (401 and 403) get "no access"; anything else a generic message. */
@@ -13,9 +13,11 @@ export function ErrorNotice({ error }: ErrorComponentProps) {
   const key = error instanceof Error ? error.message : "error.unexpected";
   const refused = REFUSALS.includes(key);
   return (
-    <Alert color={refused ? "orange" : "red"} title={refused ? "Geen toegang" : "Iets het skeefgeloop"}>
+    <Alert kind={refused ? "warning" : "danger"} title={refused ? "Geen toegang" : "Iets het skeefgeloop"}>
       {refused ? "Meld aan met 'n personeelrekening wat hierdie bladsy mag sien." : "Probeer weer, of laat weet die stelseladministrateur."}
-      <div style={{ opacity: 0.6, marginTop: 8 }}>{key}</div>
+      <Text tone="subtle" size="small" mono>
+        {key}
+      </Text>
     </Alert>
   );
 }

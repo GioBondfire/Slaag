@@ -76,12 +76,12 @@ module.exports = {
       to: { path: ["/adapters/fakes/", "/outbound/fakes/", "/test-support/"] },
     },
     {
-      name: "web-uses-mantine-only-through-ui",
+      name: "apps-use-mantine-only-through-ui",
       severity: "error",
       comment:
         "Product screens are built only from @slaag/ui, which wraps Mantine with the brand tokens (kitchen sink). " +
-        "Add or extend a component in packages/ui instead. The back office stays on stock Mantine.",
-      from: { path: "^apps/web/" },
+        "Add or extend a component in packages/ui instead. Applies to the web app and the back office (DESIGN-BRIEF.md, Back office 2026-12-14).",
+      from: { path: "^apps/(web|backoffice)/" },
       to: { path: ["(^|/)node_modules/@mantine/", "^@mantine/"] },
     },
     {

@@ -451,7 +451,17 @@
         "notStarted":     { "surface": "{color.readiness.notStarted.surface}", "text": "{color.readiness.notStarted.text}", "dot": "{color.readiness.notStarted.fill}", "border": "{color.border.default}" }
       }
     },
-    "tag": { "$origin": "proposed", "radius": "{radius.sm}", "paddingY": 4, "paddingX": 10, "fontSize": 13, "fontWeight": 800 },
+    "tag": { "$origin": "proposed", "radius": "{radius.sm}", "paddingY": 4, "paddingX": 10, "fontSize": 13, "fontWeight": 800,
+      "$note": "ok and attention added 2026-12-14 for back-office statuses (active, paused). problem stays for real problems only.",
+      "tone": {
+        "neutral":   { "fill": "{color.surface.sunken}", "on": "{color.text.muted}" },
+        "new":       { "fill": "{color.signature.soft}", "on": "{color.signature.onSoft}" },
+        "soon":      { "fill": "{color.spark.soft}", "on": "{color.spark.onSoft}" },
+        "ok":        { "fill": "{color.primary.soft}", "on": "{color.primary.onSoft}" },
+        "attention": { "fill": "{color.surface.accentSoft}", "on": "{color.text.accent}" },
+        "problem":   { "fill": "{color.danger.soft}", "on": "{color.danger.onSoft}" }
+      }
+    },
     "subjectChip": { "$origin": "screens (K3)", "radius": "{radius.pill}", "paddingY": 6, "paddingX": 14, "fontSize": 16, "fontWeight": 800, "fill": "{color.primary.soft}", "on": "{color.primary.onSoft}" },
     "creditsCounter": { "$origin": "screens (K3)", "height": 44, "radius": "{radius.pill}", "paddingX": 16, "fontSize": 18, "fontWeight": 900, "fill": "{color.reward.creditsSurface}", "iconFill": "{color.reward.credits.fill}", "iconEdge": "{color.text.accent}" },
     "progressBar": { "$origin": "screens", "radius": "{radius.pill}", "height": { "child": 16, "parent": 8 }, "track": "{color.progress.track}", "fill": "{color.progress.fill}", "reward": "{color.progress.reward}" },
@@ -464,6 +474,19 @@
         "danger":  { "surface": "{color.surface.dangerSoft}", "border": "{color.border.danger}", "icon": "{color.text.danger}", "title": "{color.danger.onSoft}" }
       }
     },
+    "segmentedControl": { "$origin": "proposed", "$note": "Switches between views or filters (Week / Maand; review queues). Parent register.",
+      "height": 40, "padding": 4, "gap": 4, "radius": "{radius.lg}", "itemRadius": "{radius.sm}", "paddingX": 16, "fontSize": 15, "fontWeight": 700,
+      "fill": "{color.surface.sunken}", "text": "{color.text.muted}",
+      "active": { "fill": "{color.surface.default}", "text": "{color.text.default}", "fontWeight": 800, "shadow": "sm" } },
+    "table": { "$origin": "proposed", "$note": "Parent register and back office. Numbers right-aligned in tabular figures.",
+      "radius": "{radius.lg}", "borderWidth": 1, "border": "{color.border.default}", "fill": "{color.surface.default}",
+      "captionFontSize": 20, "fontSize": 15, "cellPaddingY": 14, "cellPaddingX": 20,
+      "header": { "fill": "{color.surface.sunken}", "text": "{color.text.muted}", "fontSize": 13, "fontWeight": 800, "paddingY": 10 },
+      "rowBorder": "{color.border.default}", "emptyText": "{color.text.subtle}" },
+    "topBar": { "$origin": "screens (parent dashboard)", "$note": "Parent app and back office header: logo, then the section links.",
+      "paddingY": 14, "paddingX": 20, "gap": 28, "logoHeight": 32, "fill": "{color.surface.default}", "border": "{color.border.default}",
+      "link": { "height": 44, "paddingX": 12, "radius": "{radius.sm}", "fontSize": 16, "fontWeight": 700, "text": "{color.text.muted}",
+        "activeFill": "{color.primary.soft}", "activeText": "{color.primary.onSoft}", "activeFontWeight": 800 } },
     "toast": { "$origin": "proposed", "radius": "{radius.lg}", "paddingY": 12, "paddingX": 18, "gap": 14, "surface": "{color.inverse.surface}", "text": "{color.inverse.text}", "action": "{color.inverse.action}", "icon": "{color.inverse.icon}", "shadow": "lg", "durationMs": 5000, "placement": "bottom-center" },
     "tooltip": { "$origin": "proposed", "radius": "{radius.sm}", "paddingY": 8, "paddingX": 12, "fontSize": 14, "maxWidth": 200, "surface": "{color.inverse.surface}", "text": "{color.inverse.text}" },
     "dialog": { "$origin": "proposed", "radius": "{radius.xl}", "padding": 24, "maxWidth": 420, "shadow": "lg", "scrim": "{color.overlay.scrim}" },

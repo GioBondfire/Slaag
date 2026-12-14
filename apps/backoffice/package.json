@@ -9,12 +9,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@mantine/core": "^9.9.0",
-    "@mantine/hooks": "^9.9.0",
-    "@slaag/brands": "workspace:*",
     "@slaag/contracts": "workspace:*",
     "@slaag/core": "workspace:*",
     "@slaag/db": "workspace:*",
+    "@slaag/ui": "workspace:*",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
     "pg": "^8.23.1",

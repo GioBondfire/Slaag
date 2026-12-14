@@ -31,7 +31,7 @@ describe("slaag brand rules", () => {
   });
 
   it("uses danger colours only for real problems", () => {
-    const allowed = ["button.parent.variant.danger", "alert.kind.danger", "input.parent.errorBorder", "input.parent.errorText"];
+    const allowed = ["button.parent.variant.danger", "alert.kind.danger", "input.parent.errorBorder", "input.parent.errorText", "tag.tone.problem"];
     const walk = (o: Record<string, unknown>, path: string[]): void => {
       for (const [k, v] of Object.entries(o)) {
         if (k.startsWith("$")) continue;

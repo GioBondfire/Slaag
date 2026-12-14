@@ -35,15 +35,6 @@ importers:
 
   apps/backoffice:
     dependencies:
-      '@mantine/core':
-        specifier: ^9.9.0
-        version: 9.9.0(@mantine/hooks@9.9.0(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mantine/hooks':
-        specifier: ^9.9.0
-        version: 9.9.0(react@19.3.1)
-      '@slaag/brands':
-        specifier: workspace:*
-        version: link:../../packages/brands
       '@slaag/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -53,6 +44,9 @@ importers:
       '@slaag/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@slaag/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-router':
         specifier: ^1.171.0
         version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

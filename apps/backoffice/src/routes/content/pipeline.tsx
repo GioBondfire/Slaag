@@ -1,4 +1,4 @@
-import { Badge, Table, Title } from "@mantine/core";
+import { DataTable, PageHeader, Stack, Tag } from "@slaag/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { pipelineStatusFn } from "../../server/content/pipeline.functions";
 
@@ -11,34 +11,26 @@ export const Route = createFileRoute("/content/pipeline")({
 function PipelinePage() {
   const rows = Route.useLoaderData();
   return (
-    <>
-      <Title order={2} mb="md">
-        Pyplyn
-      </Title>
-      <Table striped>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Bron</Table.Th>
-            <Table.Th>Bladsye per toestand</Table.Th>
-            <Table.Th>Mislukkings</Table.Th>
-            <Table.Th>Status</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {rows.map((r) => (
-            <Table.Tr key={r.sourceDocumentId}>
-              <Table.Td>{r.title}</Table.Td>
-              <Table.Td>
-                {Object.entries(r.countsByState)
-                  .map(([state, n]) => `${state}: ${n}`)
-                  .join(", ")}
-              </Table.Td>
-              <Table.Td>{r.failures.length}</Table.Td>
-              <Table.Td>{r.paused ? <Badge color="red">gepouseer</Badge> : <Badge color="green">aktief</Badge>}</Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </>
+    <Stack gap="lg">
+      <PageHeader title="Pyplyn" description="Hoe ver elke bron deur die verwerking is." />
+      <DataTable
+        rows={rows}
+        rowKey={(r) => r.sourceDocumentId}
+        empty="Nog geen bronne nie."
+        columns={[
+          { key: "title", header: "Bron", emphasis: true, cell: (r) => r.title },
+          {
+            key: "states",
+            header: "Bladsye per toestand",
+            cell: (r) =>
+              Object.entries(r.countsByState)
+                .map(([state, n]) => `${state}: ${n}`)
+                .join(", "),
+          },
+          { key: "failures", header: "Mislukkings", align: "end", cell: (r) => r.failures.length },
+          { key: "status", header: "Status", cell: (r) => (r.paused ? <Tag tone="attention">gepouseer</Tag> : <Tag tone="ok">aktief</Tag>) },
+        ]}
+      />
+    </Stack>
   );
 }

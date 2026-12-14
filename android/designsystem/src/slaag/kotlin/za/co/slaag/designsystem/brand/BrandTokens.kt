@@ -694,6 +694,32 @@ object BrandTokens {
             val paddingX = 10.dp
             val fontSize = 13.sp
             val fontWeight = androidx.compose.ui.text.font.FontWeight(800)
+            object Tone {
+                object Neutral {
+                    val fill = Color(0xFFF8F2EB)
+                    val on = Color(0xFF3C526B)
+                }
+                object New {
+                    val fill = Color(0xFFF2F3BD)
+                    val on = Color(0xFF123356)
+                }
+                object Soon {
+                    val fill = Color(0xFFFFF1F6)
+                    val on = Color(0xFF991A5E)
+                }
+                object Ok {
+                    val fill = Color(0xFFD7F4F4)
+                    val on = Color(0xFF034748)
+                }
+                object Attention {
+                    val fill = Color(0xFFFFF4EA)
+                    val on = Color(0xFF9D381F)
+                }
+                object Problem {
+                    val fill = Color(0xFFFFF2F1)
+                    val on = Color(0xFF991425)
+                }
+            }
         }
         object SubjectChip {
             val radius = 999.dp
@@ -759,6 +785,62 @@ object BrandTokens {
                     val icon = Color(0xFFBE192F)
                     val title = Color(0xFF991425)
                 }
+            }
+        }
+        object SegmentedControl {
+            val height = 40.dp
+            val padding = 4.dp
+            val gap = 4.dp
+            val radius = 12.dp
+            val itemRadius = 8.dp
+            val paddingX = 16.dp
+            val fontSize = 15.sp
+            val fontWeight = androidx.compose.ui.text.font.FontWeight(700)
+            val fill = Color(0xFFF8F2EB)
+            val text = Color(0xFF3C526B)
+            object Active {
+                val fill = Color(0xFFFFFFFF)
+                val text = Color(0xFF123356)
+                val fontWeight = androidx.compose.ui.text.font.FontWeight(800)
+                val shadow = "sm"
+            }
+        }
+        object Table {
+            val radius = 12.dp
+            val borderWidth = 1.dp
+            val border = Color(0xFFE6DED4)
+            val fill = Color(0xFFFFFFFF)
+            val captionFontSize = 20.sp
+            val fontSize = 15.sp
+            val cellPaddingY = 14.dp
+            val cellPaddingX = 20.dp
+            object Header {
+                val fill = Color(0xFFF8F2EB)
+                val text = Color(0xFF3C526B)
+                val fontSize = 13.sp
+                val fontWeight = androidx.compose.ui.text.font.FontWeight(800)
+                val paddingY = 10.dp
+            }
+            val rowBorder = Color(0xFFE6DED4)
+            val emptyText = Color(0xFF53657A)
+        }
+        object TopBar {
+            val paddingY = 14.dp
+            val paddingX = 20.dp
+            val gap = 28.dp
+            val logoHeight = 32.dp
+            val fill = Color(0xFFFFFFFF)
+            val border = Color(0xFFE6DED4)
+            object Link {
+                val height = 44.dp
+                val paddingX = 12.dp
+                val radius = 8.dp
+                val fontSize = 16.sp
+                val fontWeight = androidx.compose.ui.text.font.FontWeight(700)
+                val text = Color(0xFF3C526B)
+                val activeFill = Color(0xFFD7F4F4)
+                val activeText = Color(0xFF034748)
+                val activeFontWeight = androidx.compose.ui.text.font.FontWeight(800)
             }
         }
         object Toast {
