@@ -8,6 +8,10 @@
   - Each candidate still carries its own page version and region, so review screens and page records keep working per page.
   - Keep a path for re-extracting a single section after one page is corrected or replaced.
 
+## Language in every request
+
+- [ ] When the provider adapter is written, put the source's language (`language: source.language`, already in the page-reading and extraction task inputs) into every AI request, e.g. "Language: Afrikaans." next to the page image. The spike does this; the prompts themselves only say "Afrikaans or English".
+
 ## Page renderer (open)
 
 - [ ] When a PDF page is a single embedded image, copy that JPEG out unchanged instead of re-rendering it; render only otherwise.
