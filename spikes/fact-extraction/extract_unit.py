@@ -77,7 +77,7 @@ def main() -> None:
     unit = unit_input([pathlib.Path(p) for p in paths])
     body = {
         "model": model,
-        "max_tokens": 32000,
+        "max_tokens": 64000,
         "temperature": 0,
         "provider": {"order": ["anthropic"], "allow_fallbacks": False, "data_collection": "deny"},
         "usage": {"include": True},
