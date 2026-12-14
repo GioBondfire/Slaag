@@ -98,9 +98,9 @@ def main() -> None:
     sections = {}
     for c in roots:
         # Glossary entries sit in a margin box, so reading order says nothing about their section.
-        name = "Sleutelwoorde (glossary)" if c["signal"] == "margin_keyword" else section_of.get(first_source(c), "?")
+        name = "Key terms (Sleutelwoorde) and what hangs off them" if c["signal"] == "margin_keyword" else section_of.get(first_source(c), "?")
         sections.setdefault(name, []).append(c["key"])
-    section_order = sorted(sections, key=lambda s: (s.startswith("Sleutelwoorde"), min(first_source(by_key[k]) for k in sections[s])))
+    section_order = sorted(sections, key=lambda s: (s.startswith("Key terms"), min(first_source(by_key[k]) for k in sections[s])))
 
     counts = {t: sum(1 for c in cands if c["importance"]["tier"] == t) for t in ("core", "supporting", "peripheral")}
     takeaways = sum(1 for c in cands if c.get("basis") == "takeaway")
