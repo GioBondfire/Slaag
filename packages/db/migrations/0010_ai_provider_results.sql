@@ -1,0 +1,12 @@
+CREATE TABLE "content"."ai_provider_results" (
+	"task_id" text PRIMARY KEY NOT NULL,
+	"provider" text NOT NULL,
+	"kind" text NOT NULL,
+	"route" jsonb NOT NULL,
+	"mode" text NOT NULL,
+	"outcome" jsonb,
+	"claimed_at" timestamp with time zone NOT NULL,
+	"finished_at" timestamp with time zone
+);
+--> statement-breakpoint
+CREATE INDEX "ai_provider_results_provider_idx" ON "content"."ai_provider_results" USING btree ("provider","finished_at");

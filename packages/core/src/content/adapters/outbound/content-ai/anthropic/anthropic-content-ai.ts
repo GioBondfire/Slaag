@@ -1,15 +1,7 @@
-import { readFile } from "node:fs/promises";
-import type { AiTaskKind } from "../../../../domain/ai-work/ai-routing-table.js";
+import { loadPrompt } from "../prompts.js";
 import type { ProviderAdapter, ProviderJob, ProviderResult } from "../provider-adapter.js";
 
-/** Prompt file for a task kind and prompt version, e.g. prompts/page-reading.v1.md. */
-export function promptPath(kind: AiTaskKind, promptVersion: string): URL {
-  return new URL(`./prompts/${kind.replaceAll("_", "-")}.${promptVersion}.md`, import.meta.url);
-}
-
-export async function loadPrompt(kind: AiTaskKind, promptVersion: string): Promise<string> {
-  return readFile(promptPath(kind, promptVersion), "utf8");
-}
+export { loadPrompt, promptPath } from "../prompts.js";
 
 /**
  * STUB. The Anthropic provider adapter: batch vs real time, prompt caching of the system prompt,

@@ -6,6 +6,8 @@ export interface Usage {
   inputTokens: number;
   outputTokens: number;
   cachedInputTokens: number;
+  /** What the provider billed, in USD, when it reports it (OpenRouter does). Wins over the price table. */
+  reportedCostUsd?: number;
 }
 
 /** One task as handed to a provider: the route says which model and prompt version to use. */

@@ -62,6 +62,7 @@ Toolchain: Node 22, pnpm 10, TypeScript 6.0 (dependency-cruiser does not support
 | Outbound: Drizzle read models | Partly: see Left |
 | Outbound: ContentAI routing adapter, pricing, task schemas (11 kinds), prompts | Done (prompts are drafts) |
 | Outbound: Anthropic provider adapter | **Stub**: prompt loading and JSON extraction are real; `submit` throws |
+| Outbound: OpenRouter provider adapter | Done for text tasks and page images (with an image URL resolver); real time only; results held in `content.ai_provider_results`. Tested on fake HTTP and PostgreSQL |
 | Outbound: Drive source repository, R2 media store (private and public areas), page renderer | **Stub** (`unconfigured*`, every call throws `NotConfigured`) |
 | `public/`: ContentCatalogue (`resolveScope` → `ScopeResolution`, brand on every call), catalogue contract re-exported from the domain, published events | Done; `supportedTextbooks` left (R1) |
 | Entry points (R19): `@slaag/core/content` (public only), `/server` (composition roots), `/worker` (apps/worker) | Done; enforced by dependency-cruiser and a fixture test |
@@ -93,8 +94,9 @@ Tests: 105 in memory (domain, use-case rules, flows, media, the ContentAI contra
 | What | Where | Behaviour now | To make it real |
 |---|---|---|---|
 | Anthropic provider | `content-ai/anthropic/anthropic-content-ai.ts` | `submit` loads the prompt (so a missing prompt version fails early), then throws. `loadPrompt`, `promptPath` and the JSON extraction in `translate.ts` are real and tested | Message Batches API call per task, `collect` from batch results, and the usage figures for Pricing |
-| Prompts | `content-ai/anthropic/prompts/*.v1.md` | Drafts for all 11 task kinds | Curator review; then judged from production signals (`RoutePerformance`, R14) |
-| Prices | apps' `composition.ts` | `new Pricing({}, DEFAULT_TYPICAL_USAGE)`: no prices, so every task costs 0 and estimates are 0 | Fill the price table (config) |
+| Prompts | `content-ai/prompts/*.v1.md` (shared by every provider) | Drafts for all 11 task kinds | Curator review; then judged from production signals (`RoutePerformance`, R14) |
+| Prices | `adapters/content-ai-from-env.ts` | OpenRouter tasks cost what OpenRouter bills (`usage.cost`); estimates use `OPENROUTER_PRICES` (three Anthropic models via OpenRouter). Any other provider's model costs 0 | Prices for other providers' models (config) |
+| OpenRouter: source files and images | `content-ai/openrouter/openrouter-content-ai.ts` | `index_proposal` and `standard_extraction` (Drive PDFs) fail as charged without a call. `page_reading` and `ai_review` with a page image need `imageUrl`, which composition does not pass yet (no media store), so they fail the same way | Pass `imageUrl` once the R2 media store exists; send PDFs (or rendered pages) for the file tasks |
 | Source repository (Drive), media store (R2), page renderer | `adapters/outbound/unconfigured.ts` | Throws `NotConfigured`. Uploads can be registered, but rendering fails (recorded on the upload and retried, assumption 16a), so the pipeline stops at render until these exist | Drive API adapter, R2 adapter (signed URLs per audience), PDF/image renderer with spread splitting |
 | Staff sign-in | `apps/backoffice/src/server/middleware/staff-auth.ts` | Development only: `STAFF_AUTH_DEV=1` plus `x-dev-staff-user`/`x-dev-staff-roles` headers; otherwise every staff call is refused | Better Auth with staff Google sign-in, allow-list and roles (Identity & Access context) |
 | Read models | `drizzle-queries/read-models.ts` | Coverage, spot-check error rates, run log, traceability, exhibits needing alternatives and route performance throw `ReadModelNotImplemented`. All of these work in memory | SQL for each (see Left) |
@@ -272,6 +274,9 @@ Each entry gives the assumption, the reason, and **Review:** what to check.
 43. **Routes and challenger routes are set freely by a system administrator** (R14). The evaluation gate, the `eval_runs` table, its read port and `ai_routes.eval_run_id` are gone (migration 0002). `ProviderComparison` became `RoutePerformance`. Until a route is set, the routing adapter uses the `fallbackRoutes` given at composition (none by default). **Review:** how the first routes are seeded in each environment.
 44. **Every AI output is checked against its task schema in the routing adapter.** Invalid output is a `charged_ai` failure carrying the issues. **Review:** none expected.
 45. **A missing price counts as cost 0** rather than failing the task. **Review:** whether a missing price should fail fast.
+
+45a. **OpenRouter is wired through the environment** (`contentAiFromEnv`, used by both composition roots). `OPENROUTER_API_KEY` registers the adapter; `OPENROUTER_MODEL` (e.g. `anthropic/claude-haiku-5.5`) becomes the fallback route for every task kind (prompt v1) until the routing table names one; `OPENROUTER_CONCURRENCY` caps calls in flight per process (default 4). Without the key, nothing changes. **Review:** one model for all task kinds is a starting point; set per-kind routes in the routing table.
+45b. **The OpenRouter adapter runs every job real time**, batch ones included (no batch API used), and prices them as real time. `submit` claims the task in `content.ai_provider_results` and calls OpenRouter in the background, because the back office can submit while only the worker collects. A call still pending after 10 minutes (twice the timeout at least) is taken as lost and fails transiently. Rate limits, timeouts, 5xx and account errors (401/402/403) are transient; other 4xx are charged failures. **Review:** whether 402 (no credit) should stop the pipeline rather than retry.
 
 ### Database (`packages/db`)
 

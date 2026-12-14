@@ -65,3 +65,19 @@ export const aiRoutes = content.table("ai_routes", {
 /** Revision row for the routing table aggregate (one row, id "default"). */
 export const aiRoutingTables = content.table("ai_routing_tables", { id: text("id").primaryKey(), revision: revision() });
 
+
+/**
+ * Real-time AI provider calls between submit and acknowledge (OpenRouter adapter). The process that
+ * submits is not always the one that collects, so outcomes wait here. Rows go on acknowledge.
+ */
+export const aiProviderResults = content.table("ai_provider_results", {
+  taskId: text("task_id").primaryKey(),
+  provider: text("provider").notNull(),
+  kind: text("kind").notNull(),
+  route: jsonb("route").notNull(),
+  mode: text("mode").notNull(),
+  /** Null while the call is in flight. */
+  outcome: jsonb("outcome"),
+  claimedAt: ts("claimed_at").notNull(),
+  finishedAt: ts("finished_at"),
+}, (t) => [index("ai_provider_results_provider_idx").on(t.provider, t.finishedAt)]);

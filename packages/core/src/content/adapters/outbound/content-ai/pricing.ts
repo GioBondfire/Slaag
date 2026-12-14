@@ -15,7 +15,8 @@ export type PriceTable = Record<string, ModelPrice>;
 
 /**
  * Prices are configuration, not code: the composition root passes the table (CONTENT-IMPLEMENTATION.md
- * lists the values to fill in). A model missing from the table costs 0 and is reported by `unpriced`.
+ * lists the values to fill in). A model missing from the table costs 0 and is reported by `unpriced`,
+ * unless the provider reported what it billed (`Usage.reportedCostUsd`). Estimates always use the table.
  */
 export class Pricing {
   constructor(
@@ -33,6 +34,8 @@ export class Pricing {
   }
 
   cost(route: AiRoute, usage: Usage, mode: "batch" | "real_time"): MicroUsd {
+    // A billed figure from the provider is the truth; the table is only for providers that report none.
+    if (usage.reportedCostUsd !== undefined) return Math.round(usage.reportedCostUsd * 1_000_000);
     const p = this.priceOf(route);
     if (!p) return 0;
     const usd =
