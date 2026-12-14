@@ -3,7 +3,8 @@
 Usage: python3 -I render_tree.py EXTRACTION_JSON OUT_HTML
 
 Structure shown:
-- top level: the unit's own section headings (the nearest heading block before a candidate's first source);
+- top level: the unit's own section headings (the nearest heading block before a candidate's first source),
+  with glossary (Sleutelwoorde) definitions in a group of their own at the end;
 - within a section: facts that are nobody's child, in page and block order;
 - under a fact: its `part_of` children in position order, then the candidates that `elaborate` it
   (take-aways marked), each nested the same way;
@@ -96,8 +97,10 @@ def main() -> None:
     roots = sorted((c for c in cands if c["key"] not in parent), key=first_source)
     sections = {}
     for c in roots:
-        sections.setdefault(section_of.get(first_source(c), "?"), []).append(c["key"])
-    section_order = sorted(sections, key=lambda s: min(first_source(by_key[k]) for k in sections[s]))
+        # Glossary entries sit in a margin box, so reading order says nothing about their section.
+        name = "Sleutelwoorde (glossary)" if c["signal"] == "margin_keyword" else section_of.get(first_source(c), "?")
+        sections.setdefault(name, []).append(c["key"])
+    section_order = sorted(sections, key=lambda s: (s.startswith("Sleutelwoorde"), min(first_source(by_key[k]) for k in sections[s])))
 
     counts = {t: sum(1 for c in cands if c["importance"]["tier"] == t) for t in ("core", "supporting", "peripheral")}
     takeaways = sum(1 for c in cands if c.get("basis") == "takeaway")
