@@ -36,15 +36,21 @@ def unit_input(paths: list[pathlib.Path]) -> dict:
     return {"language": "Afrikaans", "pages": pages}
 
 
-KEY_TERM_WEIGHT_FLOOR = 90
+KEY_TERM_BOOST = 1.3  # a key term's importance is the model's salience plus 30%, capped at 100
+
+
+def tier_for(weight: int) -> str:
+    """The prompt's tier bands: core 70-100, supporting 35-69, peripheral 0-34."""
+    return "core" if weight >= 70 else "supporting" if weight >= 35 else "peripheral"
 
 
 def apply_key_term_rule(result: dict) -> None:
-    """Tag key terms and boost them (PRD AC-C7, AC-C26), in code rather than by the model.
+    """Tag key terms and boost them, in code rather than by the model (PRD AC-C7).
 
     A candidate is a key term when any of its sources is a glossary (margin keyword) box. Its
-    effective importance becomes core with a weight of 90-100, ordered by the model's salience; the
-    model's own proposal is kept as proposedImportance. Applies to v5 output (with salience) only.
+    effective importance is the model's salience raised by 30% (capped at 100), with the tier taken
+    from that weight. Being a key term is a tag, so later steps (prep plans) can weigh it
+    differently. The model's own proposal is kept as proposedImportance. v5 output only.
     """
     output = result.get("output") or {}
     kinds = {(p["page"], b["block"]): b["kind"] for p in result["input"]["pages"] for b in p["blocks"]}
@@ -53,10 +59,17 @@ def apply_key_term_rule(result: dict) -> None:
             return
         c["keyTerm"] = any(kinds.get((s["page"], s["block"])) == "margin_keyword_box" for s in c["sources"])
         c["proposedImportance"] = {"tier": c["tier"], "weight": c["salience"]}
-        if c["keyTerm"]:
-            c["importance"] = {"tier": "core", "weight": KEY_TERM_WEIGHT_FLOOR + round(c["salience"] / 10)}
-        else:
-            c["importance"] = dict(c["proposedImportance"])
+        weight = min(100, round(c["salience"] * KEY_TERM_BOOST)) if c["keyTerm"] else c["salience"]
+        c["importance"] = {"tier": tier_for(weight), "weight": weight}
+
+
+if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--reapply":
+    # Re-apply the key-term rule to a saved result without calling the model again.
+    saved = pathlib.Path(sys.argv[2])
+    data = json.loads(saved.read_text(encoding="utf-8"))
+    apply_key_term_rule(data)
+    saved.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    sys.exit(0)
 
 
 def main() -> None:
