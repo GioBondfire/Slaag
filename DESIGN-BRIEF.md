@@ -86,12 +86,26 @@ Full-bleed brand colour with a soft radial glow; a tilted phone showing the real
 ## Component Style
 | | Child register | Parent register |
 |---|---|---|
-| **Corner radius** | 16px cards; **pill** buttons and answer choices | 12px cards; 10px buttons |
+| **Corner radius** | 24px cards (16px before 2026-12-14); **pill** buttons and answer choices | 12px cards; 10px buttons |
 | **Elevation** | **Tactile:** primary buttons and answer choices have a solid darker bottom edge (2–4px) that compresses on press | **Subtle:** soft warm-tinted shadows on overlays (modals, menus) only; cards flat with borders |
 | **Density** | Spacious; tap targets ≥ 56px; one focus per screen | Balanced; targets ≥ 44px; summary first, details one tap away |
 | **Borders** | Mostly borderless; shape from colour fills | Light 1px warm-grey |
 
+_Exact component values (heights, paddings, states, focus, toast and so on) are in `components` in `packages/brands/slaag.json`, accepted from the kitchen sink on 2026-12-14. Each says where it came from (`$origin`: brand, existing screens or proposed). See **Kitchen sink** below._
+
 **Overall:** soft and tactile for the child, calm and structured for the parent — same shapes, colours and type. Pressable buttons stay distinct from Duolingo through colour, typeface and restrained bounce.
+
+## Kitchen sink and the design-change flow
+The kitchen sink exists three times, and all three show the same 12 sections:
+- **Canvas** (the design): page "Kitchen sink UI" on https://claude.ai/artifact/WaWrEGrcdCzBe9NqiDhK9G#page-ce0872714a29. Each specimen is marked **Brand**, **From screens** or **Proposed**.
+- **Web**: `pnpm --filter @slaag/ui kitchen-sink` (port 3100), built from `@slaag/ui`.
+- **Android**: the `@Preview` functions in `android/designsystem/.../gallery/KitchenSinkGallery.kt`.
+
+A design change always goes **canvas → `slaag.json` → components → screenshots**, never straight into a screen:
+1. Change the specimen on the canvas, and get it approved.
+2. Change the value in `packages/brands/slaag.json`, then run `pnpm brands:build`. This regenerates the CSS, the Mantine theme and the Compose `BrandTokens`, and `pnpm check` fails if you forget. Republish `project/slaag-tokens.css` on the canvas from `packages/brands/dist/slaag.css`.
+3. Change the component in `packages/ui` and in `android/designsystem`, and its kitchen-sink entry.
+4. Compare the web and Android kitchen sinks with the canvas side by side, and attach screenshots to the PR.
 
 ## Animation
 - **Level:** Child — **expressive at key moments only**. Parent — **subtle**.
@@ -130,6 +144,7 @@ Full-bleed brand colour with a soft radial glow; a tilted phone showing the real
 | App icon (2026-12-02) | Lime tile, navy tick, teal dot; teal tile as alternative | Agency supplied no icon; navy on lime has the strongest contrast and is the most distinctive on a home screen |
 | Credits name (2026-12-02) | **Vonkies** ("sparks"; singular *vonkie*) with a lightning-bolt icon in orange | Product owner's choice; replaces "krediete" / "neute" |
 | Mascot art (2026-12-01, final 2026-12-02) | Agency Snippie SVGs: coat in brand orange `#E9612B`, cream belly, dark aubergine eyes and nose `#33272F`, pink cheeks, big S-tail, white keyline round the head; **holds a naartjie** (replaces the acorn rule). Poses: surprised, happy, content | Final vector art from the agency; supersedes the rust-coat/eye-ring/ear-tuft concept |
+| Kitchen sink (2026-12-14) | The canvas page "Kitchen sink UI" (https://claude.ai/artifact/WaWrEGrcdCzBe9NqiDhK9G#page-ce0872714a29) is the approved component reference, accepted as is: its values are in `components` in `slaag.json`, child cards are 24px, Nunito 900 is allowed for badges and titles, and Snippie (content pose) may appear in empty states in both apps | One picture of every component that the web (`@slaag/ui`) and Android (`:designsystem`) builds copy, so screens stay consistent |
 | Direction check | Approved on a phone-sized prototype (question + feedback states, partial, celebration, parent readiness, tokens) — 2026-11-17 | Green/tangerine, Nunito and the feedback model hold up on real screens. Prototype: https://claude.ai/artifact/WaWrEGrcdCzBe9NqiDhK9G |
 
 ## Ruled Out

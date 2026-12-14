@@ -1,0 +1,21 @@
+# Slaag rules on top of detekt's defaults. Brand values (colours, dp, sp) must come from
+# za.co.slaag.designsystem.brand.BrandTokens, which packages/brands/build-compose.mjs generates.
+slaag:
+  active: true
+  RawBrandValue:
+    active: true
+    excludes: ['**/brand/BrandTokens.kt']
+
+# Compose functions are PascalCase and take many parameters with defaults.
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+complexity:
+  LongParameterList:
+    ignoreDefaultParameters: true
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreAnnotated: ['Preview']

@@ -1,0 +1,80 @@
+/* Values come from the generated brand variables (packages/brands/dist/<brand>.css): never type a colour or size here. */
+.root {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  font-family: var(--font-text);
+  text-decoration: none;
+  cursor: pointer;
+  border: 0 solid var(--_border, transparent);
+  background: var(--_fill);
+  color: var(--_on);
+  transition: background-color 150ms ease-out, transform 100ms ease-out, box-shadow 100ms ease-out;
+}
+.root:hover { background: var(--_fill-hover); }
+.root:focus-visible { outline: none; box-shadow: var(--_edge-shadow, 0 0 0 0 transparent), 0 0 0 var(--_ring-offset) var(--color-background-page), 0 0 0 calc(var(--_ring-offset) + var(--_ring-width)) var(--color-border-focus); }
+.root:disabled, .root[data-disabled] { cursor: not-allowed; background: var(--_disabled-fill); color: var(--_disabled-on); box-shadow: none; transform: none; }
+.root[data-register]:disabled, .root[data-register][data-disabled] { box-shadow: none; transform: none; }
+.root[data-loading] { cursor: progress; }
+.spinner { animation: spin 800ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Child register: pill, tactile bottom edge, press sinks by edge − edgePressed. */
+.root[data-register="child"] {
+  height: var(--_height);
+  padding: 0 var(--_padding-x);
+  gap: var(--button-child-gap);
+  border-radius: var(--button-child-radius);
+  font-size: var(--button-child-font-size);
+  font-weight: var(--button-child-font-weight);
+  --_ring-width: var(--child-focus-ring-width);
+  --_ring-offset: var(--child-focus-ring-offset);
+  --_disabled-fill: var(--button-child-disabled-fill);
+  --_disabled-on: var(--button-child-disabled-on);
+  --_edge-shadow: 0 var(--button-child-edge) 0 var(--_edge, transparent);
+  box-shadow: var(--_edge-shadow);
+}
+.root[data-register="child"]:active:not(:disabled) {
+  background: var(--_fill-pressed);
+  transform: translateY(calc(var(--button-child-edge) - var(--button-child-edge-pressed)));
+  box-shadow: 0 var(--button-child-edge-pressed) 0 var(--_edge, transparent);
+}
+.root[data-register="child"][data-size="lg"] { --_height: var(--button-child-height-lg); --_padding-x: var(--button-child-padding-x-lg); }
+.root[data-register="child"][data-size="md"] { --_height: var(--button-child-height-md); --_padding-x: var(--button-child-padding-x-md); }
+.root[data-register="child"][data-icon-only] { width: var(--button-child-icon-size); height: var(--button-child-icon-size); padding: 0; }
+.root[data-register="child"][data-variant="primary"]   { --_fill: var(--button-child-variant-primary-fill); --_fill-hover: var(--button-child-variant-primary-fill-hover); --_fill-pressed: var(--button-child-variant-primary-fill-pressed); --_on: var(--button-child-variant-primary-on); --_edge: var(--button-child-variant-primary-edge); }
+.root[data-register="child"][data-variant="signature"] { --_fill: var(--button-child-variant-signature-fill); --_fill-hover: var(--button-child-variant-signature-fill-hover); --_fill-pressed: var(--button-child-variant-signature-fill-pressed); --_on: var(--button-child-variant-signature-on); --_edge: var(--button-child-variant-signature-edge); }
+.root[data-register="child"][data-variant="secondary"] { --_fill: var(--button-child-variant-secondary-fill); --_fill-hover: var(--button-child-variant-secondary-fill-hover); --_fill-pressed: var(--button-child-variant-secondary-fill-pressed); --_on: var(--button-child-variant-secondary-on); --_edge: var(--button-child-variant-secondary-edge); --_border: var(--button-child-variant-secondary-border); border-width: var(--button-child-border-width); }
+.root[data-register="child"][data-variant="spark"]     { --_fill: var(--button-child-variant-spark-fill); --_fill-hover: var(--button-child-variant-spark-fill-hover); --_fill-pressed: var(--button-child-variant-spark-fill-pressed); --_on: var(--button-child-variant-spark-on); --_edge: var(--button-child-variant-spark-edge); }
+.root[data-register="child"][data-variant="ghost"]     { --_fill: var(--button-child-variant-ghost-fill); --_fill-hover: var(--button-child-variant-ghost-fill-hover); --_fill-pressed: var(--button-child-variant-ghost-fill-pressed); --_on: var(--button-child-variant-ghost-on); }
+
+/* Parent register: flat, 10 px radius, no edge. */
+.root[data-register="parent"] {
+  height: var(--_height);
+  padding: 0 var(--_padding-x);
+  gap: var(--button-parent-gap);
+  border-radius: var(--button-parent-radius);
+  font-size: var(--_font-size);
+  font-weight: var(--_font-weight);
+  --_ring-width: var(--parent-focus-ring-width);
+  --_ring-offset: var(--parent-focus-ring-offset);
+  --_disabled-fill: var(--button-parent-disabled-fill);
+  --_disabled-on: var(--button-parent-disabled-on);
+}
+.root[data-register="parent"]:active:not(:disabled) { background: var(--_fill-hover); }
+.root[data-register="parent"][data-size="lg"] { --_height: var(--button-parent-height-lg); --_padding-x: var(--button-parent-padding-x-lg); --_font-size: var(--button-parent-font-size-lg); --_font-weight: var(--button-parent-font-weight-lg); }
+.root[data-register="parent"][data-size="md"] { --_height: var(--button-parent-height-md); --_padding-x: var(--button-parent-padding-x-md); --_font-size: var(--button-parent-font-size-md); --_font-weight: var(--button-parent-font-weight-md); }
+.root[data-register="parent"][data-icon-only] { width: var(--button-parent-icon-size); height: var(--button-parent-icon-size); padding: 0; }
+.root[data-register="parent"][data-variant="primary"]   { --_fill: var(--button-parent-variant-primary-fill); --_fill-hover: var(--button-parent-variant-primary-fill-hover); --_on: var(--button-parent-variant-primary-on); }
+.root[data-register="parent"][data-variant="secondary"] { --_fill: var(--button-parent-variant-secondary-fill); --_fill-hover: var(--button-parent-variant-secondary-fill-hover); --_on: var(--button-parent-variant-secondary-on); --_border: var(--button-parent-variant-secondary-border); border-width: var(--button-parent-border-width); }
+.root[data-register="parent"][data-variant="tonal"]     { --_fill: var(--button-parent-variant-tonal-fill); --_fill-hover: var(--button-parent-variant-tonal-fill-hover); --_on: var(--button-parent-variant-tonal-on); }
+.root[data-register="parent"][data-variant="tertiary"]  { --_fill: var(--button-parent-variant-tertiary-fill); --_fill-hover: var(--button-parent-variant-tertiary-fill-hover); --_on: var(--button-parent-variant-tertiary-on); }
+.root[data-register="parent"][data-variant="danger"]    { --_fill: var(--button-parent-variant-danger-fill); --_fill-hover: var(--button-parent-variant-danger-fill-hover); --_on: var(--button-parent-variant-danger-on); }
+.root[data-register="parent"][data-variant="signature"] { --_fill: var(--button-parent-variant-signature-fill); --_fill-hover: var(--button-parent-variant-signature-fill-hover); --_on: var(--button-parent-variant-signature-on); }
+
+@media (prefers-reduced-motion: reduce) {
+  .root { transition: none; }
+  .root[data-register="child"]:active:not(:disabled) { transform: none; }
+  .spinner { animation: none; }
+}

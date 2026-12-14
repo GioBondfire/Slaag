@@ -1,0 +1,16 @@
+.root {
+  display: inline-flex; align-items: center; box-sizing: border-box;
+  gap: var(--toast-gap);
+  padding: var(--toast-padding-y) var(--space-3) var(--toast-padding-y) var(--toast-padding-x);
+  border-radius: var(--toast-radius);
+  background: var(--toast-surface); color: var(--toast-text);
+  box-shadow: var(--toast-shadow);
+  font-family: var(--font-text); font-size: var(--parent-type-body-size);
+}
+.icon { display: flex; color: var(--toast-icon); }
+.action {
+  min-height: var(--parent-tap-target); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--toast-action);
+  font-family: inherit; font-size: var(--parent-type-button-size); font-weight: var(--button-parent-font-weight-lg); cursor: pointer;
+}
+.action:focus-visible { outline: var(--parent-focus-ring-width) solid var(--toast-action); outline-offset: var(--parent-focus-ring-offset); }

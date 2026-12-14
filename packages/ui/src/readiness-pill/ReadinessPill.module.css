@@ -1,0 +1,16 @@
+.root {
+  display: inline-flex; align-items: center; box-sizing: border-box;
+  gap: var(--space-2);
+  padding: var(--readiness-pill-padding-y) var(--readiness-pill-padding-x);
+  border-radius: var(--readiness-pill-radius);
+  background: var(--_surface); color: var(--_text);
+  border: var(--parent-border-width) solid var(--_border, transparent);
+  font-family: var(--font-text); font-size: var(--readiness-pill-font-size); font-weight: var(--readiness-pill-font-weight);
+  white-space: nowrap;
+}
+.dot { flex-shrink: 0; width: var(--readiness-pill-dot-size); height: var(--readiness-pill-dot-size); border-radius: var(--radius-pill); background: var(--_dot); }
+.root[data-compact] { padding: var(--readiness-pill-compact-padding-y) var(--readiness-pill-compact-padding-x); font-size: var(--readiness-pill-compact-font-size); gap: var(--space-1); }
+.root[data-compact] .dot { width: var(--readiness-pill-compact-dot-size); height: var(--readiness-pill-compact-dot-size); }
+.root[data-status="onTrack"]        { --_surface: var(--readiness-pill-state-on-track-surface); --_text: var(--readiness-pill-state-on-track-text); --_dot: var(--readiness-pill-state-on-track-dot); }
+.root[data-status="needsAttention"] { --_surface: var(--readiness-pill-state-needs-attention-surface); --_text: var(--readiness-pill-state-needs-attention-text); --_dot: var(--readiness-pill-state-needs-attention-dot); }
+.root[data-status="notStarted"]     { --_surface: var(--readiness-pill-state-not-started-surface); --_text: var(--readiness-pill-state-not-started-text); --_dot: var(--readiness-pill-state-not-started-dot); --_border: var(--readiness-pill-state-not-started-border); }

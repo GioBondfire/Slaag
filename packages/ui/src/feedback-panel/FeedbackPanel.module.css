@@ -1,0 +1,21 @@
+.root {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--feedback-panel-gap) calc(var(--feedback-panel-gap) * 1.5);
+  padding: var(--feedback-panel-padding-y) var(--feedback-panel-padding-x);
+  border-radius: var(--feedback-panel-radius);
+  background: var(--_surface);
+  font-family: var(--font-text);
+}
+.badge {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  width: var(--feedback-panel-badge-size); height: var(--feedback-panel-badge-size); border-radius: var(--radius-pill);
+  background: var(--_badge-fill); color: var(--_badge-icon); border: var(--answer-choice-border-width) solid var(--_badge-border, transparent);
+}
+.text { flex: 1 1 26rem; display: flex; flex-direction: column; gap: var(--space-1); }
+.titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.title { margin: 0; font-size: var(--feedback-panel-title-size); font-weight: var(--feedback-panel-title-weight); color: var(--_title); }
+.body { margin: 0; font-size: var(--feedback-panel-body-size); color: var(--_body); }
+.reward { padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--color-reward-credits-fill); color: var(--color-reward-credits-on); font-weight: var(--credits-counter-font-weight); }
+.root[data-kind="correct"] { --_surface: var(--feedback-panel-kind-correct-surface); --_badge-fill: var(--feedback-panel-kind-correct-badge-fill); --_badge-icon: var(--feedback-panel-kind-correct-badge-icon); --_title: var(--feedback-panel-kind-correct-title); --_body: var(--feedback-panel-kind-correct-body); }
+.root[data-kind="partial"] { --_surface: var(--feedback-panel-kind-partial-surface); --_badge-fill: var(--feedback-panel-kind-partial-badge-fill); --_badge-icon: var(--feedback-panel-kind-partial-badge-icon); --_title: var(--feedback-panel-kind-partial-title); --_body: var(--feedback-panel-kind-partial-body); }
+.root[data-kind="notYet"]  { --_surface: var(--feedback-panel-kind-not-yet-surface); --_badge-fill: var(--feedback-panel-kind-not-yet-badge-fill); --_badge-border: var(--feedback-panel-kind-not-yet-badge-border); --_badge-icon: var(--feedback-panel-kind-not-yet-badge-icon); --_title: var(--feedback-panel-kind-not-yet-title); --_body: var(--feedback-panel-kind-not-yet-body); }

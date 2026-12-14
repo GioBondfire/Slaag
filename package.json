@@ -12,13 +12,19 @@
     "test:watch": "vitest",
     "test:db": "vitest run --config vitest.db.config.ts",
     "lint:deps": "depcruise packages apps --config .dependency-cruiser.cjs",
-    "check": "pnpm typecheck && pnpm lint:deps && pnpm test"
+    "check": "pnpm typecheck && pnpm lint:deps && pnpm lint:ui && pnpm check:contrast && pnpm test",
+    "brands:build": "pnpm --filter @slaag/brands build",
+    "check:contrast": "node packages/brands/check-contrast.mjs",
+    "lint:ui": "eslint && stylelint \"apps/web/**/*.css\" \"packages/ui/**/*.css\" --allow-empty-input"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
     "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "stylelint": "^18.2.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"
   }
 }
