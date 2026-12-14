@@ -37,5 +37,7 @@ const Route = z.object({ provider: z.string().min(1), model: z.string().min(1), 
 export const SetAiRouteInput = z.object({ kind: AiTaskKind, route: Route });
 export const SetShadowRouteInput = z.object({ kind: AiTaskKind, shadow: z.object({ route: Route, sampleRate: z.number().min(0).max(1) }).nullable() });
 export const RoutePerformanceInput = z.object({ kind: AiTaskKind.optional() });
+export const AiProviderHoldsInput = z.object({});
+export const ResumeAiProviderInput = z.object({ provider: z.string().min(1) });
 export const BrandContentInput = z.object({ brandId: Id });
 export const RebuildLiveCatalogueInput = z.object({ sourceDocumentIds: z.array(Id) });

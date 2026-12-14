@@ -234,7 +234,7 @@ describe("OpenRouterContentAI, batch", () => {
 
   it("keeps jobs waiting and pauses sending when OpenRouter cannot take the batch now", async () => {
     const server = batchServer();
-    server.submitStatus = 402;
+    server.submitStatus = 429;
     const { ai, sent, advance, store } = adapter(server.reply, opts);
     for (const id of ["a", "b", "c"]) await ai.submit(job({ taskId: id, mode: "batch" }));
     await ai.collect(10);
@@ -274,6 +274,71 @@ describe("OpenRouterContentAI, batch", () => {
     const { ai, sent } = adapter(batchServer().reply, { batch: { enabled: false } });
     await ai.submit(job({ mode: "batch" }));
     expect(sent.map((r) => r.path)).toEqual(["/chat/completions"]);
+  });
+});
+
+describe("OpenRouterContentAI, hold when credit runs out", () => {
+  const opts = { batch: { minRequests: 2, maxWaitMs: 120_000, pollEveryMs: 60_000 } };
+
+  it("holds instead of failing on 402, queues new work, and sends it all on resume", async () => {
+    let credit = false;
+    const server = batchServer();
+    const { ai, sent, logs } = adapter((req) => (credit ? server.reply(req) : { status: 402, json: { error: { code: 402, message: "Insufficient credits" } } }), opts);
+    await ai.submit(job({ taskId: "a" }));
+    expect(await ai.collect(10)).toEqual([]); // not failed: held
+    expect(await ai.hold()).toMatchObject({ provider: "openrouter", reason: "out_of_credit", message: "openrouter 402: Insufficient credits", waitingTasks: 1 });
+    expect(logs.join()).toContain("holding all work");
+
+    await ai.submit(job({ taskId: "b" }));
+    await ai.submit(job({ taskId: "c", mode: "batch" }));
+    await ai.submit(job({ taskId: "d", mode: "batch" }));
+    const callsWhileHeld = sent.length;
+    await ai.collect(10);
+    expect(sent.length).toBe(callsWhileHeld); // nothing sent while held
+    expect((await ai.hold())?.waitingTasks).toBe(4);
+
+    credit = true;
+    await ai.resume();
+    expect(await ai.hold()).toBeNull();
+    await ai.collect(10);
+    await ai.drain();
+    expect(sent.slice(callsWhileHeld).filter((r) => r.method === "POST").map((r) => r.path).sort()).toEqual(["/batches", "/chat/completions", "/chat/completions"]);
+    expect((await ai.collect(10)).map((r) => [r.taskId, r.outcome.status])).toEqual([
+      ["a", "done"],
+      ["b", "done"],
+    ]);
+  });
+
+  it("holds when a batch submit is refused for credit, and sends the batch on resume", async () => {
+    const server = batchServer();
+    server.submitStatus = 402;
+    const { ai, sent, store } = adapter(server.reply, opts);
+    await ai.submit(job({ taskId: "a", mode: "batch" }));
+    await ai.submit(job({ taskId: "b", mode: "batch" }));
+    await ai.collect(10);
+    expect((await ai.hold())?.reason).toBe("out_of_credit");
+    expect(store.row("a")?.batchId).toBeNull();
+    server.submitStatus = 202;
+    await ai.collect(10);
+    expect(sent.filter((r) => r.path === "/batches")).toHaveLength(1); // still held
+    await ai.resume();
+    await ai.collect(10);
+    expect(store.row("a")?.batchId).toBe("batch-1");
+  });
+
+  it("holds when the key is refused", async () => {
+    const { ai } = adapter(() => ({ status: 401, json: { error: { code: 401, message: "No auth credentials found" } } }));
+    await ai.submit(job());
+    expect((await ai.hold())?.reason).toBe("key_refused");
+  });
+
+  it("reports holds through the routing adapter and resumes by provider name", async () => {
+    const { ai } = adapter(() => ({ status: 402, json: { error: { code: 402, message: "Insufficient credits" } } }));
+    const routing = new RoutingContentAI({ routeFor: async () => route, shadowFor: async () => undefined }, [ai], new Pricing({}), new SequenceRandom([0.5]));
+    await routing.submit({ taskId: "x", kind: "model_answer_check", input: { items: [] } }, "real_time");
+    expect((await routing.holds()).map((h) => h.provider)).toEqual(["openrouter"]);
+    await routing.resume("openrouter");
+    expect(await routing.holds()).toEqual([]);
   });
 });
 

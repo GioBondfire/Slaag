@@ -1,4 +1,8 @@
+import type { AiProviderHold } from "../../../application/ports/content-ai.js";
 import type { ProviderJob, ProviderResult } from "./provider-adapter.js";
+
+/** A stored hold: why a provider stopped taking work, and since when. */
+export type StoredHold = Pick<AiProviderHold, "reason" | "message" | "since">;
 
 /** A job as the store keeps it: everything but the task input, plus the provider request body. */
 export interface StoredJob {
@@ -28,7 +32,8 @@ export interface StaleCutoffs {
  * worker) is not always the one that collects it (worker). Keyed on task ID, so submit is idempotent.
  *
  * A row is in one of these states:
- * - real time, pending: mode real_time, no outcome (a call is in flight);
+ * - real time, in flight: mode real_time, no request body, no outcome (a call is being made);
+ * - real time, queued: mode real_time, a request body, no outcome (held, to be sent on resume);
  * - batch, waiting: mode batch, no batch ID, no outcome (to be sent with the next batch);
  * - batch, reserved: batch ID `reserved:…` (a batch submit is in progress);
  * - batch, in a batch: the provider's batch ID, no outcome;
@@ -58,6 +63,19 @@ export interface ProviderResultStore {
   convertToRealTime(marker: string, at: Date): Promise<void>;
   /** Provider batches with unfinished jobs, with those jobs' task IDs. */
   openBatches(provider: string): Promise<{ batchId: string; taskIds: string[] }[]>;
+
+  /** Puts a real-time job back in the queue with its request body (held: not sent, not expired). */
+  requeue(taskId: string, request: unknown, at: Date): Promise<void>;
+  /** Takes up to `limit` queued real-time jobs to send now (atomically; they become in flight at `at`). */
+  takeQueued(provider: string, limit: number, at: Date): Promise<StoredJob[]>;
+  /** Unfinished jobs not yet sent (queued real time and waiting batch jobs). */
+  countUnsent(provider: string): Promise<number>;
+
+  /** The provider's hold, shared by every process. */
+  getHold(provider: string): Promise<StoredHold | null>;
+  /** Holds the provider (keeps the first hold's time if already held). */
+  setHold(provider: string, hold: StoredHold): Promise<void>;
+  clearHold(provider: string): Promise<void>;
 }
 
 export const LOST_IN_FLIGHT = "provider_call_lost_in_flight";
@@ -70,6 +88,7 @@ type Row = StoredJob & { provider: string; batchId: string | null; batchedAt: Da
 /** In-process store, for tests and single-process tools. */
 export class InMemoryProviderResultStore implements ProviderResultStore {
   private rows = new Map<string, Row>();
+  private holds = new Map<string, StoredHold>();
 
   /** Test access to a row's state. */
   row(taskId: string): Readonly<Row> | undefined {
@@ -102,7 +121,7 @@ export class InMemoryProviderResultStore implements ProviderResultStore {
       if (r.provider !== provider || r.outcome !== null) continue;
       const stale =
         r.mode === "real_time"
-          ? r.claimedAt < c.realTimeBefore
+          ? r.request === null && r.claimedAt < c.realTimeBefore
           : r.batchId?.startsWith(RESERVED_PREFIX)
             ? (r.batchedAt ?? r.claimedAt) < c.reservedBefore
             : r.batchId !== null && (r.batchedAt ?? r.claimedAt) < c.batchedBefore;
@@ -172,5 +191,38 @@ export class InMemoryProviderResultStore implements ProviderResultStore {
       by.set(r.batchId, [...(by.get(r.batchId) ?? []), r.taskId]);
     }
     return [...by].map(([batchId, taskIds]) => ({ batchId, taskIds }));
+  }
+
+  async requeue(taskId: string, request: unknown, at: Date): Promise<void> {
+    const r = this.rows.get(taskId);
+    if (r && r.outcome === null) {
+      r.request = request;
+      r.mode = "real_time";
+      r.claimedAt = at;
+    }
+  }
+  async takeQueued(provider: string, limit: number, at: Date): Promise<StoredJob[]> {
+    const picked = [...this.rows.values()]
+      .filter((r) => r.provider === provider && r.mode === "real_time" && r.request !== null && r.outcome === null)
+      .sort((a, b) => a.claimedAt.getTime() - b.claimedAt.getTime())
+      .slice(0, limit);
+    const out = picked.map(({ taskId, kind, route, mode, request }) => ({ taskId, kind, route, mode, request, claimedAt: at }));
+    for (const r of picked) {
+      r.request = null;
+      r.claimedAt = at;
+    }
+    return out;
+  }
+  async countUnsent(provider: string): Promise<number> {
+    return [...this.rows.values()].filter((r) => r.provider === provider && r.outcome === null && r.request !== null).length;
+  }
+  async getHold(provider: string): Promise<StoredHold | null> {
+    return this.holds.get(provider) ?? null;
+  }
+  async setHold(provider: string, hold: StoredHold): Promise<void> {
+    if (!this.holds.has(provider)) this.holds.set(provider, hold);
+  }
+  async clearHold(provider: string): Promise<void> {
+    this.holds.delete(provider);
   }
 }

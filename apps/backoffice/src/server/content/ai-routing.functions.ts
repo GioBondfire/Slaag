@@ -1,4 +1,4 @@
-import { RoutePerformanceInput, RebuildLiveCatalogueInput, SetAiRouteInput, SetShadowRouteInput } from "@slaag/contracts/content";
+import { AiProviderHoldsInput, RebuildLiveCatalogueInput, ResumeAiProviderInput, RoutePerformanceInput, SetAiRouteInput, SetShadowRouteInput } from "@slaag/contracts/content";
 import { createServerFn } from "@tanstack/react-start";
 import { getDeps } from "../composition.js";
 import { call } from "../errors.js";
@@ -26,3 +26,13 @@ export const rebuildLiveCatalogueFn = createServerFn({ method: "POST" })
   .middleware([staffAuth])
   .validator(RebuildLiveCatalogueInput)
   .handler(async ({ data, context }) => call(() => getDeps().content.rebuildLiveCatalogue({ ...data, actor: context.actor })));
+
+export const aiProviderHoldsFn = createServerFn({ method: "GET" })
+  .middleware([staffAuth])
+  .validator(AiProviderHoldsInput)
+  .handler(async ({ data, context }) => call(() => getDeps().content.queries.aiProviderHolds({ ...data, actor: context.actor })));
+
+export const resumeAiProviderFn = createServerFn({ method: "POST" })
+  .middleware([staffAuth])
+  .validator(ResumeAiProviderInput)
+  .handler(async ({ data, context }) => call(() => getDeps().content.resumeAiProvider({ ...data, actor: context.actor })));

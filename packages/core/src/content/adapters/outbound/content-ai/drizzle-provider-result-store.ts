@@ -4,9 +4,10 @@ import type { Db } from "../../../../shared/adapters/drizzle/types.js";
 import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
 import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 import type { ProviderJob, ProviderResult } from "./provider-adapter.js";
-import { LOST_IN_FLIGHT, type ProviderResultStore, RESERVED_PREFIX, type StaleCutoffs, type StoredJob } from "./provider-result-store.js";
+import { LOST_IN_FLIGHT, type ProviderResultStore, RESERVED_PREFIX, type StaleCutoffs, type StoredHold, type StoredJob } from "./provider-result-store.js";
 
 const t = c.aiProviderResults;
+const h = c.aiProviderHolds;
 const unfinished = isNull(t.finishedAt);
 const reserved = like(t.batchId, `${RESERVED_PREFIX}%`);
 
@@ -53,7 +54,7 @@ export class DrizzleProviderResultStore implements ProviderResultStore {
           eq(t.provider, provider),
           unfinished,
           or(
-            and(eq(t.mode, "real_time"), lt(t.claimedAt, cutoffs.realTimeBefore)),
+            and(eq(t.mode, "real_time"), isNull(t.request), lt(t.claimedAt, cutoffs.realTimeBefore)),
             and(eq(t.mode, "batch"), reserved, lt(t.batchedAt, cutoffs.reservedBefore)),
             and(eq(t.mode, "batch"), isNotNull(t.batchId), not(reserved), lt(t.batchedAt, cutoffs.batchedBefore)),
           ),
@@ -115,5 +116,43 @@ export class DrizzleProviderResultStore implements ProviderResultStore {
     const by = new Map<string, string[]>();
     for (const r of rows) if (r.batchId) by.set(r.batchId, [...(by.get(r.batchId) ?? []), r.taskId]);
     return [...by].map(([batchId, taskIds]) => ({ batchId, taskIds }));
+  }
+
+  async requeue(taskId: string, request: unknown, at: Date): Promise<void> {
+    await this.db.update(t).set({ request, mode: "real_time", claimedAt: at }).where(and(eq(t.taskId, taskId), unfinished));
+  }
+
+  async takeQueued(provider: string, limit: number, at: Date): Promise<StoredJob[]> {
+    // Lock, read the bodies, mark in flight: one transaction, rows other processes hold are skipped.
+    return this.db.transaction(async (tx) => {
+      const rows = await tx
+        .select({ taskId: t.taskId, kind: t.kind, route: t.route, mode: t.mode, request: t.request })
+        .from(t)
+        .where(and(eq(t.provider, provider), eq(t.mode, "real_time"), isNotNull(t.request), unfinished))
+        .orderBy(asc(t.claimedAt))
+        .limit(limit)
+        .for("update", { skipLocked: true });
+      if (rows.length === 0) return [];
+      await tx.update(t).set({ request: null, claimedAt: at }).where(inArray(t.taskId, rows.map((r) => r.taskId)));
+      return rows.map((r) => ({ ...r, kind: r.kind as AiTaskKind, route: r.route as AiRoute, mode: r.mode as ProviderJob["mode"], claimedAt: at }));
+    });
+  }
+
+  async countUnsent(provider: string): Promise<number> {
+    const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(t).where(and(eq(t.provider, provider), isNotNull(t.request), unfinished));
+    return r?.n ?? 0;
+  }
+
+  async getHold(provider: string): Promise<StoredHold | null> {
+    const [r] = await this.db.select().from(h).where(eq(h.provider, provider));
+    return r ? { reason: r.reason as StoredHold["reason"], message: r.message, since: r.since } : null;
+  }
+
+  async setHold(provider: string, hold: StoredHold): Promise<void> {
+    await this.db.insert(h).values({ provider, ...hold }).onConflictDoNothing({ target: h.provider });
+  }
+
+  async clearHold(provider: string): Promise<void> {
+    await this.db.delete(h).where(eq(h.provider, provider));
   }
 }

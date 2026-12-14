@@ -163,6 +163,21 @@ export interface CollectedResult {
 }
 
 /**
+ * A provider that has stopped taking work because it cannot be paid for (credit ran out, key
+ * refused). Its tasks are held, not failed: nothing is lost, the pipeline simply waits. Work
+ * goes on only after a person resumes the provider.
+ */
+export interface AiProviderHold {
+  provider: string;
+  reason: "out_of_credit" | "key_refused";
+  /** The provider's own message, for the person deciding to resume. */
+  message: string;
+  since: Date;
+  /** Tasks waiting on this provider (held or queued for a batch). */
+  waitingTasks: number;
+}
+
+/**
  * ContentAI: provider-neutral. `submit` routes each task kind to its configured route and picks
  * batch or real time from urgency; `collect` returns finished results in any order, at least once,
  * until they are acknowledged. Output in a `done` outcome is already validated against the task kind's
@@ -174,4 +189,8 @@ export interface ContentAI {
   acknowledge(taskIds: readonly string[]): Promise<void>;
   /** Estimated cost of running these tasks again (for manual retries, shown before confirming). */
   estimateCost(kind: AiTaskKind, count: number, urgency: Urgency): Promise<MicroUsd>;
+  /** Providers currently holding work (out of credit, key refused). Empty when all is well. */
+  holds(): Promise<AiProviderHold[]>;
+  /** Lifts a provider's hold: its held tasks are sent at the next collect. Unknown or unheld: no-op. */
+  resume(provider: string): Promise<void>;
 }

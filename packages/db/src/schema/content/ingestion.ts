@@ -78,7 +78,7 @@ export const aiProviderResults = content.table("ai_provider_results", {
   kind: text("kind").notNull(),
   route: jsonb("route").notNull(),
   mode: text("mode").notNull(),
-  /** Provider request body of a batch job not yet sent; cleared once sent or finished. */
+  /** Request body of a job not yet sent (a batch job waiting, or a real-time job held); cleared once sent. */
   request: jsonb("request"),
   /** The provider's batch ID, or `reserved:…` while a batch submit is in progress. */
   batchId: text("batch_id"),
@@ -88,3 +88,14 @@ export const aiProviderResults = content.table("ai_provider_results", {
   claimedAt: ts("claimed_at").notNull(),
   finishedAt: ts("finished_at"),
 }, (t) => [index("ai_provider_results_provider_idx").on(t.provider, t.finishedAt), index("ai_provider_results_batch_idx").on(t.provider, t.batchId)]);
+
+/**
+ * AI providers that stopped taking work (credit ran out, key refused). While a row exists, the
+ * provider's jobs are held, not sent; a person resumes it (the row goes) once credit is restored.
+ */
+export const aiProviderHolds = content.table("ai_provider_holds", {
+  provider: text("provider").primaryKey(),
+  reason: text("reason").notNull(),
+  message: text("message").notNull(),
+  since: ts("since").notNull(),
+});

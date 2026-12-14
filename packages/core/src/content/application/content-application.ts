@@ -26,6 +26,7 @@ import { retryFailedStep } from "./use-cases/reading/retry-failed-step.js";
 import { runDueRetries } from "./use-cases/reading/run-due-retries.js";
 import { retryRender } from "./use-cases/intake/retry-render.js";
 import { setAiRoute, setShadowRoute } from "./use-cases/reading/set-ai-route.js";
+import { resumeAiProvider } from "./use-cases/reading/resume-ai-provider.js";
 import { reportProblem, resolveProblemReports } from "./use-cases/review/problem-reports.js";
 import { recordAiReview } from "./use-cases/review/record-ai-review.js";
 import { openReviewBatches, reviewSampledQuestion } from "./use-cases/review/review-batches.js";
@@ -91,6 +92,7 @@ export function createContentApplication(deps: ContentAdapters) {
     retryRender: retryRender(deps),
     setAiRoute: setAiRoute(deps),
     setShadowRoute: setShadowRoute(deps),
+    resumeAiProvider: resumeAiProvider(deps),
     reportProblem: reportProblem(deps),
     resolveProblemReports: resolveProblemReports(deps),
     recordAiReview: recordAiReview(deps),
@@ -148,6 +150,7 @@ export function createContentApplication(deps: ContentAdapters) {
       coverage: queries.coverage(deps),
       spotCheckErrorRates: queries.spotCheckErrorRates(deps),
       routePerformance: queries.routePerformance(deps),
+      aiProviderHolds: queries.aiProviderHolds(deps),
       staffMediaUrl: queries.staffMediaUrl(deps),
       generationRunLog: queries.generationRunLog(deps),
       itemHistory: queries.itemHistory(deps),

@@ -1,5 +1,5 @@
 {
-  "id": "86413fea-403e-4cba-b5a1-855995cc97bd",
+  "id": "a7752fbf-c272-4567-81eb-31d2e6f24ca9",
   "prevId": "c9c7c0b0-41ba-4e2b-8a17-f76756832e4f",
   "version": "7",
   "dialect": "postgresql",
@@ -1502,6 +1502,43 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "content.ai_provider_holds": {
+      "name": "ai_provider_holds",
+      "schema": "content",
+      "columns": {
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "since": {
+          "name": "since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

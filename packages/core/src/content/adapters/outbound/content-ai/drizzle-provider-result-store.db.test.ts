@@ -14,7 +14,10 @@ describe.skipIf(!url)("DrizzleProviderResultStore on PostgreSQL", () => {
   const db = (pool ? drizzle(pool) : undefined) as unknown as Db;
   const store = new DrizzleProviderResultStore(db);
   afterAll(async () => pool?.end());
-  beforeEach(async () => void (await db.execute(sql`delete from content.ai_provider_results where provider = ${P}`)));
+  beforeEach(async () => {
+    await db.execute(sql`delete from content.ai_provider_results where provider = ${P}`);
+    await db.execute(sql`delete from content.ai_provider_holds where provider = ${P}`);
+  });
 
   const job = (id: string, mode: ProviderJob["mode"] = "real_time", model = "m"): ProviderJob => ({
     taskId: `store-test:${id}`,
@@ -81,5 +84,30 @@ describe.skipIf(!url)("DrizzleProviderResultStore on PostgreSQL", () => {
     expect(await store.expireStale(P, { realTimeBefore: new Date(0), reservedBefore: new Date(0), batchedBefore: later(1) }, at)).toBe(1);
     expect(await store.openBatches(P)).toEqual([]);
     expect((await store.finished(P, 100)).map((r) => r.taskId).sort()).toHaveLength(2);
+  });
+
+  it("keeps one hold per provider until cleared", async () => {
+    expect(await store.getHold(P)).toBeNull();
+    await store.setHold(P, { reason: "out_of_credit", message: "402", since: at });
+    await store.setHold(P, { reason: "key_refused", message: "401", since: later(1000) });
+    expect(await store.getHold(P)).toEqual({ reason: "out_of_credit", message: "402", since: at });
+    await store.clearHold(P);
+    expect(await store.getHold(P)).toBeNull();
+  });
+
+  it("queues held real-time jobs without expiring them, and hands each out once", async () => {
+    await store.claim(P, job("q1"), { body: "one" }, at);
+    await store.claim(P, job("q2"), null, at);
+    await store.requeue("store-test:q2", { body: "two" }, later(1));
+    await store.claim(P, job("w", "batch"), { body: "batch" }, at);
+    expect(await store.countUnsent(P)).toBe(3);
+    expect(await store.expireStale(P, { ...never, realTimeBefore: later(60_000) }, at)).toBe(0);
+    const [a, b] = await Promise.all([store.takeQueued(P, 1, later(2)), store.takeQueued(P, 1, later(2))]);
+    const taken = [...(a ?? []), ...(b ?? [])];
+    expect(taken.map((j) => j.request).sort()).toEqual([{ body: "one" }, { body: "two" }]);
+    expect(await store.takeQueued(P, 10, later(3))).toEqual([]);
+    expect(await store.countUnsent(P)).toBe(1); // the batch job
+    // Now in flight: they expire like any real-time call.
+    expect(await store.expireStale(P, { ...never, realTimeBefore: later(60_000) }, at)).toBe(2);
   });
 });

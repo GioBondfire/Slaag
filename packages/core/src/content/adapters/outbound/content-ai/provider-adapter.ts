@@ -1,3 +1,4 @@
+import type { AiProviderHold } from "../../../application/ports/content-ai.js";
 import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
 import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 
@@ -41,4 +42,8 @@ export interface ProviderAdapter {
   collect(limit: number): Promise<ProviderResult[]>;
   /** Unknown task IDs are ignored (acknowledge goes to every provider). */
   acknowledge(taskIds: readonly string[]): Promise<void>;
+  /** The provider's hold, if it has stopped taking work (adapters that never hold omit this). */
+  hold?(): Promise<AiProviderHold | null>;
+  /** Lifts the hold. */
+  resume?(): Promise<void>;
 }

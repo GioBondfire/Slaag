@@ -1,3 +1,10 @@
+CREATE TABLE "content"."ai_provider_holds" (
+	"provider" text PRIMARY KEY NOT NULL,
+	"reason" text NOT NULL,
+	"message" text NOT NULL,
+	"since" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "content"."ai_provider_results" (
 	"task_id" text PRIMARY KEY NOT NULL,
 	"provider" text NOT NULL,

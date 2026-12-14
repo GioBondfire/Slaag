@@ -1,5 +1,5 @@
 import type { MicroUsd } from "../../../../shared/kernel/money.js";
-import type { CollectedResult, ContentAI, ContentAiTask, Submission, TaskInput, TaskOutput, Urgency } from "../../../application/ports/content-ai.js";
+import type { AiProviderHold, CollectedResult, ContentAI, ContentAiTask, Submission, TaskInput, TaskOutput, Urgency } from "../../../application/ports/content-ai.js";
 import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
 import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 
@@ -20,6 +20,8 @@ export class FakeContentAI implements ContentAI {
   private finished = new Map<string, CollectedResult>();
   shadowKinds: AiTaskKind[] = [];
   costPerTask: MicroUsd = 1_000;
+  /** Set to simulate a provider holding work; `resume` clears it. */
+  hold: AiProviderHold | null = null;
 
   constructor(public responders: FakeResponders = {}) {}
 
@@ -65,5 +67,13 @@ export class FakeContentAI implements ContentAI {
 
   async estimateCost(_kind: AiTaskKind, count: number): Promise<MicroUsd> {
     return count * this.costPerTask;
+  }
+
+  async holds(): Promise<AiProviderHold[]> {
+    return this.hold ? [this.hold] : [];
+  }
+
+  async resume(provider: string): Promise<void> {
+    if (this.hold?.provider === provider) this.hold = null;
   }
 }

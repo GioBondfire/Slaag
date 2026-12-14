@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+import type { AiProviderHold } from "../../../../application/ports/content-ai.js";
 import type { AiTaskKind } from "../../../../domain/ai-work/ai-routing-table.js";
 import { extractJson } from "../json-output.js";
 import { loadPrompt } from "../prompts.js";
 import type { ProviderAdapter, ProviderJob, ProviderResult, Usage } from "../provider-adapter.js";
-import { type ProviderResultStore, RESERVED_PREFIX, type StoredJob } from "../provider-result-store.js";
+import { type ProviderResultStore, RESERVED_PREFIX, type StoredHold, type StoredJob } from "../provider-result-store.js";
 
 export const OPENROUTER_PROVIDER = "openrouter";
 
@@ -59,6 +60,19 @@ class CallFailed extends Error {
     super(message);
   }
 }
+/** OpenRouter cannot be paid for (402) or refuses the key (401/403): hold the work, do not fail it. */
+class MustHold extends Error {
+  constructor(readonly hold: Omit<StoredHold, "since">) {
+    super(hold.message);
+  }
+}
+function holdFor(status: number, code: number | string | undefined, message: string): MustHold | null {
+  const s = typeof code === "number" ? code : status;
+  if (s === 402) return new MustHold({ reason: "out_of_credit", message });
+  if (s === 401 || s === 403) return new MustHold({ reason: "key_refused", message });
+  return null;
+}
+
 const failure = (e: unknown): Outcome =>
   e instanceof CallFailed
     ? { status: "failed", transient: e.transient, message: e.message, usage: e.usage }
@@ -75,6 +89,10 @@ const failure = (e: unknown): Outcome =>
  *   few seconds) sends each model's waiting jobs as one OpenRouter batch once enough wait or the
  *   oldest has waited `maxWaitMs`, checks open batches about once a minute, and stores each
  *   result. Jobs with a page image always run real time: the image link is short-lived.
+ * - Hold: when OpenRouter answers 402 (credit ran out) or 401/403 (key refused), the provider is
+ *   held (stored, so every process sees it). Nothing fails: the job that hit it goes back to the
+ *   queue, new jobs are queued, and nothing is sent until a person calls `resume` (after adding
+ *   credit). Open batches are still read: they were paid for when submitted.
  */
 export class OpenRouterContentAI implements ProviderAdapter {
   readonly provider = OPENROUTER_PROVIDER;
@@ -122,11 +140,17 @@ export class OpenRouterContentAI implements ProviderAdapter {
       if (await this.options.store.claim(this.provider, { ...job, mode: "real_time" }, null, this.now())) await this.options.store.finish(job.taskId, failure(e), this.now());
       return;
     }
-    if (job.mode === "batch" && this.batch.enabled && !hasImage) {
+    const asBatch = job.mode === "batch" && this.batch.enabled && !hasImage;
+    if (asBatch) {
       await this.options.store.claim(this.provider, job, body, this.now());
       return;
     }
     const realTime: ProviderJob = { ...job, mode: "real_time" };
+    if (await this.options.store.getHold(this.provider)) {
+      // Held: queue it with its body; it is sent on resume.
+      await this.options.store.claim(this.provider, realTime, body, this.now());
+      return;
+    }
     if (!(await this.options.store.claim(this.provider, realTime, null, this.now()))) return;
     const p = this.runRealTime(job.taskId, body);
     if (this.options.waitForResult) await p;
@@ -139,11 +163,33 @@ export class OpenRouterContentAI implements ProviderAdapter {
       { realTimeBefore: new Date(now - this.lostAfterMs), reservedBefore: new Date(now - 30 * 60_000), batchedBefore: new Date(now - this.batch.giveUpAfterMs) },
       this.now(),
     );
-    if (this.batch.enabled) {
-      await this.guard("sending batches", () => this.sendWaitingBatches());
-      await this.guard("checking batches", () => this.checkOpenBatches());
+    if (!(await this.options.store.getHold(this.provider))) {
+      await this.guard("sending queued jobs", () => this.sendQueued());
+      if (this.batch.enabled) await this.guard("sending batches", () => this.sendWaitingBatches());
     }
+    if (this.batch.enabled) await this.guard("checking batches", () => this.checkOpenBatches());
     return this.options.store.finished(this.provider, limit);
+  }
+
+  async hold(): Promise<AiProviderHold | null> {
+    const h = await this.options.store.getHold(this.provider);
+    return h ? { provider: this.provider, ...h, waitingTasks: await this.options.store.countUnsent(this.provider) } : null;
+  }
+
+  async resume(): Promise<void> {
+    await this.options.store.clearHold(this.provider);
+    this.sendPausedUntil = 0;
+  }
+
+  private async holdProvider(h: MustHold): Promise<void> {
+    await this.options.store.setHold(this.provider, { ...h.hold, since: this.now() });
+    this.log(`openrouter: holding all work (${h.hold.reason}): ${h.hold.message}. Resume once fixed.`);
+  }
+
+  /** Sends real-time jobs that were queued while the provider was held. */
+  private async sendQueued(): Promise<void> {
+    const jobs = await this.options.store.takeQueued(this.provider, this.concurrency * 25, this.now());
+    for (const j of jobs) this.runRealTime(j.taskId, j.request as ChatBody);
   }
 
   async acknowledge(taskIds: readonly string[]): Promise<void> {
@@ -164,6 +210,11 @@ export class OpenRouterContentAI implements ProviderAdapter {
       try {
         outcome = await this.callChat(body);
       } catch (e) {
+        if (e instanceof MustHold) {
+          await this.options.store.requeue(taskId, body, this.now());
+          await this.holdProvider(e);
+          return;
+        }
         outcome = failure(e);
       } finally {
         this.release();
@@ -183,7 +234,8 @@ export class OpenRouterContentAI implements ProviderAdapter {
     }
     const json = (await res.json().catch(() => null)) as ChatCompletion | null;
     if (!res.ok || !json || json.error) {
-      throw new CallFailed(`openrouter ${res.status}: ${json?.error?.message ?? res.statusText}`, isTransient(res.status, json?.error?.code));
+      const message = `openrouter ${res.status}: ${json?.error?.message ?? res.statusText}`;
+      throw holdFor(res.status, json?.error?.code, message) ?? new CallFailed(message, isTransient(res.status, json?.error?.code));
     }
     return completionOutcome(json);
   }
@@ -239,8 +291,13 @@ export class OpenRouterContentAI implements ProviderAdapter {
       this.log(`${message}; ran ${jobs.length} ${model} jobs real time instead`);
       return true;
     }
-    // 402 (balance), 429 (limits), 5xx: wait and send again.
     await this.options.store.releaseReservation(marker);
+    const hold = holdFor(res.status, undefined, message);
+    if (hold) {
+      await this.holdProvider(hold);
+      return false;
+    }
+    // 429 (limits), 5xx: wait a minute and send again.
     this.pause(message);
     return false;
   }
@@ -418,10 +475,10 @@ function resultOutcome(row: BatchResultRow): Outcome {
 }
 
 /**
- * Rate limits, timeouts, provider outages and account problems (key, credit) are transient: they
- * clear without a different input. Other client errors (bad model name, bad request) are not.
+ * Rate limits, timeouts and provider outages are transient: they clear without a different input.
+ * Other client errors (bad model name, bad request) are not. Credit and key problems hold instead.
  */
 function isTransient(status: number, code: number | string | undefined): boolean {
   const s = typeof code === "number" ? code : status;
-  return s === 401 || s === 402 || s === 403 || s === 408 || s === 429 || s >= 500;
+  return s === 408 || s === 429 || s >= 500;
 }

@@ -1,6 +1,6 @@
 import type { MicroUsd } from "../../../../shared/kernel/money.js";
 import type { RandomSource } from "../../../../shared/ports/random.js";
-import type { CollectedResult, ContentAI, ContentAiTask, Submission, Urgency } from "../../../application/ports/content-ai.js";
+import type { AiProviderHold, CollectedResult, ContentAI, ContentAiTask, Submission, Urgency } from "../../../application/ports/content-ai.js";
 import type { AiTaskKind } from "../../../domain/ai-work/ai-routing-table.js";
 import type { AiRoute } from "../../../domain/ai-work/provenance.js";
 import type { Pricing } from "./pricing.js";
@@ -85,6 +85,19 @@ export class RoutingContentAI implements ContentAI {
 
   async acknowledge(taskIds: readonly string[]): Promise<void> {
     for (const p of this.providers.values()) await p.acknowledge(taskIds);
+  }
+
+  async holds(): Promise<AiProviderHold[]> {
+    const out: AiProviderHold[] = [];
+    for (const p of this.providers.values()) {
+      const h = await p.hold?.();
+      if (h) out.push(h);
+    }
+    return out;
+  }
+
+  async resume(provider: string): Promise<void> {
+    await this.providers.get(provider)?.resume?.();
   }
 
   async estimateCost(kind: AiTaskKind, count: number, urgency: Urgency): Promise<MicroUsd> {
