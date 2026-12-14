@@ -41,6 +41,9 @@ importers:
       '@mantine/hooks':
         specifier: ^9.9.0
         version: 9.9.0(react@19.3.1)
+      '@slaag/brands':
+        specifier: workspace:*
+        version: link:../../packages/brands
       '@slaag/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

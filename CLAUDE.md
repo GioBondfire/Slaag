@@ -2,7 +2,7 @@
 
 ## UI
 - **Product UI uses `@slaag/ui` (web) and `:designsystem` (Android) components only.** Check the kitchen sink before adding a component: canvas page "Kitchen sink UI" (https://claude.ai/artifact/WaWrEGrcdCzBe9NqiDhK9G#page-ce0872714a29), `pnpm --filter @slaag/ui kitchen-sink`, or `android/designsystem/.../gallery/KitchenSinkGallery.kt`. If what you need is not there, add it to the design system and its kitchen sink first, not to a screen.
-- `apps/web` imports Mantine only through `@slaag/ui` (dependency-cruiser enforces this). `apps/backoffice` stays on stock Mantine.
+- `apps/web` and `apps/backoffice` import Mantine only through `@slaag/ui` (dependency-cruiser enforces this for `apps/web`; the back office is being moved over). The back office uses the parent register, and previews of learner content use the real child components. A staff-only component the web app lacks (data table, filters, pickers) goes into `@slaag/ui` with a kitchen-sink entry, not into the back office.
 - Never write a colour or pixel value in app code: use CSS variables from `@slaag/brands/slaag.css`, or `BrandTokens` on Android. ESLint, stylelint and detekt reject raw hex, `px`, `Color(0x…)` and `n.dp`/`n.sp`.
 - Brand values live in `packages/brands/slaag.json` (the source of truth). After changing it, run `pnpm brands:build`. Never edit `packages/brands/dist/` or `BrandTokens.kt` by hand.
 - Design changes go canvas → `slaag.json` → components → screenshots (see "Kitchen sink and the design-change flow" in DESIGN-BRIEF.md).
