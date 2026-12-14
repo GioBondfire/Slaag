@@ -36,6 +36,29 @@ def unit_input(paths: list[pathlib.Path]) -> dict:
     return {"language": "Afrikaans", "pages": pages}
 
 
+KEY_TERM_WEIGHT_FLOOR = 90
+
+
+def apply_key_term_rule(result: dict) -> None:
+    """Tag key terms and boost them (PRD AC-C7, AC-C26), in code rather than by the model.
+
+    A candidate is a key term when any of its sources is a glossary (margin keyword) box. Its
+    effective importance becomes core with a weight of 90-100, ordered by the model's salience; the
+    model's own proposal is kept as proposedImportance. Applies to v5 output (with salience) only.
+    """
+    output = result.get("output") or {}
+    kinds = {(p["page"], b["block"]): b["kind"] for p in result["input"]["pages"] for b in p["blocks"]}
+    for c in output.get("candidates", []):
+        if "salience" not in c:
+            return
+        c["keyTerm"] = any(kinds.get((s["page"], s["block"])) == "margin_keyword_box" for s in c["sources"])
+        c["proposedImportance"] = {"tier": c["tier"], "weight": c["salience"]}
+        if c["keyTerm"]:
+            c["importance"] = {"tier": "core", "weight": KEY_TERM_WEIGHT_FLOOR + round(c["salience"] / 10)}
+        else:
+            c["importance"] = dict(c["proposedImportance"])
+
+
 def main() -> None:
     args = sys.argv[1:]
     prompt = profile = None
@@ -83,6 +106,7 @@ def main() -> None:
         "output": parse_json(text),
         "raw": text,
     }
+    apply_key_term_rule(result)
     out = pathlib.Path(out_file)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
