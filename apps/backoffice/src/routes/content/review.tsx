@@ -21,7 +21,7 @@ const QUEUE_LABELS: Record<Kind, string> = {
   questions: "Vrae",
   sampled_questions: "Steekproefvrae",
   problem_reports: "Probleemverslae",
-  spot_checks: "Kolkontroles",
+  spot_checks: "Steekproefkontroles",
 };
 
 const Search = z.object({ kind: z.enum(KINDS).default("candidates") });
