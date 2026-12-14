@@ -9,7 +9,7 @@ const RGB = String.raw`\b(?:rgba?|hsla?)\(`;
 const message = "Use a brand token (a var(--…) CSS variable or a @slaag/ui component) instead of a raw colour or pixel value. See packages/brands/slaag.json.";
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/dist/**", "**/*.gen.ts"] },
+  { ignores: ["**/node_modules/**", "**/dist/**", "**/*.gen.ts", "**/paraglide/**"] },
   {
     files: ["apps/web/**/*.{ts,tsx}", "apps/backoffice/src/**/*.{ts,tsx}", "packages/ui/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],

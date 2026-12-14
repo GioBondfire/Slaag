@@ -1,4 +1,4 @@
-import { SegmentedControl as MantineSegmentedControl } from "@mantine/core";
+import { SegmentedControl as MantineSegmentedControl, VisuallyHidden } from "@mantine/core";
 import classes from "./SegmentedControl.module.css";
 
 export type SegmentedOption<V extends string> = { value: V; label: string };
@@ -9,16 +9,18 @@ export type SegmentedControlProps<V extends string> = {
   value: V;
   onChange: (value: V) => void;
   options: readonly SegmentedOption<V>[];
+  /** Keeps the label for screen readers only, where the context makes it obvious (a language switcher in the header). */
+  labelHidden?: boolean;
 };
 
 /**
  * Switches between views or filters of one list (parent register and back office). Arrow keys move
  * between options. Kitchen sink › 03 Form controls › Parent · choices.
  */
-export function SegmentedControl<V extends string>({ label, value, onChange, options }: SegmentedControlProps<V>) {
+export function SegmentedControl<V extends string>({ label, value, onChange, options, labelHidden = false }: SegmentedControlProps<V>) {
   return (
     <div className={classes.field}>
-      <span className={classes.label}>{label}</span>
+      {labelHidden ? <VisuallyHidden>{label}</VisuallyHidden> : <span className={classes.label}>{label}</span>}
       <MantineSegmentedControl
         aria-label={label}
         value={value}
