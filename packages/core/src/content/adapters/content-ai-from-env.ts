@@ -1,4 +1,6 @@
 import type { Db } from "../../shared/adapters/drizzle/types.js";
+import type { StaffAlert, StaffAlerts } from "../../shared/ports/staff-alerts.js";
+import type { AiProviderHold } from "../application/ports/content-ai.js";
 import { AI_TASK_KINDS, type AiTaskKind } from "../domain/ai-work/ai-routing-table.js";
 import type { AiRoute } from "../domain/ai-work/provenance.js";
 import { AnthropicContentAI } from "./outbound/content-ai/anthropic/anthropic-content-ai.js";
@@ -53,9 +55,11 @@ export const DEFAULT_OPENROUTER_MODELS: Record<AiTaskKind, string> = {
  * - OPENROUTER_BATCH=off: run batch-urgency tasks real time instead of through the Batch API.
  * - OPENROUTER_BATCH_MIN_REQUESTS / OPENROUTER_BATCH_MAX_WAIT_MS: send a model's waiting batch jobs
  *   once this many wait (default 200) or the oldest has waited this long (default 2 minutes).
+ * - BACKOFFICE_URL: put in the hold alert as the link to the pipeline page.
+ * A provider going on hold (credit ran out, key refused) is announced once through `alerts`.
  * The Anthropic adapter stays registered (a stub) so stored routes naming it still resolve.
  */
-export function contentAiFromEnv(env: NodeJS.ProcessEnv, db: Db): { providers: ProviderAdapter[]; pricing: Pricing; fallbackRoutes: Partial<Record<AiTaskKind, AiRoute>> } {
+export function contentAiFromEnv(env: NodeJS.ProcessEnv, db: Db, alerts?: StaffAlerts): { providers: ProviderAdapter[]; pricing: Pricing; fallbackRoutes: Partial<Record<AiTaskKind, AiRoute>> } {
   const providers: ProviderAdapter[] = [new AnthropicContentAI()];
   const fallbackRoutes: Partial<Record<AiTaskKind, AiRoute>> = {};
   const key = env.OPENROUTER_API_KEY;
@@ -67,6 +71,7 @@ export function contentAiFromEnv(env: NodeJS.ProcessEnv, db: Db): { providers: P
         store: new DrizzleProviderResultStore(db),
         concurrency: num(env.OPENROUTER_CONCURRENCY),
         batch: { enabled: env.OPENROUTER_BATCH !== "off", minRequests: num(env.OPENROUTER_BATCH_MIN_REQUESTS), maxWaitMs: num(env.OPENROUTER_BATCH_MAX_WAIT_MS) },
+        onHold: alerts ? (hold) => alerts.send(holdAlert(hold, env.BACKOFFICE_URL)) : undefined,
       }),
     );
     for (const kind of AI_TASK_KINDS) fallbackRoutes[kind] = { provider: OPENROUTER_PROVIDER, model: env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODELS[kind], promptVersion: "v1" };
@@ -74,4 +79,33 @@ export function contentAiFromEnv(env: NodeJS.ProcessEnv, db: Db): { providers: P
     throw new Error("OPENROUTER_MODEL is set but OPENROUTER_API_KEY is not");
   }
   return { providers, pricing: new Pricing({ ...OPENROUTER_PRICES }, DEFAULT_TYPICAL_USAGE), fallbackRoutes };
+}
+
+const REASON: Record<AiProviderHold["reason"], string> = {
+  out_of_credit: "The AI credit has run out",
+  key_refused: "The AI provider refused Slaag's API key",
+};
+
+/**
+ * The staff email for a hold. English: it goes to the people running Slaag, not to learners or
+ * parents, and the back office has no i18n yet.
+ */
+export function holdAlert(hold: AiProviderHold, backofficeUrl?: string): StaffAlert {
+  const page = backofficeUrl ? `${backofficeUrl.replace(/\/$/, "")}/content/pipeline` : "the back office pipeline page (/content/pipeline)";
+  return {
+    subject: `Slaag: AI pipeline stopped (${hold.provider}: ${hold.reason.replaceAll("_", " ")})`,
+    text: [
+      `${REASON[hold.reason]}, so Slaag has stopped sending AI work to ${hold.provider}.`,
+      "",
+      `Since: ${hold.since.toISOString()}`,
+      `Tasks waiting: ${hold.waitingTasks}`,
+      `Provider said: ${hold.message}`,
+      "",
+      "Nothing has failed and nothing is lost: the work waits.",
+      hold.reason === "out_of_credit" ? "Add credit with the provider, then press Resume on" : "Fix the key, then press Resume on",
+      `${page} (system administrator).`,
+      "",
+      "This email is sent once per stop.",
+    ].join("\n"),
+  };
 }

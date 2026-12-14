@@ -39,6 +39,11 @@ export interface OpenRouterOptions {
   batch?: OpenRouterBatchOptions;
   /** Submit returns only once a real-time call has finished (tests, one-off scripts). Default: in the background. */
   waitForResult?: boolean;
+  /**
+   * Called once when this provider goes on hold (by the process that started the hold), e.g. to
+   * email staff. Errors are logged, never thrown.
+   */
+  onHold?: (hold: AiProviderHold) => Promise<void>;
   /** Where batch-level problems are reported (they never fail `collect`). */
   log?: (message: string) => void;
   fetch?: typeof fetch;
@@ -182,8 +187,15 @@ export class OpenRouterContentAI implements ProviderAdapter {
   }
 
   private async holdProvider(h: MustHold): Promise<void> {
-    await this.options.store.setHold(this.provider, { ...h.hold, since: this.now() });
+    const since = this.now();
+    if (!(await this.options.store.setHold(this.provider, { ...h.hold, since }))) return; // already held: already announced
     this.log(`openrouter: holding all work (${h.hold.reason}): ${h.hold.message}. Resume once fixed.`);
+    if (!this.options.onHold) return;
+    try {
+      await this.options.onHold({ provider: this.provider, ...h.hold, since, waitingTasks: await this.options.store.countUnsent(this.provider) });
+    } catch (e) {
+      this.log(`openrouter: hold alert failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   /** Sends real-time jobs that were queued while the provider was held. */

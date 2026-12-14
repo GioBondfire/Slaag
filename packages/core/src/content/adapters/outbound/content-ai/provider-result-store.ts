@@ -73,8 +73,8 @@ export interface ProviderResultStore {
 
   /** The provider's hold, shared by every process. */
   getHold(provider: string): Promise<StoredHold | null>;
-  /** Holds the provider (keeps the first hold's time if already held). */
-  setHold(provider: string, hold: StoredHold): Promise<void>;
+  /** Holds the provider. True when this call started the hold; false if it was already held (first hold kept). */
+  setHold(provider: string, hold: StoredHold): Promise<boolean>;
   clearHold(provider: string): Promise<void>;
 }
 
@@ -219,8 +219,10 @@ export class InMemoryProviderResultStore implements ProviderResultStore {
   async getHold(provider: string): Promise<StoredHold | null> {
     return this.holds.get(provider) ?? null;
   }
-  async setHold(provider: string, hold: StoredHold): Promise<void> {
-    if (!this.holds.has(provider)) this.holds.set(provider, hold);
+  async setHold(provider: string, hold: StoredHold): Promise<boolean> {
+    if (this.holds.has(provider)) return false;
+    this.holds.set(provider, hold);
+    return true;
   }
   async clearHold(provider: string): Promise<void> {
     this.holds.delete(provider);

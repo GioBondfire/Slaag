@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "../../shared/adapters/drizzle/types.js";
 import { AI_TASK_KINDS } from "../domain/ai-work/ai-routing-table.js";
-import { contentAiFromEnv, DEFAULT_OPENROUTER_MODELS, OPENROUTER_PRICES } from "./content-ai-from-env.js";
+import { contentAiFromEnv, DEFAULT_OPENROUTER_MODELS, holdAlert, OPENROUTER_PRICES } from "./content-ai-from-env.js";
 
 const db = {} as Db; // never queried while building
 
@@ -27,5 +27,14 @@ describe("contentAiFromEnv", () => {
 
   it("has a list price for every default model", () => {
     for (const model of Object.values(DEFAULT_OPENROUTER_MODELS)) expect(OPENROUTER_PRICES[`openrouter/${model}`]).toBeDefined();
+  });
+
+  it("writes a hold alert that says what happened and how to resume", () => {
+    const a = holdAlert({ provider: "openrouter", reason: "out_of_credit", message: "openrouter 402: Insufficient credits", since: new Date("2026-12-14T10:00:00Z"), waitingTasks: 7 }, "https://admin.slaag.test/");
+    expect(a.subject).toBe("Slaag: AI pipeline stopped (openrouter: out of credit)");
+    expect(a.text).toContain("Tasks waiting: 7");
+    expect(a.text).toContain("openrouter 402: Insufficient credits");
+    expect(a.text).toContain("https://admin.slaag.test/content/pipeline");
+    expect(a.text).toContain("Add credit");
   });
 });

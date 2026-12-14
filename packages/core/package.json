@@ -16,6 +16,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.1189.0",
     "@slaag/db": "workspace:*",
     "pg": "^8.23.1",
     "pg-boss": "^12.41.0",

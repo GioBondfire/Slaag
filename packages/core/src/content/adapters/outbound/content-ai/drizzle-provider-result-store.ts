@@ -148,8 +148,9 @@ export class DrizzleProviderResultStore implements ProviderResultStore {
     return r ? { reason: r.reason as StoredHold["reason"], message: r.message, since: r.since } : null;
   }
 
-  async setHold(provider: string, hold: StoredHold): Promise<void> {
-    await this.db.insert(h).values({ provider, ...hold }).onConflictDoNothing({ target: h.provider });
+  async setHold(provider: string, hold: StoredHold): Promise<boolean> {
+    const rows = await this.db.insert(h).values({ provider, ...hold }).onConflictDoNothing({ target: h.provider }).returning({ provider: h.provider });
+    return rows.length > 0;
   }
 
   async clearHold(provider: string): Promise<void> {

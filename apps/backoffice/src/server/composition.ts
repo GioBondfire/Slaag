@@ -1,5 +1,5 @@
 import { type ContentApplication, contentAiFromEnv, createContentApplication, postgresContentAdapters } from "@slaag/core/content/server";
-import type { Db } from "@slaag/core/shared/adapters";
+import { type Db, staffAlertsFromEnv } from "@slaag/core/shared/adapters";
 import { drizzle } from "@slaag/db/orm";
 import { Pool } from "pg";
 
@@ -22,7 +22,7 @@ export function getDeps(env: NodeJS.ProcessEnv = process.env): BackofficeDeps {
   deps = {
     content: createContentApplication(
       // AI providers, prices and fallback routes from the environment (OPENROUTER_API_KEY, OPENROUTER_MODEL).
-      postgresContentAdapters({ db, ...contentAiFromEnv(env, db) }),
+      postgresContentAdapters({ db, ...contentAiFromEnv(env, db, staffAlertsFromEnv(env)) }),
     ),
   };
   return deps;

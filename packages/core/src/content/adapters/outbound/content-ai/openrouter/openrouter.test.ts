@@ -326,6 +326,27 @@ describe("OpenRouterContentAI, hold when credit runs out", () => {
     expect(store.row("a")?.batchId).toBe("batch-1");
   });
 
+  it("announces a hold once, with the tasks waiting", async () => {
+    const announced: unknown[] = [];
+    const { ai } = adapter(() => ({ status: 402, json: { error: { code: 402, message: "Insufficient credits" } } }), { onHold: async (h) => void announced.push(h), waitForResult: true });
+    await ai.submit(job({ taskId: "a" }));
+    await ai.resume();
+    await ai.collect(10); // sends "a" again in the background: held again, announced again
+    await ai.drain();
+    await ai.submit(job({ taskId: "b" })); // already held: queued, no call, no announcement
+    expect(announced).toEqual([
+      expect.objectContaining({ provider: "openrouter", reason: "out_of_credit", waitingTasks: 1 }),
+      expect.objectContaining({ reason: "out_of_credit" }),
+    ]);
+  });
+
+  it("logs a failing hold alert and still holds", async () => {
+    const { ai, logs } = adapter(() => ({ status: 402, json: { error: { code: 402, message: "Insufficient credits" } } }), { onHold: async () => Promise.reject(new Error("SES down")) });
+    await ai.submit(job());
+    expect((await ai.hold())?.reason).toBe("out_of_credit");
+    expect(logs.join()).toContain("hold alert failed: SES down");
+  });
+
   it("holds when the key is refused", async () => {
     const { ai } = adapter(() => ({ status: 401, json: { error: { code: 401, message: "No auth credentials found" } } }));
     await ai.submit(job());
