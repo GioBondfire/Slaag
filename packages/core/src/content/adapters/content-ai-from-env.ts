@@ -8,13 +8,14 @@ import { DEFAULT_TYPICAL_USAGE, type PriceTable, Pricing } from "./outbound/cont
 import type { ProviderAdapter } from "./outbound/content-ai/provider-adapter.js";
 
 /**
- * List prices for estimates (actual OpenRouter costs come from what it bills). USD per million
+ * List prices for estimates, and for batch results that report no billed cost. USD per million
  * tokens, from OpenRouter's model list on 2026-12-14; cached input is not listed, so input price.
+ * Batch runs at about half price (OpenRouter Batch API docs: "typically 50%").
  */
 export const OPENROUTER_PRICES: PriceTable = {
-  "openrouter/anthropic/claude-haiku-5.5": { inputPerMTok: 0.1, outputPerMTok: 0.5, cachedInputPerMTok: 0.1, batchDiscount: 1 },
-  "openrouter/anthropic/claude-sonnet-5.5": { inputPerMTok: 2, outputPerMTok: 10, cachedInputPerMTok: 2, batchDiscount: 1 },
-  "openrouter/anthropic/claude-opus-5.5": { inputPerMTok: 4, outputPerMTok: 20, cachedInputPerMTok: 4, batchDiscount: 1 },
+  "openrouter/anthropic/claude-haiku-5.5": { inputPerMTok: 0.1, outputPerMTok: 0.5, cachedInputPerMTok: 0.1, batchDiscount: 0.5 },
+  "openrouter/anthropic/claude-sonnet-5.5": { inputPerMTok: 2, outputPerMTok: 10, cachedInputPerMTok: 2, batchDiscount: 0.5 },
+  "openrouter/anthropic/claude-opus-5.5": { inputPerMTok: 4, outputPerMTok: 20, cachedInputPerMTok: 4, batchDiscount: 0.5 },
 };
 
 const SONNET = "anthropic/claude-sonnet-5.5";
@@ -48,7 +49,10 @@ export const DEFAULT_OPENROUTER_MODELS: Record<AiTaskKind, string> = {
  * - Fallback routes (until the routing table has a route for a kind): DEFAULT_OPENROUTER_MODELS,
  *   or, when OPENROUTER_MODEL is set (e.g. anthropic/claude-haiku-5.5 for cheap testing), that one
  *   model for every kind.
- * - OPENROUTER_CONCURRENCY: calls in flight per process (default 4).
+ * - OPENROUTER_CONCURRENCY: real-time calls in flight per process (default 4).
+ * - OPENROUTER_BATCH=off: run batch-urgency tasks real time instead of through the Batch API.
+ * - OPENROUTER_BATCH_MIN_REQUESTS / OPENROUTER_BATCH_MAX_WAIT_MS: send a model's waiting batch jobs
+ *   once this many wait (default 200) or the oldest has waited this long (default 2 minutes).
  * The Anthropic adapter stays registered (a stub) so stored routes naming it still resolve.
  */
 export function contentAiFromEnv(env: NodeJS.ProcessEnv, db: Db): { providers: ProviderAdapter[]; pricing: Pricing; fallbackRoutes: Partial<Record<AiTaskKind, AiRoute>> } {
@@ -56,7 +60,15 @@ export function contentAiFromEnv(env: NodeJS.ProcessEnv, db: Db): { providers: P
   const fallbackRoutes: Partial<Record<AiTaskKind, AiRoute>> = {};
   const key = env.OPENROUTER_API_KEY;
   if (key) {
-    providers.push(new OpenRouterContentAI({ apiKey: key, store: new DrizzleProviderResultStore(db), concurrency: env.OPENROUTER_CONCURRENCY ? Number(env.OPENROUTER_CONCURRENCY) : undefined }));
+    const num = (v: string | undefined) => (v ? Number(v) : undefined);
+    providers.push(
+      new OpenRouterContentAI({
+        apiKey: key,
+        store: new DrizzleProviderResultStore(db),
+        concurrency: num(env.OPENROUTER_CONCURRENCY),
+        batch: { enabled: env.OPENROUTER_BATCH !== "off", minRequests: num(env.OPENROUTER_BATCH_MIN_REQUESTS), maxWaitMs: num(env.OPENROUTER_BATCH_MAX_WAIT_MS) },
+      }),
+    );
     for (const kind of AI_TASK_KINDS) fallbackRoutes[kind] = { provider: OPENROUTER_PROVIDER, model: env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODELS[kind], promptVersion: "v1" };
   } else if (env.OPENROUTER_MODEL) {
     throw new Error("OPENROUTER_MODEL is set but OPENROUTER_API_KEY is not");

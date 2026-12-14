@@ -1,64 +1,113 @@
 import type { ProviderJob, ProviderResult } from "./provider-adapter.js";
 
+/** A job as the store keeps it: everything but the task input, plus the provider request body. */
+export interface StoredJob {
+  taskId: string;
+  kind: ProviderJob["kind"];
+  route: ProviderJob["route"];
+  mode: ProviderJob["mode"];
+  /** The provider request body, kept while a batch job waits to be sent. Null for real-time jobs. */
+  request: unknown;
+  claimedAt: Date;
+}
+
+/** Cut-offs for `expireStale`: anything claimed, reserved or batched before them is taken as lost. */
+export interface StaleCutoffs {
+  /** Real-time calls still pending (the process making the call died). */
+  realTimeBefore: Date;
+  /** Batch jobs reserved for a batch submit that never recorded its batch ID (crash mid-submit). */
+  reservedBefore: Date;
+  /** Batch jobs in a provider batch that never reported them (past the provider's window). */
+  batchedBefore: Date;
+}
+
 /**
- * Where a real-time provider adapter keeps a task between submit and acknowledge. Durable in
- * production (PostgreSQL), because the process that submits a task (back office or worker) is not
- * always the one that collects it (worker). Rows are keyed on task ID, so submit is idempotent.
+ * Where a provider adapter keeps a task between submit and acknowledge. Provider-neutral: rows
+ * carry a provider name, Slaag's own outcome shape and, for batch jobs, an opaque provider batch
+ * ID. Durable in production (PostgreSQL), because the process that submits a task (back office or
+ * worker) is not always the one that collects it (worker). Keyed on task ID, so submit is idempotent.
+ *
+ * A row is in one of these states:
+ * - real time, pending: mode real_time, no outcome (a call is in flight);
+ * - batch, waiting: mode batch, no batch ID, no outcome (to be sent with the next batch);
+ * - batch, reserved: batch ID `reserved:…` (a batch submit is in progress);
+ * - batch, in a batch: the provider's batch ID, no outcome;
+ * - finished: an outcome, until acknowledged.
  */
 export interface ProviderResultStore {
-  /** Records the job as pending. False when the task ID is already held (do not call the provider again). */
-  claim(provider: string, job: ProviderJob, at: Date): Promise<boolean>;
-  /** Stores the finished outcome of a claimed job. */
+  /** Records the job. False when the task ID is already held (do not send it again). */
+  claim(provider: string, job: ProviderJob, request: unknown, at: Date): Promise<boolean>;
+  /** Stores the outcome of a job that has none yet. */
   finish(taskId: string, outcome: ProviderResult["outcome"], at: Date): Promise<void>;
   /** Finished, unacknowledged results of this provider. */
   finished(provider: string, limit: number): Promise<ProviderResult[]>;
-  /**
-   * Pending jobs claimed before `claimedBefore` are taken as lost (the process calling the provider
-   * died) and finish as transient failures, so Content retries them instead of waiting forever.
-   */
-  expireStale(provider: string, claimedBefore: Date, at: Date): Promise<number>;
+  /** Unfinished jobs past a cut-off finish as transient failures, so Content retries them. */
+  expireStale(provider: string, cutoffs: StaleCutoffs, at: Date): Promise<number>;
   /** Forgets these task IDs (unknown IDs are ignored). */
   acknowledge(provider: string, taskIds: readonly string[]): Promise<void>;
+
+  /** Batch jobs waiting to be sent, per model. */
+  waitingForBatch(provider: string): Promise<{ model: string; count: number; oldestClaimedAt: Date }[]>;
+  /** Reserves up to `limit` waiting jobs of one model under `marker` (atomically; safe across processes). */
+  reserveForBatch(provider: string, model: string, limit: number, marker: string, at: Date): Promise<StoredJob[]>;
+  /** Replaces a reservation marker by the provider's batch ID once the batch is accepted. */
+  assignBatch(marker: string, batchId: string, at: Date): Promise<void>;
+  /** Puts reserved jobs back to waiting (the batch submit failed and can be tried again). */
+  releaseReservation(marker: string): Promise<void>;
+  /** Turns reserved jobs into real-time jobs claimed at `at` (the provider would not take them as a batch). */
+  convertToRealTime(marker: string, at: Date): Promise<void>;
+  /** Provider batches with unfinished jobs, with those jobs' task IDs. */
+  openBatches(provider: string): Promise<{ batchId: string; taskIds: string[] }[]>;
 }
 
 export const LOST_IN_FLIGHT = "provider_call_lost_in_flight";
+export const RESERVED_PREFIX = "reserved:";
 
-type Row = { provider: string; job: ProviderJob; claimedAt: Date; outcome: ProviderResult["outcome"] | null };
+const lost: ProviderResult["outcome"] = { status: "failed", transient: true, message: LOST_IN_FLIGHT, usage: null };
 
-const toResult = (r: Row & { outcome: ProviderResult["outcome"] }): ProviderResult => ({
-  taskId: r.job.taskId,
-  kind: r.job.kind,
-  route: r.job.route,
-  mode: r.job.mode,
-  outcome: r.outcome,
-});
+type Row = StoredJob & { provider: string; batchId: string | null; batchedAt: Date | null; outcome: ProviderResult["outcome"] | null };
 
 /** In-process store, for tests and single-process tools. */
 export class InMemoryProviderResultStore implements ProviderResultStore {
   private rows = new Map<string, Row>();
 
-  async claim(provider: string, job: ProviderJob, at: Date): Promise<boolean> {
+  /** Test access to a row's state. */
+  row(taskId: string): Readonly<Row> | undefined {
+    return this.rows.get(taskId);
+  }
+
+  async claim(provider: string, job: ProviderJob, request: unknown, at: Date): Promise<boolean> {
     if (this.rows.has(job.taskId)) return false;
-    this.rows.set(job.taskId, { provider, job, claimedAt: at, outcome: null });
+    this.rows.set(job.taskId, { provider, taskId: job.taskId, kind: job.kind, route: job.route, mode: job.mode, request, claimedAt: at, batchId: null, batchedAt: null, outcome: null });
     return true;
   }
   async finish(taskId: string, outcome: ProviderResult["outcome"]): Promise<void> {
     const r = this.rows.get(taskId);
-    if (r && r.outcome === null) r.outcome = outcome;
+    if (r && r.outcome === null) {
+      r.outcome = outcome;
+      r.request = null;
+    }
   }
   async finished(provider: string, limit: number): Promise<ProviderResult[]> {
     const out: ProviderResult[] = [];
     for (const r of this.rows.values()) {
       if (out.length >= limit) break;
-      if (r.provider === provider && r.outcome !== null) out.push(toResult(r as Row & { outcome: ProviderResult["outcome"] }));
+      if (r.provider === provider && r.outcome !== null) out.push({ taskId: r.taskId, kind: r.kind, route: r.route, mode: r.mode, outcome: r.outcome });
     }
     return out;
   }
-  async expireStale(provider: string, claimedBefore: Date): Promise<number> {
+  async expireStale(provider: string, c: StaleCutoffs): Promise<number> {
     let n = 0;
     for (const r of this.rows.values()) {
-      if (r.provider === provider && r.outcome === null && r.claimedAt < claimedBefore) {
-        r.outcome = { status: "failed", transient: true, message: LOST_IN_FLIGHT, usage: null };
+      if (r.provider !== provider || r.outcome !== null) continue;
+      const stale =
+        r.mode === "real_time"
+          ? r.claimedAt < c.realTimeBefore
+          : r.batchId?.startsWith(RESERVED_PREFIX)
+            ? (r.batchedAt ?? r.claimedAt) < c.reservedBefore
+            : r.batchId !== null && (r.batchedAt ?? r.claimedAt) < c.batchedBefore;
+      if (stale) {
+        r.outcome = lost;
         n++;
       }
     }
@@ -66,5 +115,62 @@ export class InMemoryProviderResultStore implements ProviderResultStore {
   }
   async acknowledge(provider: string, taskIds: readonly string[]): Promise<void> {
     for (const id of taskIds) if (this.rows.get(id)?.provider === provider) this.rows.delete(id);
+  }
+
+  private waiting(provider: string): Row[] {
+    return [...this.rows.values()].filter((r) => r.provider === provider && r.mode === "batch" && r.batchId === null && r.outcome === null);
+  }
+  async waitingForBatch(provider: string) {
+    const by = new Map<string, { model: string; count: number; oldestClaimedAt: Date }>();
+    for (const r of this.waiting(provider)) {
+      const g = by.get(r.route.model) ?? { model: r.route.model, count: 0, oldestClaimedAt: r.claimedAt };
+      g.count++;
+      if (r.claimedAt < g.oldestClaimedAt) g.oldestClaimedAt = r.claimedAt;
+      by.set(r.route.model, g);
+    }
+    return [...by.values()];
+  }
+  async reserveForBatch(provider: string, model: string, limit: number, marker: string, at: Date): Promise<StoredJob[]> {
+    const picked = this.waiting(provider)
+      .filter((r) => r.route.model === model)
+      .sort((a, b) => a.claimedAt.getTime() - b.claimedAt.getTime())
+      .slice(0, limit);
+    for (const r of picked) {
+      r.batchId = marker;
+      r.batchedAt = at;
+    }
+    return picked.map(({ taskId, kind, route, mode, request, claimedAt }) => ({ taskId, kind, route, mode, request, claimedAt }));
+  }
+  private reserved(marker: string): Row[] {
+    return [...this.rows.values()].filter((r) => r.batchId === marker && r.outcome === null);
+  }
+  async assignBatch(marker: string, batchId: string, at: Date): Promise<void> {
+    for (const r of this.reserved(marker)) {
+      r.batchId = batchId;
+      r.batchedAt = at;
+      r.request = null;
+    }
+  }
+  async releaseReservation(marker: string): Promise<void> {
+    for (const r of this.reserved(marker)) {
+      r.batchId = null;
+      r.batchedAt = null;
+    }
+  }
+  async convertToRealTime(marker: string, at: Date): Promise<void> {
+    for (const r of this.reserved(marker)) {
+      r.batchId = null;
+      r.batchedAt = null;
+      r.mode = "real_time";
+      r.claimedAt = at;
+    }
+  }
+  async openBatches(provider: string) {
+    const by = new Map<string, string[]>();
+    for (const r of this.rows.values()) {
+      if (r.provider !== provider || r.outcome !== null || r.batchId === null || r.batchId.startsWith(RESERVED_PREFIX)) continue;
+      by.set(r.batchId, [...(by.get(r.batchId) ?? []), r.taskId]);
+    }
+    return [...by].map(([batchId, taskIds]) => ({ batchId, taskIds }));
   }
 }

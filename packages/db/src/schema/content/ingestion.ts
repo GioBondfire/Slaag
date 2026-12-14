@@ -67,8 +67,10 @@ export const aiRoutingTables = content.table("ai_routing_tables", { id: text("id
 
 
 /**
- * Real-time AI provider calls between submit and acknowledge (OpenRouter adapter). The process that
- * submits is not always the one that collects, so outcomes wait here. Rows go on acknowledge.
+ * AI provider jobs between submit and acknowledge, for any provider adapter (OpenRouter first).
+ * The process that submits is not always the one that collects, so jobs and outcomes wait here.
+ * Batch jobs keep their request body until sent, then the provider's opaque batch ID. Rows go on
+ * acknowledge.
  */
 export const aiProviderResults = content.table("ai_provider_results", {
   taskId: text("task_id").primaryKey(),
@@ -76,8 +78,13 @@ export const aiProviderResults = content.table("ai_provider_results", {
   kind: text("kind").notNull(),
   route: jsonb("route").notNull(),
   mode: text("mode").notNull(),
-  /** Null while the call is in flight. */
+  /** Provider request body of a batch job not yet sent; cleared once sent or finished. */
+  request: jsonb("request"),
+  /** The provider's batch ID, or `reserved:…` while a batch submit is in progress. */
+  batchId: text("batch_id"),
+  batchedAt: ts("batched_at"),
+  /** Null while the job is unfinished. */
   outcome: jsonb("outcome"),
   claimedAt: ts("claimed_at").notNull(),
   finishedAt: ts("finished_at"),
-}, (t) => [index("ai_provider_results_provider_idx").on(t.provider, t.finishedAt)]);
+}, (t) => [index("ai_provider_results_provider_idx").on(t.provider, t.finishedAt), index("ai_provider_results_batch_idx").on(t.provider, t.batchId)]);
