@@ -59,7 +59,7 @@ def apply_key_term_rule(result: dict) -> None:
             return
         c["keyTerm"] = any(kinds.get((s["page"], s["block"])) == "margin_keyword_box" for s in c["sources"])
         c["proposedImportance"] = {"tier": c["tier"], "weight": c["salience"]}
-        weight = min(100, round(c["salience"] * KEY_TERM_BOOST)) if c["keyTerm"] else c["salience"]
+        weight = min(100, int(c["salience"] * KEY_TERM_BOOST + 0.5)) if c["keyTerm"] else c["salience"]  # halves round up
         c["importance"] = {"tier": tier_for(weight), "weight": weight}
 
 
