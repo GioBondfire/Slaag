@@ -1,7 +1,8 @@
 """Spike: run the pipeline's page-reading prompt (v1) on page images through OpenRouter.
 
-Usage: python3 -I read_pages.py OUT_DIR MODEL IMAGE [IMAGE ...]
+Usage: python3 -I read_pages.py [--prompt FILE] [--profile FILE] OUT_DIR MODEL IMAGE [IMAGE ...]
   MODEL is an OpenRouter id, e.g. anthropic/claude-opus-5.5.
+  --prompt defaults to the pipeline's page-reading.v1.md; --profile appends a textbook profile.
 Writes OUT_DIR/<model-short>/<image-stem>.json with the parsed output, raw text and usage.
 
 The provider is pinned to Anthropic with no fallbacks, and providers that collect data are refused.
@@ -45,8 +46,10 @@ def parse_json(text: str):
         return None
 
 
-def read_page(model: str, image: pathlib.Path, out_dir: pathlib.Path) -> str:
-    system = PROMPT.read_text(encoding="utf-8") + "\n\n" + SCHEMA_NOTE
+def read_page(model: str, image: pathlib.Path, out_dir: pathlib.Path, prompt: pathlib.Path, profile: pathlib.Path | None) -> str:
+    system = prompt.read_text(encoding="utf-8") + "\n\n" + SCHEMA_NOTE
+    if profile:
+        system += "\n\n" + profile.read_text(encoding="utf-8")
     data_url = "data:image/jpeg;base64," + base64.b64encode(image.read_bytes()).decode()
     body = {
         "model": model,
@@ -93,9 +96,19 @@ def read_page(model: str, image: pathlib.Path, out_dir: pathlib.Path) -> str:
 
 
 def main() -> None:
-    out_dir, model, *images = sys.argv[1:]
+    args = sys.argv[1:]
+    prompt, profile = PROMPT, None
+    while args and args[0].startswith("--"):
+        flag, value, args = args[0], pathlib.Path(args[1]), args[2:]
+        if flag == "--prompt":
+            prompt = value
+        elif flag == "--profile":
+            profile = value
+        else:
+            sys.exit(f"unknown option {flag}")
+    out_dir, model, *images = args
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for line in pool.map(lambda p: read_page(model, pathlib.Path(p), pathlib.Path(out_dir)), images):
+        for line in pool.map(lambda p: read_page(model, pathlib.Path(p), pathlib.Path(out_dir), prompt, profile), images):
             print(line, flush=True)
 
 
