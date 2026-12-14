@@ -11,7 +11,7 @@ import ts from "typescript";
  * Only text with a letter counts, so punctuation, numbers and symbols pass. A line containing
  * `i18n-ignore` (or the line after one) is skipped: for text that is not language, such as a code.
  */
-export const USER_FACING_NAMES = new Set(["title", "label", "placeholder", "alt", "aria-label", "description", "error", "tooltip", "message", "confirmLabel", "cancelLabel"]);
+export const USER_FACING_NAMES = new Set(["title", "label", "placeholder", "alt", "aria-label", "description", "error", "tooltip", "message", "confirmLabel", "cancelLabel", "header", "empty", "closeLabel", "navLabel"]);
 
 export interface HardCodedText {
   file: string;

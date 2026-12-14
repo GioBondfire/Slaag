@@ -1,4 +1,4 @@
-import { Alert, Button, Group, SegmentedControl, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Button, DataTable, Group, PageHeader, SegmentedControl, Stack, Text } from "@slaag/ui";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
@@ -35,49 +35,59 @@ function ReviewPage() {
     await router.invalidate();
   };
   return (
-    <Stack>
-      <Title order={2}>{m.bo_review_title()}</Title>
+    <Stack gap="lg">
+      <PageHeader title={m.bo_review_title()} description={m.bo_review_intro()} />
       <SegmentedControl
+        label={m.bo_review_queue_label()}
         value={kind}
-        onChange={(k) => navigate({ search: { kind: k as typeof kind } })}
-        data={KINDS.map((k) => ({ value: k, label: enumLabel("bo_review_kind_", k) }))}
+        onChange={(k) => navigate({ search: { kind: k } })}
+        options={KINDS.map((k) => ({ value: k, label: enumLabel("bo_review_kind_", k) }))}
       />
       {failure && (
-        <Alert color="red" title={m.bo_action_failed_title()} withCloseButton onClose={() => setFailure(null)}>
+        <Alert kind="danger" title={m.bo_action_failed_title()} closeLabel={m.bo_close()} onClose={() => setFailure(null)}>
           {errorText(failure)}
         </Alert>
       )}
-      <Table striped>
-        <Table.Tbody>
-          {rows.map((r) => (
-            <Table.Tr key={`${r.itemId}:${r.version ?? ""}`}>
-              <Table.Td>
+      <DataTable
+        rows={rows}
+        rowKey={(r) => `${r.itemId}:${r.version ?? ""}`}
+        empty={m.bo_review_empty()}
+        columns={[
+          {
+            key: "item",
+            header: m.bo_review_col_item(),
+            cell: (r) => (
+              <Stack gap="xs">
                 <Text>{r.summary}</Text>
                 {r.doubts.length > 0 && (
-                  <Text size="sm" c="orange">
+                  <Text tone="accent" size="small">
                     {r.doubts.join("; ")}
                   </Text>
                 )}
-              </Table.Td>
-              <Table.Td>
-                {r.itemKind === "fact_candidate" && (
-                  <Group gap="xs">
-                    <Button size="xs" onClick={() => act(approveCandidateAsNewFactFn({ data: { candidateId: r.itemId } }))}>
-                      {m.bo_review_approve()}
-                    </Button>
-                    <Button size="xs" variant="light" onClick={() => act(acceptCandidateMatchFn({ data: { candidateId: r.itemId } }))}>
-                      {m.bo_review_accept_match()}
-                    </Button>
-                    <Button size="xs" color="red" variant="light" onClick={() => act(rejectCandidateFn({ data: { candidateId: r.itemId, reason: "verwerp" } }))}>
-                      {m.bo_review_reject()}
-                    </Button>
-                  </Group>
-                )}
-              </Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+              </Stack>
+            ),
+          },
+          {
+            key: "actions",
+            header: "",
+            label: m.bo_review_col_decisions(),
+            cell: (r) =>
+              r.itemKind === "fact_candidate" && (
+                <Group gap="xs" wrap="nowrap">
+                  <Button register="parent" onClick={() => act(approveCandidateAsNewFactFn({ data: { candidateId: r.itemId } }))}>
+                    {m.bo_review_approve()}
+                  </Button>
+                  <Button register="parent" variant="tonal" onClick={() => act(acceptCandidateMatchFn({ data: { candidateId: r.itemId } }))}>
+                    {m.bo_review_accept_match()}
+                  </Button>
+                  <Button register="parent" variant="secondary" onClick={() => act(rejectCandidateFn({ data: { candidateId: r.itemId, reason: "verwerp" } }))}>
+                    {m.bo_review_reject()}
+                  </Button>
+                </Group>
+              ),
+          },
+        ]}
+      />
     </Stack>
   );
 }

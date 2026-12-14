@@ -1,6 +1,6 @@
 {
   "$format": "slaag-brand/1",
-  "$status": "draft v3 — agency rebrand with final palette, logo kit and mascot art (2026-12-02). References use {path}; {color.*} and {shadow.*} resolve inside the active mode.",
+  "$status": "draft v3.1 — agency rebrand with final palette, logo kit and mascot art (2026-12-02); component specs accepted from the kitchen sink (2026-12-14, see components). References use {path}; {color.*} and {shadow.*} resolve inside the active mode.",
   "$source": "Agency samples in docs/brand/agency-2026-12/ (palette card, 4 Facebook ads, mascot art). Agency colours are pinned exactly; other ramp steps generated in OKLCH. Contrast checked by check-contrast.mjs.",
 
   "brand": {
@@ -44,7 +44,7 @@
       "poses": {
         "surprised": { "file": "assets/slaag/snippie-surprised.svg", "art": "Snippie_09", "look": "Standing, wide white eyes, round 'o' mouth, holding a naartjie", "use": "A new test added, reveals, 'did you know?' moments" },
         "happy":     { "file": "assets/slaag/snippie-happy.svg", "art": "Snippie_08", "look": "Standing, gentle smile, big curled tail, holding a naartjie", "use": "Correct answers, greetings, onboarding" },
-        "content":   { "file": "assets/slaag/snippie-content.svg", "art": "Snippie_07", "look": "Sitting, eyes closed, smiling, hugging a naartjie", "use": "Session complete, a calm 'well done', last-minute mode" }
+        "content":   { "file": "assets/slaag/snippie-content.svg", "art": "Snippie_07", "look": "Sitting, eyes closed, smiling, hugging a naartjie", "use": "Session complete, a calm 'well done', last-minute mode, empty states inside the apps (parent and child; accepted 2026-12-14)" }
       },
       "posesNeeded": ["thinking (partial / not yet)", "cheering (big celebration)", "waving"],
       "colours": {
@@ -215,7 +215,15 @@
           "streak": { "fill": "{palette.orange.500}", "on": "{palette.neutral.900}" },
           "badge": { "fill": "{palette.magenta.600}", "on": "{palette.neutral.0}" },
           "glow": "{palette.lime.200}",
-          "text": "{palette.orange.700}"
+          "text": "{palette.orange.700}",
+          "creditsSurface": "{palette.orange.100}"
+        },
+        "inverse": {
+          "$note": "Navy surface for toasts and tooltips (accepted from the kitchen sink 2026-12-14).",
+          "surface": "{palette.neutral.900}",
+          "text": "{palette.neutral.0}",
+          "action": "{palette.teal.200}",
+          "icon": "{palette.lime.300}"
         },
         "overlay": { "scrim": "rgba(18, 51, 86, 0.48)" }
       },
@@ -265,7 +273,7 @@
     "text": {
       "family": "Nunito",
       "use": "Everything else in the product: questions, answers, body, buttons, labels",
-      "weights": [400, 600, 700, 800]
+      "weights": [400, 600, 700, 800, 900]
     },
     "fallback": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
     "source": "Self-hosted variable fonts, subset to Latin incl. ê ë ô û î ï ’n; bundled in the Android app",
@@ -307,7 +315,7 @@
         "label":    { "family": "text", "size": 16, "lineHeight": 22, "weight": 700 }
       },
       "tapTarget": 56,
-      "radius": { "card": "{radius.xl}", "button": "{radius.pill}", "choice": "{radius.pill}", "input": "{radius.xl}" },
+      "radius": { "card": "{radius.2xl}", "button": "{radius.pill}", "choice": "{radius.pill}", "input": "{radius.xl}", "$note": "card was xl until 2026-12-14; the kitchen sink's 24px cards and feedback panels were accepted." },
       "elevation": {
         "style": "tactile",
         "edge": 4,
@@ -341,5 +349,149 @@
       "$note": "Stock Mantine; only the primary colour is taken from the brand.",
       "primary": "{palette.teal}"
     }
+  },
+  "components": {
+    "$note": "Component specs accepted from the kitchen sink (design canvas › Kitchen sink UI, 2026-12-14). Sizes in px. Colours reference {color.*}; radii {radius.*}. $origin says where each design came from before it was accepted: brand (already in this file), screens (the canvas's app screens) or proposed (drawn for the kitchen sink). packages/ui (web) and android :designsystem read these through the generated themes; never copy the numbers.",
+    "button": {
+      "child": {
+        "$origin": "brand (heights, edge, type) + screens (lg 64, ghost) + proposed (spark, icon)",
+        "radius": "{radius.pill}",
+        "height": { "lg": 64, "md": 56 },
+        "paddingX": { "lg": 36, "md": 28 },
+        "iconSize": 56,
+        "gap": 10,
+        "fontSize": 20,
+        "fontWeight": 800,
+        "borderWidth": 2,
+        "edge": 4,
+        "edgePressed": 1,
+        "variant": {
+          "primary":   { "fill": "{color.primary.fill}", "fillHover": "{color.primary.fillHover}", "fillPressed": "{color.primary.fillPressed}", "on": "{color.primary.on}", "edge": "{color.primary.edge}" },
+          "signature": { "fill": "{color.signature.fill}", "fillHover": "{color.signature.fillHover}", "fillPressed": "{color.signature.fillHover}", "on": "{color.signature.on}", "edge": "{color.signature.edge}" },
+          "secondary": { "fill": "{color.surface.default}", "fillHover": "{color.surface.sunken}", "fillPressed": "{color.surface.sunken}", "on": "{color.text.default}", "edge": "{color.border.default}", "border": "{color.border.default}" },
+          "spark":     { "fill": "{color.spark.fill}", "fillHover": "{color.spark.fillHover}", "fillPressed": "{color.spark.fillHover}", "on": "{color.spark.on}", "edge": "{color.spark.edge}" },
+          "ghost":     { "fill": "transparent", "fillHover": "{color.surface.sunken}", "fillPressed": "{color.surface.sunken}", "on": "{color.text.subtle}" }
+        },
+        "disabled": { "fill": "{color.disabled.fill}", "on": "{color.disabled.on}", "$note": "No edge when disabled." }
+      },
+      "parent": {
+        "$origin": "brand (md 44, radius) + screens (lg 52, secondary, text link) + proposed (tonal, tertiary, icon, loading)",
+        "radius": "{radius.md}",
+        "height": { "lg": 52, "md": 44 },
+        "paddingX": { "lg": 24, "md": 18 },
+        "iconSize": 44,
+        "gap": 8,
+        "fontSize": { "lg": 17, "md": 16 },
+        "fontWeight": { "lg": 800, "md": 700 },
+        "borderWidth": 1,
+        "variant": {
+          "primary":   { "fill": "{color.primary.fill}", "fillHover": "{color.primary.fillHover}", "on": "{color.primary.on}" },
+          "secondary": { "fill": "{color.surface.default}", "fillHover": "{color.surface.sunken}", "on": "{color.text.default}", "border": "{color.border.strong}" },
+          "tonal":     { "fill": "{color.primary.soft}", "fillHover": "{color.primary.soft}", "on": "{color.primary.onSoft}" },
+          "tertiary":  { "fill": "transparent", "fillHover": "{color.surface.sunken}", "on": "{color.text.link}" },
+          "danger":    { "fill": "{color.danger.fill}", "fillHover": "{color.danger.fillHover}", "on": "{color.danger.on}" },
+          "signature": { "fill": "{color.signature.fill}", "fillHover": "{color.signature.fillHover}", "on": "{color.signature.on}" }
+        },
+        "disabled": { "fill": "{color.disabled.fill}", "on": "{color.disabled.on}" }
+      }
+    },
+    "answerChoice": {
+      "$origin": "screens (K3 multiple choice)",
+      "minHeight": 76,
+      "radius": "{radius.pill}",
+      "borderWidth": 2,
+      "edge": 4,
+      "paddingLeft": 14,
+      "paddingRight": 24,
+      "gap": 16,
+      "fontSize": 22,
+      "fontWeight": 800,
+      "badgeSize": 46,
+      "badgeFontSize": 18,
+      "badgeFontWeight": 900,
+      "dimmedOpacity": 0.5,
+      "state": {
+        "idle":    { "fill": "{color.surface.default}", "on": "{color.text.default}", "border": "{color.border.default}", "badgeFill": "{color.surface.sunken}", "badgeOn": "{color.text.subtle}" },
+        "correct": { "fill": "{color.signature.soft}", "on": "{color.text.default}", "border": "{color.signature.edge}", "badgeFill": "{color.signature.fill}", "badgeOn": "{color.signature.on}" },
+        "notYet":  { "fill": "{color.progress.track}", "on": "{color.text.muted}", "border": "{color.border.input}", "badgeFill": "{color.text.disabled}", "badgeOn": "{color.text.inverse}", "$note": "Never red for a wrong answer." },
+        "dimmed":  { "fill": "{color.surface.default}", "on": "{color.text.default}", "border": "{color.border.default}", "badgeFill": "{color.surface.sunken}", "badgeOn": "{color.text.subtle}" }
+      }
+    },
+    "feedbackPanel": {
+      "$origin": "screens (K3, K4)",
+      "radius": "{radius.2xl}",
+      "paddingY": 24,
+      "paddingX": 28,
+      "gap": 16,
+      "badgeSize": 52,
+      "titleSize": 26,
+      "titleWeight": 900,
+      "bodySize": 19,
+      "kind": {
+        "correct": { "surface": "{color.feedback.correct.surface}", "badgeFill": "{color.feedback.correct.fill}", "badgeIcon": "{color.feedback.correct.on}", "title": "{color.feedback.correct.text}", "body": "{color.text.default}" },
+        "partial": { "surface": "{color.feedback.partial.surface}", "badgeFill": "{color.feedback.partial.fill}", "badgeIcon": "{color.feedback.partial.on}", "title": "{color.feedback.partial.text}", "body": "{color.text.default}" },
+        "notYet":  { "surface": "{color.feedback.wrong.surface}", "badgeFill": "{color.surface.default}", "badgeBorder": "{color.feedback.wrong.border}", "badgeIcon": "{color.feedback.wrong.icon}", "title": "{color.text.default}", "body": "{color.feedback.wrong.text}" }
+      }
+    },
+    "input": {
+      "parent": { "$origin": "screens (Reg1) + proposed (focus halo, error)", "height": 48, "radius": "{radius.md}", "paddingX": 14, "fontSize": 16, "borderWidth": 1, "border": "{color.border.input}", "fill": "{color.surface.default}", "focusBorderWidth": 2, "focusBorder": "{color.border.focus}", "focusHalo": 3, "focusHaloColor": "{color.primary.soft}", "errorBorder": "{color.border.danger}", "errorText": "{color.text.danger}" },
+      "child":  { "$origin": "brand (radius) + proposed (sizes, focus halo)", "height": 64, "radius": "{radius.xl}", "paddingX": 20, "fontSize": 22, "fontWeight": 700, "borderWidth": 2, "border": "{color.border.strong}", "fill": "{color.surface.default}", "focusBorder": "{color.border.focus}", "focusHalo": 4, "focusHaloColor": "{color.primary.soft}" }
+    },
+    "card": {
+      "parent": { "$origin": "brand", "radius": "{radius.lg}", "padding": 20, "borderWidth": 1, "border": "{color.border.default}", "fill": "{color.surface.default}" },
+      "child":  { "$origin": "screens", "radius": "{radius.2xl}", "padding": 24, "fill": "{color.surface.brandSoft}" }
+    },
+    "readinessPill": {
+      "$origin": "brand (colours) + proposed (shape)",
+      "radius": "{radius.pill}", "paddingY": 6, "paddingX": 12, "fontSize": 14, "fontWeight": 800, "dotSize": 10,
+      "compact": { "paddingY": 4, "paddingX": 10, "fontSize": 13, "dotSize": 8 },
+      "state": {
+        "onTrack":        { "surface": "{color.readiness.onTrack.surface}", "text": "{color.readiness.onTrack.text}", "dot": "{color.readiness.onTrack.fill}" },
+        "needsAttention": { "surface": "{color.readiness.needsAttention.surface}", "text": "{color.readiness.needsAttention.text}", "dot": "{color.readiness.needsAttention.fill}" },
+        "notStarted":     { "surface": "{color.readiness.notStarted.surface}", "text": "{color.readiness.notStarted.text}", "dot": "{color.readiness.notStarted.fill}", "border": "{color.border.default}" }
+      }
+    },
+    "tag": { "$origin": "proposed", "radius": "{radius.sm}", "paddingY": 4, "paddingX": 10, "fontSize": 13, "fontWeight": 800,
+      "$note": "ok and attention added 2026-12-14 for back-office statuses (active, paused). problem stays for real problems only.",
+      "tone": {
+        "neutral":   { "fill": "{color.surface.sunken}", "on": "{color.text.muted}" },
+        "new":       { "fill": "{color.signature.soft}", "on": "{color.signature.onSoft}" },
+        "soon":      { "fill": "{color.spark.soft}", "on": "{color.spark.onSoft}" },
+        "ok":        { "fill": "{color.primary.soft}", "on": "{color.primary.onSoft}" },
+        "attention": { "fill": "{color.surface.accentSoft}", "on": "{color.text.accent}" },
+        "problem":   { "fill": "{color.danger.soft}", "on": "{color.danger.onSoft}" }
+      }
+    },
+    "subjectChip": { "$origin": "screens (K3)", "radius": "{radius.pill}", "paddingY": 6, "paddingX": 14, "fontSize": 16, "fontWeight": 800, "fill": "{color.primary.soft}", "on": "{color.primary.onSoft}" },
+    "creditsCounter": { "$origin": "screens (K3)", "height": 44, "radius": "{radius.pill}", "paddingX": 16, "fontSize": 18, "fontWeight": 900, "fill": "{color.reward.creditsSurface}", "iconFill": "{color.reward.credits.fill}", "iconEdge": "{color.text.accent}" },
+    "progressBar": { "$origin": "screens", "radius": "{radius.pill}", "height": { "child": 16, "parent": 8 }, "track": "{color.progress.track}", "fill": "{color.progress.fill}", "reward": "{color.progress.reward}" },
+    "questionDot": { "$origin": "proposed", "size": 28, "gap": 8, "currentBorder": 3 },
+    "alert": { "$origin": "proposed", "radius": "{radius.lg}", "padding": 16, "gap": 12, "borderWidth": 1,
+      "kind": {
+        "info":    { "surface": "{color.surface.brandSoft}", "border": "{palette.teal.200}", "icon": "{color.text.brand}", "title": "{color.primary.onSoft}" },
+        "success": { "surface": "{color.surface.signatureSoft}", "border": "{color.feedback.correct.border}", "icon": "{color.feedback.correct.icon}", "title": "{color.feedback.correct.text}" },
+        "warning": { "surface": "{color.surface.accentSoft}", "border": "{color.feedback.partial.border}", "icon": "{color.text.accent}", "title": "{color.text.accent}" },
+        "danger":  { "surface": "{color.surface.dangerSoft}", "border": "{color.border.danger}", "icon": "{color.text.danger}", "title": "{color.danger.onSoft}" }
+      }
+    },
+    "segmentedControl": { "$origin": "proposed", "$note": "Switches between views or filters (Week / Maand; review queues). Parent register. Items 44 px, the parent tap target (raised from 40 on 2026-12-14).",
+      "height": 44, "padding": 4, "gap": 4, "radius": "{radius.lg}", "itemRadius": "{radius.sm}", "paddingX": 16, "fontSize": 15, "fontWeight": 700,
+      "fill": "{color.surface.sunken}", "text": "{color.text.muted}",
+      "active": { "fill": "{color.surface.default}", "text": "{color.text.default}", "fontWeight": 800, "shadow": "sm" } },
+    "table": { "$origin": "proposed", "$note": "Parent register and back office. Numbers right-aligned in tabular figures.",
+      "radius": "{radius.lg}", "borderWidth": 1, "border": "{color.border.default}", "fill": "{color.surface.default}",
+      "captionFontSize": 20, "fontSize": 15, "cellPaddingY": 14, "cellPaddingX": 20,
+      "header": { "fill": "{color.surface.sunken}", "text": "{color.text.muted}", "fontSize": 13, "fontWeight": 800, "paddingY": 10 },
+      "rowBorder": "{color.border.default}", "emptyText": "{color.text.subtle}" },
+    "topBar": { "$origin": "screens (parent dashboard)", "$note": "Parent app and back office header: logo, then the section links.",
+      "paddingY": 14, "paddingX": 20, "gap": 28, "logoHeight": 32, "fill": "{color.surface.default}", "border": "{color.border.default}",
+      "link": { "height": 44, "paddingX": 12, "radius": "{radius.sm}", "fontSize": 16, "fontWeight": 700, "text": "{color.text.muted}",
+        "activeFill": "{color.primary.soft}", "activeText": "{color.primary.onSoft}", "activeFontWeight": 800 } },
+    "toast": { "$origin": "proposed", "radius": "{radius.lg}", "paddingY": 12, "paddingX": 18, "gap": 14, "surface": "{color.inverse.surface}", "text": "{color.inverse.text}", "action": "{color.inverse.action}", "icon": "{color.inverse.icon}", "shadow": "lg", "durationMs": 5000, "placement": "bottom-center" },
+    "tooltip": { "$origin": "proposed", "radius": "{radius.sm}", "paddingY": 8, "paddingX": 12, "fontSize": 14, "maxWidth": 200, "surface": "{color.inverse.surface}", "text": "{color.inverse.text}" },
+    "dialog": { "$origin": "proposed", "radius": "{radius.xl}", "padding": 24, "maxWidth": 420, "shadow": "lg", "scrim": "{color.overlay.scrim}" },
+    "switch": { "$origin": "proposed", "width": 52, "height": 32, "thumb": 26, "on": "{color.primary.fill}", "off": "{color.border.strong}", "$note": "The thumb carries {shadow.sm}: the one shadow allowed outside overlays." },
+    "tabs": { "$origin": "proposed", "height": 48, "indicator": 3, "active": "{color.primary.fill}" },
+    "bottomBar": { "$origin": "proposed", "itemHeight": 64, "radius": "{radius.2xl}", "itemRadius": "{radius.xl}", "maxItems": 3 }
   }
 }

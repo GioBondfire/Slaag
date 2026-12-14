@@ -1,4 +1,4 @@
-import { Alert } from "@mantine/core";
+import { Alert, Text } from "@slaag/ui";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { errorText } from "../i18n";
 import { m } from "../paraglide/messages.js";
@@ -14,9 +14,11 @@ export function ErrorNotice({ error }: ErrorComponentProps) {
   const key = error instanceof Error ? error.message : "error.unexpected";
   const refused = REFUSALS.includes(key);
   return (
-    <Alert color={refused ? "orange" : "red"} title={refused ? m.bo_error_refused_title() : m.bo_error_failed_title()}>
+    <Alert kind={refused ? "warning" : "danger"} title={refused ? m.bo_error_refused_title() : m.bo_error_failed_title()}>
       {refused ? m.bo_error_refused_body() : m.bo_error_failed_body()}
-      <div style={{ opacity: 0.6, marginTop: 8 }}>{errorText(key)}</div>
+      <Text tone="subtle" size="small">
+        {errorText(key)}
+      </Text>
     </Alert>
   );
 }

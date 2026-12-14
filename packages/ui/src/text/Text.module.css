@@ -1,0 +1,7 @@
+.text { margin: 0; font-family: var(--font-text); font-size: var(--parent-type-body-size); line-height: var(--parent-type-body-line-height); color: var(--_tone); }
+.text[data-size="small"] { font-size: var(--parent-type-small-size); line-height: var(--parent-type-small-line-height); }
+.text[data-mono] { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.text[data-tone="default"] { --_tone: var(--color-text-default); }
+.text[data-tone="muted"] { --_tone: var(--color-text-muted); }
+.text[data-tone="subtle"] { --_tone: var(--color-text-subtle); }
+.text[data-tone="accent"] { --_tone: var(--color-text-accent); }

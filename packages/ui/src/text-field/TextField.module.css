@@ -1,0 +1,30 @@
+.root { display: flex; flex-direction: column; gap: var(--space-2); font-family: var(--font-text); }
+.label { font-weight: var(--parent-type-h3-weight); color: var(--color-text-default); }
+.description { font-size: var(--parent-type-small-size); color: var(--color-text-subtle); }
+.error { font-size: var(--parent-type-small-size); font-weight: var(--parent-type-h3-weight); color: var(--input-parent-error-text); }
+.input {
+  width: 100%; box-sizing: border-box; height: var(--_height); padding: 0 var(--_padding-x);
+  border-radius: var(--_radius); border: var(--_border-width) solid var(--_border);
+  background: var(--_fill); color: var(--color-text-default);
+  font-family: inherit; font-size: var(--_font-size); font-weight: var(--_font-weight);
+}
+.input::placeholder { color: var(--color-text-subtle); }
+.input:focus { outline: none; border-color: var(--_focus-border); border-width: var(--_focus-border-width); box-shadow: 0 0 0 var(--_focus-halo) var(--_focus-halo-color); }
+.input[data-invalid] { border-color: var(--input-parent-error-border); border-width: var(--input-parent-focus-border-width); }
+.input:disabled { background: var(--color-disabled-fill); color: var(--color-disabled-on); border-color: var(--color-border-default); }
+.root[data-register="parent"] {
+  --_height: var(--input-parent-height); --_padding-x: var(--input-parent-padding-x); --_radius: var(--input-parent-radius);
+  --_border-width: var(--input-parent-border-width); --_border: var(--input-parent-border); --_fill: var(--input-parent-fill);
+  --_font-size: var(--input-parent-font-size); --_font-weight: var(--parent-type-body-weight);
+  --_focus-border: var(--input-parent-focus-border); --_focus-border-width: var(--input-parent-focus-border-width);
+  --_focus-halo: var(--input-parent-focus-halo); --_focus-halo-color: var(--input-parent-focus-halo-color);
+  font-size: var(--parent-type-body-size);
+}
+.root[data-register="child"] {
+  --_height: var(--input-child-height); --_padding-x: var(--input-child-padding-x); --_radius: var(--input-child-radius);
+  --_border-width: var(--input-child-border-width); --_border: var(--input-child-border); --_fill: var(--input-child-fill);
+  --_font-size: var(--input-child-font-size); --_font-weight: var(--input-child-font-weight);
+  --_focus-border: var(--input-child-focus-border); --_focus-border-width: var(--input-child-border-width);
+  --_focus-halo: var(--input-child-focus-halo); --_focus-halo-color: var(--input-child-focus-halo-color);
+  font-size: var(--child-type-label-size);
+}

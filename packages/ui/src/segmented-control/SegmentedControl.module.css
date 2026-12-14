@@ -1,0 +1,19 @@
+.field { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; max-width: 100%; }
+.label { font-family: var(--font-text); font-size: var(--parent-type-label-size); font-weight: var(--parent-type-h3-weight); color: var(--color-text-default); }
+.root {
+  padding: var(--segmented-control-padding); gap: var(--segmented-control-gap);
+  border-radius: var(--segmented-control-radius); background: var(--segmented-control-fill);
+  max-width: 100%; overflow-x: auto; flex-wrap: nowrap;
+}
+.control { flex: 0 0 auto; }
+.item {
+  height: var(--segmented-control-height); display: flex; align-items: center;
+  padding: 0 var(--segmented-control-padding-x); border-radius: var(--segmented-control-item-radius);
+  font-family: var(--font-text); font-size: var(--segmented-control-font-size); font-weight: var(--segmented-control-font-weight);
+  color: var(--segmented-control-text); white-space: nowrap;
+}
+.item[data-active] { color: var(--segmented-control-active-text); font-weight: var(--segmented-control-active-font-weight); }
+.indicator {
+  border-radius: var(--segmented-control-item-radius);
+  background: var(--segmented-control-active-fill); box-shadow: var(--segmented-control-active-shadow);
+}

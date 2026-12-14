@@ -1,0 +1,28 @@
+.root {
+  display: flex; align-items: center; width: 100%; box-sizing: border-box;
+  min-height: var(--answer-choice-min-height);
+  gap: var(--answer-choice-gap);
+  padding: 0 var(--answer-choice-padding-right) 0 var(--answer-choice-padding-left);
+  border-radius: var(--answer-choice-radius);
+  border: var(--answer-choice-border-width) solid var(--_border);
+  box-shadow: 0 var(--answer-choice-edge) 0 var(--_border);
+  background: var(--_fill); color: var(--_on);
+  font-family: var(--font-text); font-size: var(--answer-choice-font-size); font-weight: var(--answer-choice-font-weight);
+  text-align: left; cursor: pointer;
+  transition: transform 100ms ease-out, box-shadow 100ms ease-out;
+}
+.root:active:not(:disabled) { transform: translateY(calc(var(--answer-choice-edge) - var(--child-elevation-edge-pressed))); box-shadow: 0 var(--child-elevation-edge-pressed) 0 var(--_border); }
+.root:focus-visible { outline: none; box-shadow: 0 var(--answer-choice-edge) 0 var(--_border), 0 0 0 var(--child-focus-ring-offset) var(--color-background-page), 0 0 0 calc(var(--child-focus-ring-offset) + var(--child-focus-ring-width)) var(--color-border-focus); }
+.root:disabled { cursor: default; }
+.badge {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  width: var(--answer-choice-badge-size); height: var(--answer-choice-badge-size); border-radius: var(--radius-pill);
+  background: var(--_badge-fill); color: var(--_badge-on);
+  font-size: var(--answer-choice-badge-font-size); font-weight: var(--answer-choice-badge-font-weight);
+}
+.label { flex-grow: 1; }
+.root[data-state="idle"]    { --_fill: var(--answer-choice-state-idle-fill); --_on: var(--answer-choice-state-idle-on); --_border: var(--answer-choice-state-idle-border); --_badge-fill: var(--answer-choice-state-idle-badge-fill); --_badge-on: var(--answer-choice-state-idle-badge-on); }
+.root[data-state="correct"] { --_fill: var(--answer-choice-state-correct-fill); --_on: var(--answer-choice-state-correct-on); --_border: var(--answer-choice-state-correct-border); --_badge-fill: var(--answer-choice-state-correct-badge-fill); --_badge-on: var(--answer-choice-state-correct-badge-on); }
+.root[data-state="notYet"]  { --_fill: var(--answer-choice-state-not-yet-fill); --_on: var(--answer-choice-state-not-yet-on); --_border: var(--answer-choice-state-not-yet-border); --_badge-fill: var(--answer-choice-state-not-yet-badge-fill); --_badge-on: var(--answer-choice-state-not-yet-badge-on); }
+.root[data-state="dimmed"]  { --_fill: var(--answer-choice-state-dimmed-fill); --_on: var(--answer-choice-state-dimmed-on); --_border: var(--answer-choice-state-dimmed-border); --_badge-fill: var(--answer-choice-state-dimmed-badge-fill); --_badge-on: var(--answer-choice-state-dimmed-badge-on); opacity: var(--answer-choice-dimmed-opacity); }
+@media (prefers-reduced-motion: reduce) { .root { transition: none; } .root:active:not(:disabled) { transform: none; } }

@@ -1,0 +1,10 @@
+.track { width: 100%; height: var(--_height); border-radius: var(--progress-bar-radius); background: var(--progress-bar-track); overflow: hidden; }
+.fill { height: 100%; border-radius: var(--progress-bar-radius); background: var(--_fill); transition: width 250ms cubic-bezier(0.22, 1, 0.36, 1); }
+.track[data-register="child"] { --_height: var(--progress-bar-height-child); }
+.track[data-register="parent"] { --_height: var(--progress-bar-height-parent); }
+.track[data-tone="progress"] { --_fill: var(--progress-bar-fill); }
+.track[data-tone="reward"] { --_fill: var(--progress-bar-reward); }
+.track[data-tone="onTrack"] { --_fill: var(--color-readiness-on-track-fill); }
+.track[data-tone="needsAttention"] { --_fill: var(--color-readiness-needs-attention-fill); }
+.track[data-tone="notStarted"] { --_fill: var(--color-readiness-not-started-fill); }
+@media (prefers-reduced-motion: reduce) { .fill { transition: none; } }

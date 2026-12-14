@@ -76,6 +76,23 @@ const pairs = [
   ['color.border.input', 'color.surface.default', UI, 'input boundary'],
   ['color.border.focus', 'color.background.page', UI, 'focus ring'],
   ['color.progress.fill', 'color.progress.track', UI, 'progress bar'],
+  // Accepted from the kitchen sink (2026-12-14): toast, tooltip, credits counter, answer choices.
+  ['color.inverse.text', 'color.inverse.surface', TEXT, 'toast and tooltip text'],
+  ['color.inverse.action', 'color.inverse.surface', TEXT, 'toast action'],
+  ['color.inverse.icon', 'color.inverse.surface', UI, 'toast icon'],
+  ['color.text.default', 'color.reward.creditsSurface', TEXT, 'credits counter'],
+  ['color.text.muted', 'color.progress.track', TEXT, 'answer choice: not yet'],
+  ['color.text.inverse', 'color.text.disabled', LARGE, 'answer choice letter: not yet (18px black)'],
+  ['color.text.subtle', 'color.surface.sunken', TEXT, 'answer choice letter: idle'],
+  ['color.feedback.correct.text', 'color.feedback.correct.surface', LARGE, 'feedback title: correct'],
+  ['color.text.danger', 'color.surface.default', TEXT, 'field error text'],
+  // Back office on the design system (2026-12-14): tags, table header, segmented control.
+  ['color.text.muted', 'color.surface.sunken', TEXT, 'tag: neutral; table header; segmented control'],
+  ['color.signature.onSoft', 'color.signature.soft', TEXT, 'tag: new'],
+  ['color.spark.onSoft', 'color.spark.soft', TEXT, 'tag: soon'],
+  ['color.primary.onSoft', 'color.primary.soft', TEXT, 'tag: ok; active top-bar link'],
+  ['color.text.accent', 'color.surface.accentSoft', TEXT, 'tag: attention'],
+  ['color.danger.onSoft', 'color.danger.soft', TEXT, 'tag: problem'],
 ];
 
 // Campaign headlines are large display text: 3:1 minimum.

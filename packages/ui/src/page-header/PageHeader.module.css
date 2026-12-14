@@ -1,0 +1,8 @@
+.root { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.text { display: flex; flex-direction: column; gap: var(--space-2); max-width: 48rem; }
+.title {
+  margin: 0; font-family: var(--font-display); color: var(--color-text-default);
+  font-size: var(--parent-type-h1-size); line-height: var(--parent-type-h1-line-height); font-weight: var(--parent-type-h1-weight);
+}
+.description { margin: 0; font-family: var(--font-text); font-size: var(--parent-type-body-size); line-height: var(--parent-type-body-line-height); color: var(--color-text-muted); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

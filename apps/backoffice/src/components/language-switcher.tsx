@@ -1,4 +1,4 @@
-import { SegmentedControl } from "@mantine/core";
+import { SegmentedControl } from "@slaag/ui";
 import { m } from "../paraglide/messages.js";
 import { getLocale, type Locale, locales, setLocale } from "../paraglide/runtime.js";
 
@@ -15,11 +15,11 @@ const ownName = (locale: Locale) => {
 export function LanguageSwitcher() {
   return (
     <SegmentedControl
-      size="xs"
-      aria-label={m.bo_language_label()}
+      label={m.bo_language_label()}
+      labelHidden
       value={getLocale()}
-      onChange={(locale) => setLocale(locale as Locale)}
-      data={locales.map((locale) => ({ value: locale, label: ownName(locale) }))}
+      onChange={(locale) => setLocale(locale)}
+      options={locales.map((locale) => ({ value: locale, label: ownName(locale) }))}
     />
   );
 }

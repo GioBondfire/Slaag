@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Button, DataTable, PageHeader, Stack, Tag, Text } from "@slaag/ui";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { dateTimeFormat, errorText } from "../../i18n";
@@ -59,73 +59,60 @@ function RenderFailuresPage() {
     });
 
   return (
-    <Stack>
-      <Title order={2}>{m.bo_render_title()}</Title>
-      <Text c="dimmed" size="sm">
-        {m.bo_render_intro()}
-      </Text>
+    <Stack gap="lg">
+      <PageHeader title={m.bo_render_title()} description={m.bo_render_intro()} />
       {outcome && (
-        <Alert color={outcome.ok ? "green" : "red"} title={outcome.title} withCloseButton onClose={() => setOutcome(null)}>
+        <Alert kind={outcome.ok ? "success" : "danger"} title={outcome.title} closeLabel={m.bo_close()} onClose={() => setOutcome(null)}>
           {outcome.text}
         </Alert>
       )}
-      {rows.length === 0 ? (
-        <Text>{m.bo_render_empty()}</Text>
-      ) : (
-        <Table striped>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{m.bo_render_col_source()}</Table.Th>
-              <Table.Th>{m.bo_render_col_upload()}</Table.Th>
-              <Table.Th>{m.bo_render_col_reason()}</Table.Th>
-              <Table.Th>{m.bo_render_col_attempts()}</Table.Th>
-              <Table.Th>{m.bo_render_col_next()}</Table.Th>
-              <Table.Th />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.map((f) => (
-              <Table.Tr key={f.uploadId} data-upload-id={f.uploadId}>
-                <Table.Td>{f.title}</Table.Td>
-                <Table.Td>
-                  <Text size="sm" ff="monospace">
-                    {f.uploadId}
-                  </Text>
-                </Table.Td>
-                <Table.Td>{reasonText(f.reason)}</Table.Td>
-                <Table.Td>{f.attempts}</Table.Td>
-                <Table.Td>
-                  {!f.retryable ? (
-                    <Stack gap={4}>
-                      <Badge color="red">{m.bo_render_file_changed()}</Badge>
-                      <Text size="sm">{m.bo_render_file_changed_hint()}</Text>
-                    </Stack>
-                  ) : f.retryAt ? (
-                    <Stack gap={4}>
-                      <Text size="sm">{m.bo_render_automatic_at({ when: when.format(new Date(f.retryAt)) })}</Text>
-                      {f.paused && (
-                        <>
-                          <Badge color="orange">{m.bo_render_source_paused()}</Badge>
-                          <Button size="compact-xs" variant="light" color="orange" loading={busy === f.sourceDocumentId} onClick={() => resume(f.sourceDocumentId, f.title)}>
-                            {m.bo_render_resume_source()}
-                          </Button>
-                        </>
-                      )}
-                    </Stack>
-                  ) : (
-                    <Badge color="gray">{m.bo_render_waiting_for_curator()}</Badge>
+      <DataTable
+        rows={rows}
+        rowKey={(f) => f.uploadId}
+        rowProps={(f) => ({ "data-upload-id": f.uploadId })}
+        empty={m.bo_render_empty()}
+        columns={[
+          { key: "source", header: m.bo_render_col_source(), emphasis: true, cell: (f) => f.title },
+          { key: "upload", header: m.bo_render_col_upload(), mono: true, cell: (f) => f.uploadId },
+          { key: "reason", header: m.bo_render_col_reason(), cell: (f) => reasonText(f.reason) },
+          { key: "attempts", header: m.bo_render_col_attempts(), align: "end", cell: (f) => f.attempts },
+          {
+            key: "next",
+            header: m.bo_render_col_next(),
+            cell: (f) =>
+              !f.retryable ? (
+                <Stack gap="xs" align="flex-start">
+                  <Tag tone="problem">{m.bo_render_file_changed()}</Tag>
+                  <Text size="small">{m.bo_render_file_changed_hint()}</Text>
+                </Stack>
+              ) : f.retryAt ? (
+                <Stack gap="xs" align="flex-start">
+                  <Text size="small">{m.bo_render_automatic_at({ when: when.format(new Date(f.retryAt)) })}</Text>
+                  {f.paused && (
+                    <>
+                      <Tag tone="attention">{m.bo_render_source_paused()}</Tag>
+                      <Button register="parent" variant="secondary" loading={busy === f.sourceDocumentId} onClick={() => resume(f.sourceDocumentId, f.title)}>
+                        {m.bo_render_resume_source()}
+                      </Button>
+                    </>
                   )}
-                </Table.Td>
-                <Table.Td>
-                  <Button size="xs" disabled={!f.retryable} loading={busy === f.uploadId} onClick={() => retry(f.uploadId)}>
-                    {m.bo_render_retry_now()}
-                  </Button>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      )}
+                </Stack>
+              ) : (
+                <Tag>{m.bo_render_waiting_for_curator()}</Tag>
+              ),
+          },
+          {
+            key: "retry",
+            header: "",
+            label: m.bo_render_col_action(),
+            cell: (f) => (
+              <Button register="parent" disabled={!f.retryable} loading={busy === f.uploadId} onClick={() => retry(f.uploadId)}>
+                {m.bo_render_retry_now()}
+              </Button>
+            ),
+          },
+        ]}
+      />
     </Stack>
   );
 }

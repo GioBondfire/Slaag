@@ -1,4 +1,4 @@
-import { Badge, Table, Title } from "@mantine/core";
+import { DataTable, PageHeader, Stack, Tag } from "@slaag/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { enumLabel } from "../../i18n";
 import { m } from "../../paraglide/messages.js";
@@ -13,34 +13,30 @@ export const Route = createFileRoute("/content/pipeline")({
 function PipelinePage() {
   const rows = Route.useLoaderData();
   return (
-    <>
-      <Title order={2} mb="md">
-        {m.bo_pipeline_title()}
-      </Title>
-      <Table striped>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{m.bo_pipeline_col_source()}</Table.Th>
-            <Table.Th>{m.bo_pipeline_col_pages_by_state()}</Table.Th>
-            <Table.Th>{m.bo_pipeline_col_failures()}</Table.Th>
-            <Table.Th>{m.bo_pipeline_col_status()}</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {rows.map((r) => (
-            <Table.Tr key={r.sourceDocumentId}>
-              <Table.Td>{r.title}</Table.Td>
-              <Table.Td>
-                {Object.entries(r.countsByState)
-                  .map(([state, n]) => m.bo_pipeline_state_count({ state: enumLabel("bo_state_", state), count: n ?? 0 }))
-                  .join(", ")}
-              </Table.Td>
-              <Table.Td>{r.failures.length}</Table.Td>
-              <Table.Td>{r.paused ? <Badge color="red">{m.bo_pipeline_paused()}</Badge> : <Badge color="green">{m.bo_pipeline_active()}</Badge>}</Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </>
+    <Stack gap="lg">
+      <PageHeader title={m.bo_pipeline_title()} description={m.bo_pipeline_intro()} />
+      <DataTable
+        rows={rows}
+        rowKey={(r) => r.sourceDocumentId}
+        empty={m.bo_pipeline_empty()}
+        columns={[
+          { key: "title", header: m.bo_pipeline_col_source(), emphasis: true, cell: (r) => r.title },
+          {
+            key: "states",
+            header: m.bo_pipeline_col_pages_by_state(),
+            cell: (r) =>
+              Object.entries(r.countsByState)
+                .map(([state, n]) => m.bo_pipeline_state_count({ state: enumLabel("bo_state_", state), count: n ?? 0 }))
+                .join(", "),
+          },
+          { key: "failures", header: m.bo_pipeline_col_failures(), align: "end", cell: (r) => r.failures.length },
+          {
+            key: "status",
+            header: m.bo_pipeline_col_status(),
+            cell: (r) => (r.paused ? <Tag tone="attention">{m.bo_pipeline_paused()}</Tag> : <Tag tone="ok">{m.bo_pipeline_active()}</Tag>),
+          },
+        ]}
+      />
+    </Stack>
   );
 }
