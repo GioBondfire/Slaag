@@ -28,6 +28,8 @@ describe("slaag brand rules", () => {
     expect(c.button.parent.iconSize).toBeGreaterThanOrEqual(tap.parent);
     expect(c.input.parent.height).toBeGreaterThanOrEqual(tap.parent);
     expect(c.tabs.height).toBeGreaterThanOrEqual(tap.parent);
+    expect(c.segmentedControl.height).toBeGreaterThanOrEqual(tap.parent);
+    expect(c.topBar.link.height).toBeGreaterThanOrEqual(tap.parent);
   });
 
   it("uses danger colours only for real problems", () => {

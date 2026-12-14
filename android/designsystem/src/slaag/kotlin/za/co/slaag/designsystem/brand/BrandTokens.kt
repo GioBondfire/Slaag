@@ -788,7 +788,7 @@ object BrandTokens {
             }
         }
         object SegmentedControl {
-            val height = 40.dp
+            val height = 44.dp
             val padding = 4.dp
             val gap = 4.dp
             val radius = 12.dp

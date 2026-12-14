@@ -474,8 +474,8 @@
         "danger":  { "surface": "{color.surface.dangerSoft}", "border": "{color.border.danger}", "icon": "{color.text.danger}", "title": "{color.danger.onSoft}" }
       }
     },
-    "segmentedControl": { "$origin": "proposed", "$note": "Switches between views or filters (Week / Maand; review queues). Parent register.",
-      "height": 40, "padding": 4, "gap": 4, "radius": "{radius.lg}", "itemRadius": "{radius.sm}", "paddingX": 16, "fontSize": 15, "fontWeight": 700,
+    "segmentedControl": { "$origin": "proposed", "$note": "Switches between views or filters (Week / Maand; review queues). Parent register. Items 44 px, the parent tap target (raised from 40 on 2026-12-14).",
+      "height": 44, "padding": 4, "gap": 4, "radius": "{radius.lg}", "itemRadius": "{radius.sm}", "paddingX": 16, "fontSize": 15, "fontWeight": 700,
       "fill": "{color.surface.sunken}", "text": "{color.text.muted}",
       "active": { "fill": "{color.surface.default}", "text": "{color.text.default}", "fontWeight": 800, "shadow": "sm" } },
     "table": { "$origin": "proposed", "$note": "Parent register and back office. Numbers right-aligned in tabular figures.",

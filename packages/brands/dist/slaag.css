@@ -532,7 +532,7 @@
   --alert-kind-danger-border: var(--color-border-danger);
   --alert-kind-danger-icon: var(--color-text-danger);
   --alert-kind-danger-title: var(--color-danger-on-soft);
-  --segmented-control-height: 40px;
+  --segmented-control-height: 44px;
   --segmented-control-padding: 4px;
   --segmented-control-gap: 4px;
   --segmented-control-radius: var(--radius-lg);
