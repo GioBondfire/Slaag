@@ -209,11 +209,13 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 
 #### Fact importance & relationships
 - [ ] AC-C25: Every fact has an **importance tier** on each of its anchors (AC-C29): **Core** (must know; likely to be tested), **Supporting** (useful detail) or **Peripheral** (very unlikely to need memorising), plus a numeric **weight** within its tier, for fine ranking.
-- [ ] AC-C26: During extraction, AI **proposes** each anchor's tier and weight from textbook signals, and records the signal used:
-  - **explicit keywords and definitions in the side margins** (keyword boxes) → **Core, highest weight**
+- [ ] AC-C26: During extraction, AI **proposes** each anchor's tier and weight, and records the signal used. The weight (0–100) is the fact's **salience**: how central it is to the unit's theme and its section's main idea, what the textbook's own design signals (headings, highlighting, repetition, summary or safety boxes), how likely it is to be tested, and how many other facts depend on it. The tier follows the weight (Core 70–100, Supporting 35–69, Peripheral 0–34). As a guide:
+  - a unit's and its sections' central ideas, and the definitions they rest on → Core
   - bold or highlighted terms, headings, summary or "remember" boxes, and facts covered by end-of-chapter questions → Core or Supporting
-  - ordinary body text → Supporting
-  - examples, anecdotes, "did you know" and enrichment boxes → Peripheral
+  - ordinary body text that adds detail → Supporting
+  - examples, anecdotes, "did you know" and enrichment boxes, and take-aways from stories → Peripheral
+
+  **Key terms** (explicit keywords and definitions in the side margins, i.e. keyword boxes) are **tagged** as key terms, and their weight is **raised by 30%** of the weight extraction proposed (for example 40 becomes 52; at most 100), with the tier taken from the raised weight. The tag and the raise are applied by rule after the AI's proposal, not by the AI; prep plans can weigh the key-term tag further (for example a keywords-only focus, AC-C30). *2026-12-14 (fact-extraction spike): replaces "keyword boxes → Core, highest weight", which ranked plain word glosses above a unit's main ideas.*
 - [ ] AC-C27: Facts are linked with **typed relationships**:
   - **elaborates**: a fact that adds detail to the concept stated in a keyword fact links to that keyword fact. Links describe the knowledge and hold in every source; body text repeating a margin keyword is the signal extraction uses to propose this link
   - **part of**: the steps of a process or the items of a list
