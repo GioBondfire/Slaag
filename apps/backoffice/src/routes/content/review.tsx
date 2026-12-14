@@ -9,6 +9,21 @@ type Kind = (typeof KINDS)[number];
 /** The queues offered in the switcher (link_sets is reached by URL only, as before). */
 const SHOWN: Kind[] = ["candidates", "fact_cores", "anchors", "questions", "sampled_questions", "problem_reports", "spot_checks"];
 
+/**
+ * Afrikaans names for the queues (literal strings until i18n is set up; CONTENT-IMPLEMENTATION.md).
+ * A Record over every kind, so a new queue cannot appear without a label.
+ */
+const QUEUE_LABELS: Record<Kind, string> = {
+  candidates: "Feitkandidate",
+  fact_cores: "Feitkerne",
+  anchors: "Bronankers",
+  link_sets: "Skakelstelle",
+  questions: "Vrae",
+  sampled_questions: "Steekproefvrae",
+  problem_reports: "Probleemverslae",
+  spot_checks: "Kolkontroles",
+};
+
 const Search = z.object({ kind: z.enum(KINDS).default("candidates") });
 
 /** The curator's review queues (minimal first-pass screen: list plus Gate 1 decisions). */
@@ -38,7 +53,7 @@ function ReviewPage() {
   return (
     <Stack gap="lg">
       <PageHeader title="Hersieningsry" description="Items wat op 'n kurator se besluit wag." />
-      <SegmentedControl label="Ry" value={kind} onChange={(k) => navigate({ search: { kind: k } })} options={SHOWN.map((k) => ({ value: k, label: k }))} />
+      <SegmentedControl label="Ry" value={kind} onChange={(k) => navigate({ search: { kind: k } })} options={SHOWN.map((k) => ({ value: k, label: QUEUE_LABELS[k] }))} />
       {failure && (
         <Alert kind="danger" title="Kon nie gedoen word nie" closeLabel="Maak toe" onClose={() => setFailure(null)}>
           {failure}
