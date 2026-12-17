@@ -107,7 +107,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Integrations | AI: grader | Claude Haiku 5.5 (`claude-haiku-5-5`) primary, Claude Sonnet 5.5 (`claude-sonnet-5-5`) escalation, real-time | decided |
 | Integrations | Transactional email | Amazon SES (EU region) + React Email templates rendered in pg-boss jobs; per-brand verified domains | decided |
 | Integrations | Payments | PayFast (fixed by PRD) | decided |
-| Back office | Approach | Separate TanStack Start + Mantine app `apps/backoffice` on its own subdomain; staff-only Google sign-in with allow-list/roles | decided |
+| Back office | Approach | Separate TanStack Start + Mantine app `apps/backoffice` on its own subdomain; staff sign-in with the same methods as parents (Google or email/password), allowed only by invitation-based staff permissions | decided |
 | Hosting | Provider & region ◆ | Hetzner Cloud, EU (Germany; Helsinki fallback) | decided |
 | Hosting | Server size, topology, containers | CX33 → CX43 at peaks (manual resize); everything on one VPS; Docker; Coolify | decided |
 | Hosting | Environments | Production: Hetzner VPS. Staging: on-prem Proxmox Docker VM managed by Coolify, behind the existing k3s Traefik; synthetic data only | decided |
@@ -512,7 +512,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 ### Back office
 
 #### Approach
-- **Choice:** a separate TanStack Start + Mantine app, `apps/backoffice`, on its own subdomain, reusing `packages/core` and `packages/db`. Staff-only Google sign-in through Better Auth with an allow-list and roles. Covers photo-PDF intake from Drive, ingestion status, Gate 1 fact review, question generation, Gate 2 review, versioning, brand/settings records, offers (Billing), marketing campaigns, partners and landing links (Marketing), and the per-device support timeline.
+- **Choice:** a separate TanStack Start + Mantine app, `apps/backoffice`, on its own subdomain, reusing `packages/core` and `packages/db`. Staff sign-in through Better Auth with the same methods as parents (Google or email/password); only invited staff with permissions get in (IDENTITY-CONTEXT.md I12). Covers photo-PDF intake from Drive, ingestion status, Gate 1 fact review, question generation, Gate 2 review, versioning, brand/settings records, offers (Billing), marketing campaigns, partners and landing links (Marketing), and the per-device support timeline.
 - **Why:** no admin code in the parent/child bundle; independent deploys and access policy.
 - **Alternatives rejected:** `/admin` inside the main app — admin code and permissions next to the child experience; an admin framework (Refine) — review queues and side-by-side page/fact review would still be custom.
 - **Status:** decided

@@ -173,7 +173,7 @@ While Active, the device signs the child in again in the background every ≤ 30
 
 **Staff permissions**
 ```
- Invited (email, permissions) ──(first Google sign-in with that email)──► Active ──(revoked)──► None
+ Invited (email, permissions) ──(first back-office sign-in, any method, with that email verified)──► Active ──(revoked)──► None
 ```
 Back-office sign-in is refused for a User with no staff permissions. A revocation applies on the next request: the back office checks permissions on every request (low volume), unlike device tokens.
 
@@ -206,9 +206,9 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.3 Staff
 | Use case | Actor | Does |
 |---|---|---|
-| `InviteStaff(email, permissions)` | System administrator | Creates the permissions record keyed by email; the person signs in to the back office with Google |
+| `InviteStaff(email, permissions)` | System administrator | Creates the permissions record keyed by email; the person signs in to the back office with any parent sign-in method (Google or email and password) using that address |
 | `ChangeStaffPermissions(user, permissions)` | System administrator | Keeps at least one system administrator; audited |
-| `OnStaffSignIn(providerUser)` | Back-office sign-in provider hook | Binds an invitation to the User on first sign-in; refuses the sign-in if the User has no permissions |
+| `OnStaffSignIn(providerUser)` | Back-office sign-in provider hook | Binds an invitation to the User on first sign-in, **only once the User's email is verified** (Google's counts; a password sign-up needs the link); refuses the sign-in if the User has no permissions |
 | `BootstrapFirstAdministrator(email)` | Operator script (system) | Only when no system administrator exists |
 
 ### 6.4 Account erasure
@@ -250,7 +250,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 
 | Inbound adapter | Driven by | Calls |
 |---|---|---|
-| **Sign-in provider routes** (`/api/auth/*` in `apps/web`; a separate staff instance in `apps/backoffice`, Google only) | Parents, staff | Provider flows; hooks → 6.1, 6.3 |
+| **Sign-in provider routes** (`/api/auth/*` in `apps/web`; a separate staff instance in `apps/backoffice` with the same methods) | Parents, staff | Provider flows; hooks → 6.1, 6.3 |
 | **Parent web server functions** | Parents | `Reauthenticate`, `RequestReauthCode`, child mode, `IssueLinkCode`, `RevokeDevice`, `linkedDevices` |
 | **Mobile API** (`/api/mobile/v1/*`) | Android app | Google ID-token sign-in and email/password sign-in returning a bearer token (TECH-STACK › *Android session model*); the same parent calls as the web; `RedeemLinkCode`, `SignInWithLinkedDevice` (device key in the Android Keystore) |
 | **Child web routes** | A child's browser | `RedeemLinkCode`, `SignInWithLinkedDevice` (a non-extractable key kept by the browser for this site; the access token in an httpOnly, Secure cookie) |
@@ -346,6 +346,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I9 | Leaving child mode on Android (AC-A11) | **Lock the parent's token behind biometrics** (owner, 2026-12-17): in child mode the app holds only a child sign-in (a temporary parent's-app method with its own device key) and the parent's token encrypted with a Keystore key that needs a biometric or screen-lock check; the check releases the token. Rejected: child mode held on the server and unlocked by a biometric-gated signature (more to build: key registration, challenges, enrolment changes); signing in again every time (poor for a parent handing over the phone several times a day) |
 | I10 | Switching between children in child mode | **No parent sign-in or unlock** (owner, 2026-12-17): child mode covers all the account's children and a child picks their own name, so siblings can share the parent's device while the parent is away |
 | I11 | How long a parent sign-in lasts | **Web: 30 days, extended on use. Android: until the parent signs out** (owner, 2026-12-17). Every sign-in of a User ends on password reset and on erasure |
+| I12 | Staff sign-in methods | **As generic as possible** (owner, 2026-12-17; no Google Workspace): staff sign in to the back office with the **same methods as parents** (Google with any Google account, or email and password), through a separate sign-in instance and cookie on the back-office subdomain. Who gets in is decided only by **staff permissions**, granted by invitation to an email address and bound on the first sign-in with that address **verified** |
 | I3 | Device revocation timing | 30-minute access tokens verified without a store lookup; a revoked device stops within 30 minutes (Decision Log 2026-11-16, user decision) |
 | I4 | Android parent sign-in | Credential Manager → Google ID token → provider ID-token sign-in; bearer token in the Keystore |
 | I5 | Who authorises | Inbound adapters authenticate; use cases authorise (2026-12-05) |
@@ -353,7 +354,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 ### Still open
 | # | Open point | Suggested direction |
 |---|---|---|
-| O-I4 | Staff sign-in details | Same `User` table; staff sign in only to the back office, with Google only, through a separate provider instance and cookie on the back-office subdomain. Open: restrict to one Google Workspace domain; require two-factor before launch; can a staff member also be a parent with the same User (suggest yes, the two sign-ins are separate) |
+| O-I4 | Staff sign-in: remaining details | Settled by I12: generic methods, permissions by invitation. Still open: **two-step verification** for staff, which Slaag must now provide itself (no Workspace to enforce it): suggested an authenticator-app code (TOTP) through the sign-in provider, required for every staff sign-in before launch, at least for system administrators. **Staff who are also parents:** suggested one User, as the parent app and the back office are separate sign-ins and neither carries the other's rights *(proposed)* |
 | O-I5 | Rate-limiting code redemption | Per IP and per installation ID (e.g. 10 attempts per 15 minutes, then blocked for an hour), as **definitions in the Usage Limits module** if it can take IP and installation subjects; otherwise a small counter table in `identity`. With ~31⁸ possible codes and a 15-minute life, guessing is impractical at that rate |
 | O-I6 | Cross-brand sign-in across domains (K7) | Unchanged: research before brand #2. Nothing here assumes one domain: Users are brand-free, sign-ins and linked devices carry the brand |
 | O-I7 | Email change, and a Google account whose email changes | Out of scope for early access; support handles it in the back office (Decision Log 2026-12-09: support functions). Revisit with the first requests |

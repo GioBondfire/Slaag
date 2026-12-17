@@ -9,7 +9,7 @@ const ROLES: readonly StaffRole[] = ["content_curator", "moderator", "system_adm
  * Resolves the signed-in staff user and roles once and puts the actor on the server-function
  * context. Middleware authenticates; the use case authorises.
  *
- * First pass: Identity & Access (Better Auth, staff Google sign-in with an allow-list) is not built
+ * First pass: Identity & Access (Better Auth, staff sign-in with invitation-based permissions) is not built
  * yet. Until it is, a development-only header pair identifies the staff user, and only when
  * STAFF_AUTH_DEV=1; otherwise every staff call is refused (CONTENT-IMPLEMENTATION.md › apps).
  */
