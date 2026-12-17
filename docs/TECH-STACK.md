@@ -21,7 +21,7 @@ This is the "separate architecture document" referenced in the PRD's Constraints
 | K2 | Learner data hosted in the EU with a GDPR-governed provider (decided 2026-11-16; PRD amended 2026-11-16 to allow international hosting); POPIA s72 cross-border transfer (DPA + privacy notice); parent consent for children's data recorded | PRD § Constraints; *Hosting → Provider & region* |
 | K3 | Responsive web app (also serves iPhone/iPad users) + native Android app on Google Play, same features; no iOS app | PRD § Constraints, Technical Context |
 | K4 | Runs on 2 GB RAM Android phones; a 15-min session uses < 5 MB data | PRD § Constraints |
-| K5 | Parents: Google or email+password only, automatic linking on a matching verified email; children: no login, parent-issued one-time code/QR (15 min, single use) creating a revocable device credential | PRD AC-A1…A11 |
+| K5 | Parents: Google or email+password only, automatic linking on a matching verified email; children: no login of their own in year 1, parent-issued one-time code/QR (15 min, single use) registering a revocable linked device as the child's sign-in method | PRD AC-A1…A11 |
 | K6 | PayFast onsite checkout + recurring billing, web-only checkout, webhook-driven lifecycle; Android shows no prices | PRD § Accounts & billing |
 | K7 | Multi-brand: brand = configuration record; one Android app per brand from one codebase; per-brand domains, OAuth clients, push, email domains, PayFast merchants; shared parent identity across brands | PRD § Multi-brand |
 | K8 | Language-driven everywhere (web, Android, email, push, landing pages); Afrikaans now, English behind a flag | PRD § Language, AC-X |
@@ -80,7 +80,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | API | Minimum supported app version | Server-driven minSupportedVersionCode (block + Play in-app update) and recommendedVersionCode (nudge) | decided |
 | API | Validation, types and contract | Zod throughout; OpenAPI for `/api/mobile/*` only via @asteasolutions/zod-to-openapi (v8+, Zod v4); OpenAPI Generator → Kotlin client + DTOs | decided |
 | Identity | Auth library & parent sign-in ◆ | Better Auth, self-hosted; Google OAuth + email/password, automatic account linking on a matching verified email | decided |
-| Identity | Child device linking ◆ | Separate device-credential module (hashed one-time codes, rate-limited redemption, opaque long-lived device token, parent revokes) | decided |
+| Identity | Child device linking ◆ | Separate linked-device module (hashed one-time codes, rate-limited redemption, non-exportable device key pair as the child's sign-in method, parent revokes) | decided |
 | Identity | Android session model | Credential Manager → Google ID token → Better Auth ID-token sign-in; email/password via mobile API; bearer token stored encrypted (Android Keystore key) | decided |
 | Identity | Cross-brand parent sign-in | — | pending (research) |
 | Web | Framework ◆ | TanStack Start (React + TypeScript) | decided |
@@ -194,7 +194,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 #### Primary database ◆
 - **Choice:** PostgreSQL 18 as the only operational database: application data, Better Auth tables, pg-boss queues, configuration and brand records, product events and webhook inboxes.
 - **Category:** New
-- **Why:** The data is strongly relational with integrity rules — families, parents, children, device credentials, brands, one subscription per family per brand, billing events, source documents, facts with typed links, questions, rubrics, assessments, mastery per fact, engine outcomes. Billing state must stay consistent with the jobs it triggers.
+- **Why:** The data is strongly relational with integrity rules — families, parents, children, linked devices, brands, one subscription per family per brand, billing events, source documents, facts with typed links, questions, rubrics, assessments, mastery per fact, engine outcomes. Billing state must stay consistent with the jobs it triggers.
 - **Preference:** matched
 - **Alternatives rejected:** a document database (MongoDB, Firestore) — the data is relational; a separate queue (Redis) or analytics store — Postgres covers jobs and events at this scale, with one system to back up.
 - **Consequences:** one stateful service to operate and back up; it is also the single point of failure until separated "only when justified". Heavy reporting queries could compete with live sessions — run them off-peak, or add a read replica when needed.
@@ -319,15 +319,15 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 
 #### Child device linking ◆
 - **Context:** children have no sign-in details (AC-A8). A parent picks a child and taps "Link a device"; Slaag shows a one-time ~8-character code and QR, valid once, for that child only, expiring after 15 minutes (AC-A9). Redeeming it adds the child's profile to the device until the parent removes it (AC-A10). Better Auth's Device Authorization plugin runs the reverse flow (the device shows the code, a user approves elsewhere).
-- **Choice:** A small device-credential module outside Better Auth:
+- **Choice:** A small linked-device module outside Better Auth. A child is a **User**; a linked device is one of the child's **sign-in methods**, working like a background passkey (revised 2026-12-17):
   - **Link codes:** created only by an authenticated parent for one of their children; ~8 characters from an unambiguous alphabet plus a QR encoding; stored hashed with child ID, 15-minute expiry and a used flag.
-  - **Redemption:** the device posts the code with device metadata; rate-limited per IP and per device, invalid attempts counted; success marks the code used and issues an opaque, high-entropy device token.
-  - **Device credentials:** stored hashed in `device_credentials` (child, device label, created, last seen); on Android encrypted with a Keystore key, in a browser an httpOnly, Secure cookie.
-  - **Two principal types:** request handling resolves a *parent* (Better Auth session or bearer token) or a *child device* (device token); authorization rules state which principal each operation accepts.
+  - **Redemption:** the device creates a **non-exportable key pair** (Android Keystore; a non-extractable Web Crypto key in the browser, e.g. ECDSA P-256) and posts the code with the public key and device metadata; rate-limited per IP and per installation, invalid attempts counted; success marks the code used and registers a `linked_devices` row (child, brand, device label, public key, created, last seen).
+  - **Background sign-in:** every ≤ 30 minutes the device signs a timestamped request with a single-use nonce; a valid signature from a non-revoked linked device yields a 30-minute signed access token, verified on each request without a store lookup. The server holds no secret that could sign a child in.
+  - **One kind of principal:** request handling resolves a *User signed in with a method* (Better Auth for parents and staff, the linked device for children); the request-context resolver adds the role from Account, and use cases authorise. A child sign-in policy allows only linked devices in year 1, so other child sign-in methods can be added later without remodelling.
 - **Category:** Build
-- **Why:** matches the PRD's parent-issued flow and keeps children out of the user/credential model.
-- **Alternatives rejected:** credential-less child users in Better Auth plus a custom plugin issuing long-lived sessions — children become special-case "users", and Better Auth upgrades touch custom session internals; Better Auth's Device Authorization plugin — its flow runs the other way.
-- **Consequences:** Slaag owns security-sensitive code (code generation, hashing, rate limiting, token lifecycle) — focused tests and a security review before the pilot. Child devices never hold parent credentials; revoking a device doesn't affect the parent's sessions. AC-A11 (a child using the parent's signed-in app) is handled by authorization: a parent may act for their own children without a device token.
+- **Why:** matches the PRD's parent-issued flow; keeps children out of Better Auth while treating them as Users, so other child sign-in methods (e.g. on devices a parent didn't link) can come later. A key pair can't be copied from app storage or a cookie.
+- **Alternatives rejected:** credential-less child users in Better Auth plus a custom plugin issuing long-lived sessions — Better Auth upgrades touch custom session internals; Better Auth's Device Authorization plugin — its flow runs the other way; an opaque bearer device token — copyable off the device; platform passkeys (WebAuthn) — sync to the parent's other devices and need a fingerprint or PIN, so they can't sign a child in silently.
+- **Consequences:** Slaag owns security-sensitive code (code generation, hashing, request signing and its replay protection, rate limiting, token lifecycle) — focused tests and a security review before the pilot. Child devices never hold parent credentials; revoking a device doesn't affect the parent's sessions. AC-A11 (a child using the parent's signed-in app) is handled by authorization: a parent may act for their own children without a linked device.
 - **Status:** decided
 
 #### Android session model (parents)
@@ -612,7 +612,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | K2 EU hosting + POPIA s72 | Hetzner EU; EU regions for SES, Sentry, Better Stack; DPAs with every processor (below); no analytics SDK; no identifiers sent to AI providers. **PRD amendment pending** |
 | K3 Web + Android, same features | TanStack Start web; native Android; mobile BFF over shared services |
 | K4 2 GB phones, < 5 MB/session | Native Compose + baseline profiles; minSdk 26; Room question cache; images via Cloudflare CDN; test on a real 2 GB device |
-| K5 Parent sign-in; child device linking | Better Auth; device-credential module; Google code scanner |
+| K5 Parent sign-in; child device linking | Better Auth; linked-device module (device key pair); Google code scanner |
 | K6 PayFast web-only, webhook lifecycle | Webhook inbox + pg-boss; no prices in Android (thin client) |
 | K7 Multi-brand | Brand records in Postgres; Android product flavors; brand token JSON; per-brand OAuth, Firebase, SES domains, PayFast merchants. **Open:** cross-brand sign-in (research) |
 | K8 Language-driven | Paraglide + inlang files as single source → Android strings.xml, emails, push; CI fails on missing keys |
