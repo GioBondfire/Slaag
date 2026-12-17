@@ -46,6 +46,8 @@ Unit 2 (large print, no glossary): Sonnet (one PDF) and Haiku v3 (one PDF) were 
 - A **textbook profile** (`profiles/kollig-lewensvaardighede-gr6.md`): the series' running header and footer, which side the margin column is on, each box type and its block kind, typeface traps (1 vs I, o vs a, "Kollig").
 - Prompt v2/v3 rules: transcribe exactly and keep word forms; mark highlighted words `**like this**`; group diagram labels under what they point at (`Meisie:`, `Seun:`, `Meisie en seun:`); leave out footers and page numbers (the number goes in `printedPageNumber`); never add words of the model's own.
 
+**Why not several images per request:** the low resolution came from the PDF route (the provider renders PDF pages itself, at about 120 dpi), not from sending several pages; it happened with Unit 2's 2-page PDF too. Several page *images* in one request would keep their resolution, but image tokens and output are the same per page either way, so it saves only request count. Decided 2026-12-17: one page image per request.
+
 **Why not Haiku for reading:** its errors land in small print, i.e. keyword boxes and diagram labels, where the key terms are. The saving (~$165 per 10,000 pages) is less than the curator time to find them, and a wrong key term that AI review passes reaches learners.
 
 ## 3. Candidate extraction
