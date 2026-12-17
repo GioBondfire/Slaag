@@ -99,14 +99,14 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | Value object | Meaning |
 |---|---|
 | `NormalisedEmail` | Trimmed, lower-cased email; the uniqueness key. No provider-specific rewriting (dots, `+` tags): two addresses are the same only if they normalise to the same string |
-| `Principal` | What authentication proved: `{ userId, method, authenticatedAt, brandId?, childMode? }` where `method` is `password` · `google` · `linkedDevice(deviceId)`; or `Anonymous`. Which app's sign-in produced it (parent app or back office) is known to the resolver of that app, not carried as a method. One shape for every User; the published output of `authenticate` |
-| `SignInMethodKind` | Password · Google · linked device; later kinds are added here (O-I15) |
-| `ChildSignInPolicy` | Which method kinds a child User may hold. Year 1: linked devices only (AC-A8) |
+| `Principal` | What authentication proved: `{ userId, method, authenticatedAt, brandId?, childMode? }` where `method` is `password` · `google` · `linkedDevice(deviceId)` · `parentApp(parentSignInId)` (a child in child mode on the parent's Android app); or `Anonymous`. Which app's sign-in produced it (parent app or back office) is known to the resolver of that app, not carried as a method. One shape for every User; the published output of `authenticate` |
+| `SignInMethodKind` | Password · Google · linked device · parent's app (temporary, child mode on Android); later kinds are added here (O-I15) |
+| `ChildSignInPolicy` | Which method kinds a child User may hold. Year 1: linked devices, and the parent's-app method while a parent has their Android app in child mode (AC-A8, A11) |
 | `LinkCode` | ~8 characters from an **unambiguous alphabet** (no 0/O, 1/I/L), shown grouped as `XXXX-XXXX`; the QR encodes a brand deep link carrying the same code. Only the hash is stored |
 | `DeviceKey` | A **non-exportable key pair** created on the device at linking (Android Keystore; a non-extractable browser key). The device proves possession by signing each background sign-in; the server stores only the **public key**. Nothing the server holds could sign a child in (decided 2026-12-17, I6) |
 | `AccessToken` (child) | Signed, 30-minute token from a background sign-in: child `UserId`, linked-device ID, brand, issued-at, expires-at, key ID. Verified **without a store lookup** |
 | `FreshSignIn` | A sign-in whose `authenticatedAt` is within **10 minutes** (AC-A1d) |
-| `ChildMode` | A parent's sign-in switched to one of the account's children (AC-A11): child ID and when it started |
+| `ChildMode` | A parent's app switched to one of the account's children (AC-A11). **Web:** a flag on the parent's sign-in (child ID, started). **Android:** a temporary **parent's-app sign-in method** of the child User (child ID, the parent's sign-in it hangs off, device public key, started, ended) |
 | `StaffPermission` | Content curator · moderator · system administrator (AC-C35; no teacher role) |
 | `RevocationReason` | Removed by parent · removed by support · child removed from account · account deleted |
 
@@ -119,7 +119,9 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | **Password policy** | Minimum strength (length ≥ 10 and not on a common-password list *(proposed)*); stored only as strong salted hashes, by the provider (AC-A1a) |
 | **Sign-in rate limit** | Repeated failed sign-ins per email and per IP are slowed and then blocked for a window (AC-A1a); same for password-reset and verification requests |
 | **Fresh sign-in** (AC-A1d) | Deleting the account, changing billing and removing a parent need `authenticatedAt` within 10 minutes. Re-authentication: password, Google, or a **one-time code by email** (AC-A17, A11). The emailed code re-authenticates an existing sign-in only; it is never a way to sign in (AC-A12: no email-link login) |
-| **Child mode** (AC-A11) | A parent's own app can switch to one of the account's children without linking. While in child mode, the sign-in authenticates as that **child**: parent screens and actions are refused. Leaving child mode needs a fresh sign-in (web), or the phone's biometrics or screen lock (Android, O-I2) |
+| **Child mode** (AC-A11) | A parent's own app can switch to one of the account's children without linking; while in it, requests are the **child's**, so parent screens and actions are refused. **Web:** the parent's sign-in is flagged and resolves to the child; leaving needs a fresh sign-in (password, Google or emailed code). **Android: the parent's token is locked behind biometrics** (I9): the app registers a temporary child-mode key for the child and gets child access tokens with it exactly like a linked device, then encrypts the parent's token with a Keystore key usable only after a biometric or screen-lock check, and keeps no plain copy. Leaving: the check unlocks the parent's token, and the app ends the child-mode method with it. The server never sees biometrics |
+| **Child-mode method validity** (Android) | A parent's-app method signs the child in only while the parent's sign-in it hangs off is live and child mode hasn't ended; it ends on leaving child mode, on the parent's sign-out or sign-in expiry, and on any end of that sign-in (password reset, erasure). Checked at each background sign-in (every ≤ 30 minutes) |
+| **Child-mode fallbacks** (Android) | **No secure screen lock:** the app can't create a key that needs a check, so entering child mode **ends the parent's sign-in** and leaving means signing in again. **Key invalidated** (a new fingerprint or face was enrolled, which the key is set to refuse, so a child can't enrol their own) or the encrypted token lost: the parent signs in again; the old sign-in is ended when the new one starts on the same installation. **Another child:** switching from one child to a sibling goes through the parent (unlock, then switch) *(proposed)* |
 | **Link-code issuing** | Only for a Child member of an account where the requester is a Parent member, in the brand of the request (authorised by the actor, section 8.1); supersedes the child's previous live code |
 | **Redemption** | Code hash looked up; live and unexpired → Redeemed and a LinkedDevice created in one transaction. Expired, used, superseded or unknown codes get one neutral "code not valid" answer (AC-A12) with no hint which. Attempts rate-limited per IP and per installation ID (O-I5) |
 | **Background sign-in** (child) | The device signs a timestamped request with a single-use nonce using its device key; the signature verifies against the public key of a LinkedDevice that is **not revoked** → new 30-minute access token; updates last signed in at. A revoked device gets "not linked" and the app deletes that child's cached questions and unsent answers and shows the "not linked" screen (AC-A12) |
@@ -187,8 +189,9 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `OnSignInMethodLinking(user, method)` | Sign-in provider hook | Enforces the identity-linking rule (4.3): allows linking only on a verified email |
 | `Reauthenticate(signIn, proof)` | Parent | Password, Google or emailed code → `authenticatedAt = now` on the sign-in |
 | `RequestReauthCode(signIn)` | Parent | Issues a 10-minute single-use code; publishes `ReauthCodeRequested` |
-| `EnterChildMode(signIn, child)` | Parent (authorised for that child) | Sets child mode on the sign-in |
-| `LeaveChildMode(signIn)` | Parent | Requires a fresh sign-in (web) or the Android unlock proof (O-I2); clears child mode |
+| `EnterChildMode(signIn, child, devicePublicKey?)` | Parent (authorised for that child) | **Web:** sets child mode on the sign-in. **Android:** registers the temporary parent's-app method for the child with the app's new child-mode key (child sign-in policy) and returns a first child access token; the app then locks the parent's token behind biometrics |
+| `LeaveChildMode(signIn)` | Parent | **Web:** requires a fresh sign-in; clears the flag. **Android:** called with the parent's token once the biometric or screen-lock check has unlocked it; ends the parent's-app method. The app deletes the child-mode key |
+| `SignInWithParentApp(proof)` | Parent's Android app in child mode, in the background | Like the linked-device background sign-in, plus the child-mode validity rule |
 
 ### 6.2 Device linking
 | Use case | Actor | Does |
@@ -233,7 +236,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 
 | Port | Operations (in short) | Boundary |
 |---|---|---|
-| `SignInProvider` | `authenticate(cookie \| bearer) → { userId, signInId, authenticatedAt, childMode? } \| none`; `setAuthenticatedAt(signIn)`; `setChildMode(signIn, child?)`; `endSignIns(user)`; `removeSignInMethods(user)` | Partial: the provider exposes only `UserId` and these facts (ARCHITECTURE › Boundary map) |
+| `SignInProvider` | `authenticate(cookie \| bearer) → { userId, signInId, authenticatedAt, childMode? } \| none`; `setAuthenticatedAt(signIn)`; `setChildMode(signIn, child?)` (web); `isLive(signIn)`; `endSignIns(user)`; `removeSignInMethods(user)` | Partial: the provider exposes only `UserId` and these facts (ARCHITECTURE › Boundary map) |
 | `DeviceTokenSigner` | `sign(claims) → token`; `verify(token) → claims \| invalid`; key rotation | Full |
 | `DeviceKeyVerifier` | `verify(publicKey, signedRequest) → ok \| invalid` (signature, timestamp window, single-use nonce) | Partial |
 | `SecretHasher` | `hash(secret)`, `matches(secret, hash)` for link codes and re-auth codes: fast keyed hash, as these are high-entropy or short-lived and rate-limited, not passwords | Partial |
@@ -318,8 +321,10 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 2. Within 30 minutes the app's background sign-in fails with "not linked" → it deletes that child's cached questions and unsent answers and shows the "not linked" screen (AC-A12; timing O-I11).
 
 **Child on the parent's own phone**
-1. Parent taps the child's name → `EnterChildMode` → the sign-in now resolves to a child actor.
-2. To get back, the parent unlocks with biometrics (Android) or signs in again (browser) → `LeaveChildMode`.
+1. **Android:** parent taps the child's name → the app creates a child-mode key → `EnterChildMode` → child access token → the parent's token is encrypted with a biometric-gated Keystore key and the plain copy dropped. The app now holds only the child's sign-in (`via: parentApp`).
+2. The child practises; every ≤ 30 minutes the app signs the child in again with the child-mode key.
+3. The parent taps "parent" → fingerprint, face or screen lock → the parent's token is decrypted → `LeaveChildMode` → back on parent screens.
+4. **Browser:** the parent's sign-in is flagged instead; getting back means signing in again.
 
 **Parent deletes the account**
 1. Parent re-authenticates (fresh sign-in) and confirms; Account publishes `AccountErasureDue`.
@@ -337,6 +342,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I6 | Device key | **Non-exportable key pair** on the device (Android Keystore; a non-extractable browser key) signing each background sign-in; the server keeps only the public key (owner, 2026-12-17). Not a platform passkey: those sync to the parent's other devices and ask for a fingerprint or PIN, which a silent child sign-in must not |
 | I7 | Staff Google vs parent Google | **One method, `google`** (owner, 2026-12-17): a method says how someone signed in, not what they may do. Staff rights come only from staff permissions, read only by the back office's own sign-in |
 | I8 | Parent invitations and the owner flag (AC-A1c) | **Account** (owner, 2026-12-17): an invitation is about membership (account, role, 7-day expiry), so Account issues, expires and accepts it; Account accepts when the signed-in User's **verified** email matches the invited address. Identity only signs the invitee in (or registers them) and answers `isEmailVerified` and `emailOf`; it stores no invitation and knows nothing of owners |
+| I9 | Leaving child mode on Android (AC-A11) | **Lock the parent's token behind biometrics** (owner, 2026-12-17): in child mode the app holds only a child sign-in (a temporary parent's-app method with its own device key) and the parent's token encrypted with a Keystore key that needs a biometric or screen-lock check; the check releases the token. Rejected: child mode held on the server and unlocked by a biometric-gated signature (more to build: key registration, challenges, enrolment changes); signing in again every time (poor for a parent handing over the phone several times a day) |
 | I3 | Device revocation timing | 30-minute access tokens verified without a store lookup; a revoked device stops within 30 minutes (Decision Log 2026-11-16, user decision) |
 | I4 | Android parent sign-in | Credential Manager → Google ID token → provider ID-token sign-in; bearer token in the Keystore |
 | I5 | Who authorises | Inbound adapters authenticate; use cases authorise (2026-12-05) |
@@ -344,7 +350,6 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 ### Still open
 | # | Open point | Suggested direction |
 |---|---|---|
-| O-I2 | Leaving child mode on **Android** with biometrics (AC-A11) | On entering child mode the app keeps the parent's bearer token only under a Keystore key that requires biometrics or the screen lock, and uses a child-mode sign-in meanwhile; unlocking releases the token and calls `LeaveChildMode`. The server never sees biometrics |
 | O-I3 | How long a parent sign-in lasts | Web: 30 days, extended on use. Android: until signed out or the password is reset. Every sign-in of a User ends on password reset and on erasure |
 | O-I4 | Staff sign-in details | Same `User` table; staff sign in only to the back office, with Google only, through a separate provider instance and cookie on the back-office subdomain. Open: restrict to one Google Workspace domain; require two-factor before launch; can a staff member also be a parent with the same User (suggest yes, the two sign-ins are separate) |
 | O-I5 | Rate-limiting code redemption | Per IP and per installation ID (e.g. 10 attempts per 15 minutes, then blocked for an hour), as **definitions in the Usage Limits module** if it can take IP and installation subjects; otherwise a small counter table in `identity`. With ~31⁸ possible codes and a 15-minute life, guessing is impractical at that rate |
