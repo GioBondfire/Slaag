@@ -124,7 +124,7 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | **Child-mode fallbacks** (Android) | **No secure screen lock:** the app can't create a key that needs a check, so entering child mode **ends the parent's sign-in** and leaving means signing in again. **Key invalidated** (a new fingerprint or face was enrolled, which the key is set to refuse, so a child can't enrol their own) or the encrypted token lost: the parent signs in again; the old sign-in is ended when the new one starts on the same installation. |
 | **Switching between children** (I10) | In child mode, any of the account's children can switch to a sibling by tapping their name, **with no parent sign-in or unlock**, so siblings can share the parent's phone or browser while the parent is away (AC-A11 accepts that siblings see each other's prep). A child added to the account after child mode started appears only after the parent next enters child mode |
 | **Link-code issuing** | Only for a Child member of an account where the requester is a Parent member, in the brand of the request (authorised by the actor, section 8.1); supersedes the child's previous live code |
-| **Redemption** | Code hash looked up; live and unexpired → Redeemed and a LinkedDevice created in one transaction. Expired, used, superseded or unknown codes get one neutral "code not valid" answer (AC-A12) with no hint which. Attempts rate-limited per IP and per installation ID (O-I5) |
+| **Redemption** | Code hash looked up; live and unexpired → Redeemed and a LinkedDevice created in one transaction. Expired, used, superseded or unknown codes get one neutral "code not valid" answer (AC-A12) with no hint which. Each **failed** attempt is counted in the Usage Limits module per IP address and per installation ID; while either is blocked, attempts are refused before the code is looked up (I14) |
 | **Background sign-in** (child) | The device signs a timestamped request with a single-use nonce using its device key; the signature verifies against the public key of a LinkedDevice that is **not revoked** → new 30-minute access token; updates last signed in at. A revoked device gets "not linked" and the app deletes that child's cached questions and unsent answers and shows the "not linked" screen (AC-A12) |
 | **Child sign-in policy** | Adding a sign-in method to a child User checks `ChildSignInPolicy`; year 1 refuses anything but a linked device. A parent action is refused for any principal whose User is a child, **whatever the method** |
 | **Signing keys** | Access tokens are signed with a current key; the previous key is accepted until its tokens expire, so keys rotate without signing devices out |
@@ -242,7 +242,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `DeviceKeyVerifier` | `verify(publicKey, signedRequest) → ok \| invalid` (signature, timestamp window, single-use nonce) | Partial |
 | `SecretHasher` | `hash(secret)`, `matches(secret, hash)` for link codes and re-auth codes: fast keyed hash, as these are high-entropy or short-lived and rate-limited, not passwords | Partial |
 | `SecretGenerator` | Link codes from the alphabet, re-auth codes | Partial (the kernel's `Random`) |
-| `RedemptionLimiter` | `attempt(ip, installationId) → Allowed \| Blocked{retryAfter}` | Partial (O-I5) |
+| `UsageLimits` | `status(subject)` before a redemption, `consume(subject, "linkCode.failedRedemption")` after a failed one, for an IP subject and an installation subject (ARCHITECTURE › Usage limits) | Shared generic module |
 | Repositories | `Users`, `DeviceLinkCodes`, `LinkedDevices`, `StaffPermissions`; conditional updates for redemption and background sign-in | Full |
 | `EventPublisher`, `JobQueue`, `Clock` | As elsewhere | Shared |
 
@@ -288,7 +288,6 @@ The staff resolver (`apps/backoffice`, today's dev-only `staffAuth` middleware) 
 | `DeviceTokenSigner` | Signed tokens with key IDs | Asymmetric or HMAC signing with keys from the secret store (choice at build time) |
 | `DeviceKeyVerifier` | Signature check of a device's request | Standard signature verification (e.g. ECDSA P-256, which both the Android Keystore and browsers create without exporting the private key) |
 | Repositories | System of record | PostgreSQL `identity` schema, its own database role (`slaag_identity`, ARCHITECTURE › data) |
-| `RedemptionLimiter` | Counters per window | PostgreSQL, or the Usage Limits module (O-I5) |
 | `EventPublisher`, `JobQueue` | Outbox, queue | PostgreSQL outbox, pg-boss |
 
 ### 9.1 The published interface
@@ -348,6 +347,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I11 | How long a parent sign-in lasts | **Web: 30 days, extended on use. Android: until the parent signs out** (owner, 2026-12-17). Every sign-in of a User ends on password reset and on erasure |
 | I12 | Staff sign-in methods | **As generic as possible** (owner, 2026-12-17; no Google Workspace): staff sign in to the back office with the **same methods as parents** (Google with any Google account, or email and password), through a separate sign-in instance and cookie on the back-office subdomain. Who gets in is decided only by **staff permissions**, granted by invitation to an email address and bound on the first sign-in with that address **verified**. **Staff can be parents:** one User holds both; the parent app and the back office are separate sign-ins, so a parent sign-in never carries staff rights and a back-office sign-in never acts as a parent |
 | I13 | Two-step verification for staff | **Skipped for now** (owner, 2026-12-18): staff sign in with a single step, like parents. Deferred in ARCHITECTURE.md's Debt Ledger (D11); the seam is the sign-in provider, which can add an authenticator-app code later without changing Slaag's model |
+| I14 | Limiting link-code attempts | **Usage Limits module** (owner, 2026-12-18): limit `linkCode.failedRedemption`, one counter per **IP address** and one per **installation ID**; **10 failed attempts in 15 minutes** blocks that subject for **1 hour**; no staff alert and no flag (a child mistyping isn't an incident). IP addresses are stored only as keyed hashes and age out with the counters. With ~31⁸ possible codes and a 15-minute life, guessing a live code is impractical |
 | I3 | Device revocation timing | 30-minute access tokens verified without a store lookup; a revoked device stops within 30 minutes (Decision Log 2026-11-16, user decision) |
 | I4 | Android parent sign-in | Credential Manager → Google ID token → provider ID-token sign-in; bearer token in the Keystore |
 | I5 | Who authorises | Inbound adapters authenticate; use cases authorise (2026-12-05) |
@@ -355,7 +355,6 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 ### Still open
 | # | Open point | Suggested direction |
 |---|---|---|
-| O-I5 | Rate-limiting code redemption | Per IP and per installation ID (e.g. 10 attempts per 15 minutes, then blocked for an hour), as **definitions in the Usage Limits module** if it can take IP and installation subjects; otherwise a small counter table in `identity`. With ~31⁸ possible codes and a 15-minute life, guessing is impractical at that rate |
 | O-I6 | Cross-brand sign-in across domains (K7) | Unchanged: research before brand #2. Nothing here assumes one domain: Users are brand-free, sign-ins and linked devices carry the brand |
 | O-I7 | Email change, and a Google account whose email changes | Out of scope for early access; support handles it in the back office (Decision Log 2026-12-09: support functions). Revisit with the first requests |
 | O-I8 | One live code per child, or several | One: a new code supersedes the old one. Simpler to explain and to rate-limit; two phones in a row take two codes anyway |
