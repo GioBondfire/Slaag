@@ -70,7 +70,7 @@ identity/
     contract/             Principal, published events (published language)
   application/            ← ring 2
     use-cases/            one file per command (section 6)
-    queries/              linkedDevices, users for support, emailOf
+    queries/              linkedDevices, users for support, getEmailAddress
     ports/                SignInProvider, DeviceTokenSigner, SecretHasher, repositories, … (section 7)
   adapters/               ← ring 3
     inbound/              sign-in provider hooks, event and job handlers
@@ -227,7 +227,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 |---|---|---|
 | `authenticate(requestCredentials)` | Request-context resolver (every request) | `Principal` (section 4.2) or `Anonymous`; a child's access token is verified by signature and expiry only |
 | `isEmailVerified(user)` | Billing (`StartCheckout` precondition) | Boolean |
-| `emailOf(user)` | Notifications (sending), Marketing (audience uploads, hashed in the adapter) | Email or none (child, erased) |
+| `getEmailAddress(user)` | Notifications (sending), Marketing (audience uploads, hashed in the adapter) | Email or none (child, erased) |
 | `linkedDevices(children, brand)` | Parent's device list (AC-A12) | Per child: label, platform, linked at, last seen, linked by. Linked devices only, never temporary child-mode methods |
 | `isSignInMethodLive(signInMethodRef)` | Prep (starting a prep session, I20) | For a linked device: not revoked (one store lookup). For a hand-over: the hand-over validity rule (the parent's *sign-ins ended at*, erasure) |
 | Back office: user lookup by email, sign-in methods (no secrets), linked devices, staff permissions | System administrator (support) | No password hashes, credentials or tokens ever |
@@ -257,7 +257,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | **Child web routes** | A child's browser | `RedeemLinkCode`, `SignInWithLinkedDevice` (a non-extractable key kept by the browser for this site; the access token in an httpOnly, Secure cookie) |
 | **Back-office server functions** | System administrators | 6.3, support queries, `UnlinkDevice` |
 | **Event and job handlers** | Outbox, job queue | `UnlinkRemovedChildDevices`, `EraseIdentityData`, 6.5 |
-| **Published interface** (in-process) | Request-context resolver, Account, Billing, Notifications, Marketing | `authenticate`, `isEmailVerified`, `emailOf`, `linkedDevices` |
+| **Published interface** (in-process) | Request-context resolver, Account, Billing, Notifications, Marketing | `authenticate`, `isEmailVerified`, `getEmailAddress`, `linkedDevices` |
 
 ### 8.1 The request-context resolver (edge, S9)
 
@@ -296,7 +296,7 @@ The staff resolver (`apps/backoffice`, today's dev-only `staffAuth` middleware) 
 ```
 authenticate(requestCredentials) → Principal
 isEmailVerified(user) → boolean
-emailOf(user) → Email | none
+getEmailAddress(user) → Email | none
 linkedDevices(children, brand) → LinkedDeviceSummary[]
 isSignInMethodLive(signInMethodRef) → boolean   (Prep, when a prep session starts; I20)
 createChildUser() → UserId          (Account, when a child is added)
@@ -347,7 +347,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I5 | Who authorises | Inbound adapters authenticate; use cases authorise (2026-12-05) |
 | I6 | Device key | **Non-exportable key pair** on the device (Android Keystore; a non-extractable browser key) signing each background sign-in; the server keeps only the public key (owner, 2026-12-17). Not a platform passkey: those sync to the parent's other devices and ask for a fingerprint or PIN, which a silent child sign-in must not |
 | I7 | Staff Google vs parent Google | **One method, `google`** (owner, 2026-12-17): a method says how someone signed in, not what they may do. Staff rights come only from staff permissions, read only by the back office's own sign-in |
-| I8 | Parent invitations and the owner flag (AC-A1c) | **Account** (owner, 2026-12-17): an invitation is about membership (account, role, 7-day expiry), so Account issues, expires and accepts it; Account accepts when the signed-in User's **verified** email matches the invited address. Identity only signs the invitee in (or registers them) and answers `isEmailVerified` and `emailOf`; it stores no invitation and knows nothing of owners |
+| I8 | Parent invitations and the owner flag (AC-A1c) | **Account** (owner, 2026-12-17): an invitation is about membership (account, role, 7-day expiry), so Account issues, expires and accepts it; Account accepts when the signed-in User's **verified** email matches the invited address. Identity only signs the invitee in (or registers them) and answers `isEmailVerified` and `getEmailAddress`; it stores no invitation and knows nothing of owners |
 | I9 | Leaving child mode on Android (AC-A11) | **Lock the parent's token behind biometrics** (owner, 2026-12-17): in child mode the app holds only the child's credential (since I41 a stateless hand-over token) and the parent's token encrypted with a Keystore key that needs a biometric or screen-lock check; the check releases the token. Rejected: child mode held on the server and unlocked by a biometric-gated signature (more to build: key registration, challenges, enrolment changes); signing in again every time (poor for a parent handing over the phone several times a day) |
 | I10 | Switching between children in child mode | **No parent sign-in or unlock** (owner, 2026-12-17): child mode covers all the account's children and a child picks their own name, so siblings can share the parent's device while the parent is away |
 | I11 | How long a parent sign-in lasts | **Web: 30 days, extended on use. Android: until the parent signs out** (owner, 2026-12-17). Every sign-in of a User ends on password reset and on erasure |
