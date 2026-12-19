@@ -238,7 +238,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 
 | Port | Operations (in short) | Boundary |
 |---|---|---|
-| `SignInProvider` | `authenticate(cookie \| bearer) → { userId, signInId, authenticatedAt } \| none`; `setAuthenticatedAt(signIn)`; `endSignIn(signIn)`; `endSignIns(user)`; `removeSignInMethods(user)` | Partial: the provider exposes only `UserId` and these facts (ARCHITECTURE › Boundary map) |
+| `SignInProvider` | `authenticate(cookie \| bearer) → { userId, signInId, method: password \| google, app: web \| android \| backOffice, authenticatedAt } \| none` (method and app are recorded when the sign-in is made; I42 needs both); `setAuthenticatedAt(signIn)`; `endSignIn(signIn)`; `endSignIns(user)`; `removeSignInMethods(user)` | Partial: the provider exposes only `UserId` and these facts (ARCHITECTURE › Boundary map) |
 | `DeviceTokenSigner` | `sign(claims) → token`; `verify(token) → claims \| invalid`; key rotation | Full |
 | `DeviceKeyVerifier` | `issueChallenge() → challenge`; `verify(publicKey, challenge, signature) → ok \| invalid` (challenge issued by us, unused, unexpired) | Partial |
 | `SecretHasher` | `hash(secret)`, `matches(secret, hash)` for link codes: fast keyed hash, as these are short-lived and rate-limited, not passwords | Partial |
