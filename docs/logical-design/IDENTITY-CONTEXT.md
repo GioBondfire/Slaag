@@ -188,7 +188,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.1 Parent sign-in (around the provider)
 | Use case | Actor | Does |
 |---|---|---|
-| `OnUserCreated(providerUser)` | Sign-in provider hook | Creates the Slaag `User` with the same `UserId`; publishes `UserRegistered` with the app (parent app or back office) and, for the parent app, the brand of the request. It **never** creates an account: Account decides (I30) |
+| `RegisterUser(providerUser)` | Sign-in provider hook | Creates the Slaag `User` with the same `UserId`; publishes `UserRegistered` with the app (parent app or back office) and, for the parent app, the brand of the request. It **never** creates an account: Account decides (I30) |
 | `OnSignInMethodLinking(user, method)` | Sign-in provider hook | Enforces the identity-linking rule (4.3): allows linking only on a verified email |
 | `Reauthenticate(signIn, proof)` | Parent | Password, Google or emailed code → `authenticatedAt = now` on the sign-in |
 | `RequestReauthCode(signIn)` | Parent | Issues a 10-minute single-use code; publishes `ReauthCodeRequested` |
@@ -309,7 +309,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 ## 10. End-to-end flows
 
 **Parent registers with email and password, later uses Google**
-1. Parent registers on the brand's domain → provider creates the user (unverified) → `OnUserCreated` → User + `UserRegistered` → Account finds no account or invitation for the User and starts onboarding (consent, AC-A2). The verification link goes out (`EmailVerificationRequested` → Notifications).
+1. Parent registers on the brand's domain → provider creates the user (unverified) → `RegisterUser` → User + `UserRegistered` → Account finds no account or invitation for the User and starts onboarding (consent, AC-A2). The verification link goes out (`EmailVerificationRequested` → Notifications).
 2. Parent clicks the link → email verified → checkout is now allowed.
 3. Weeks later the parent taps "Sign in with Google" with the same address → linking rule: verified match → Google method attached to the same User; same account (AC-A1b).
 
