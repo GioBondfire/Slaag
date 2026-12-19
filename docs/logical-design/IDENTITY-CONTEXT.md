@@ -199,6 +199,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 |---|---|---|
 | `IssueLinkCode(child)` | Parent (any parent level) of the child's account, not in child mode | Supersedes the child's live code; creates a new code; returns the code and the QR payload **once** |
 | `RedeemLinkCode(code, installationId, deviceMetadata, deviceKey)` | Visitor (child's device or browser) | Rate limit → redemption rule → child sign-in policy → LinkedDevice registered as the child's sign-in method with its device key → `DeviceLinked`; returns a first access token |
+| `IssueSignInChallenge()` | Child's device, in the background | Issues a random challenge (single use, valid 2 minutes) for the next `SignInWithLinkedDevice` |
 | `SignInWithLinkedDevice(proof)` | Child's device, in the background | Background sign-in rule (4.3) |
 | `UnlinkDevice(device, reason)` | Parent of the child's account; system administrator (support) | Revoked; `DeviceRevoked` |
 | `UnlinkRemovedChildDevices(ChildRemoved)` | Event handler (Account) | Cancels the child's live link code and revokes every link of the child, reason "child removed from account" |
@@ -253,8 +254,8 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 |---|---|---|
 | **Sign-in provider routes** (`/api/auth/*` in `apps/web`; a separate staff instance in `apps/backoffice` with the same methods) | Parents, staff | Provider flows; hooks → 6.1, 6.3 |
 | **Parent web server functions** | Parents | `Reauthenticate`, `HandOver`, `IssueLinkCode`, `UnlinkDevice`, `getLinkedDevices` |
-| **Mobile API** (`/api/mobile/v1/*`) | Android app | Google ID-token sign-in and email/password sign-in returning a bearer token (TECH-STACK › *Android session model*); the same parent calls as the web; `RedeemLinkCode`, `SignInWithLinkedDevice` (device key in the Android Keystore) |
-| **Child web routes** | A child's browser | `RedeemLinkCode`, `SignInWithLinkedDevice` (a non-extractable key kept by the browser for this site; the access token in an httpOnly, Secure cookie) |
+| **Mobile API** (`/api/mobile/v1/*`) | Android app | Google ID-token sign-in and email/password sign-in returning a bearer token (TECH-STACK › *Android session model*); the same parent calls as the web; `RedeemLinkCode`, `IssueSignInChallenge`, `SignInWithLinkedDevice` (device key in the Android Keystore); `RenewHandOverAccess` for child mode |
+| **Child web routes** | A child's browser | `RedeemLinkCode`, `IssueSignInChallenge`, `SignInWithLinkedDevice`, and `RenewHandOverAccess` for child mode (a non-extractable key kept by the browser for this site; the access token in an httpOnly, Secure cookie) |
 | **Back-office server functions** | System administrators | 6.3, support queries, `UnlinkDevice` |
 | **Event and job handlers** | Outbox, job queue | `UnlinkRemovedChildDevices`, `EraseIdentityData`, 6.5 |
 | **Published interface** (in-process) | Request-context resolver, Account, Billing, Notifications, Marketing | `authenticate`, `isEmailVerified`, `getEmailAddress`, `getLinkedDevices` |
