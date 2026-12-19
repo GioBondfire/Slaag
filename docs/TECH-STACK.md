@@ -82,7 +82,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Identity | Auth library & parent sign-in ◆ | Better Auth, self-hosted; Google OAuth + email/password, automatic account linking on a matching verified email | decided |
 | Identity | Child device linking ◆ | Separate linked-device module (hashed one-time codes, rate-limited redemption, non-exportable device key pair as the child's sign-in method, parent revokes) | decided |
 | Identity | Android session model | Credential Manager → Google ID token → Better Auth ID-token sign-in; email/password via mobile API; bearer token stored encrypted (Android Keystore key) | decided |
-| Identity | Cross-brand parent sign-in | — | pending (research) |
+| Identity | Cross-brand parent sign-in | One shared identity; a separate sign-in per brand domain (one sign-in-provider instance per brand over the same tables); no single sign-on for now | decided |
 | Web | Framework ◆ | TanStack Start (React + TypeScript) | decided |
 | Web | UI components & styling | Mantine 9 (React 19.2+); per-brand theme from the brand record | decided |
 | Web | Data fetching & forms | TanStack Query + TanStack Form (Zod validators) | decided |
@@ -341,9 +341,9 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Cross-brand parent sign-in
-- **Status:** pending (research)
-- **To learn:** how one parent identity works across brand domains (K7) when cookies are per domain: a central auth domain with redirects, or a token exchange between brand apps.
-- **Decide by:** before brand #2. Not needed for the single-brand pilot, but must not be designed out.
+- **Choice:** one shared parent identity, a separate sign-in on each brand's domain (owner, 2026-12-19; IDENTITY-CONTEXT.md I47). Each brand runs its own Better Auth instance (its domain, cookie and Google client) over the same tables; Google's account ID is the same for every client, so the same Google account or email and password finds the same User on every brand (AC-B5). A parent who uses two brands signs in once on each.
+- **Alternatives rejected (for now):** a central sign-in domain with redirects, or a token exchange between brand apps (single sign-on): more to build and not required by AC-B5; can be added later without changing the model.
+- **Status:** decided
 
 ### Web application
 
@@ -676,6 +676,5 @@ Rough monthly estimates, checked 2026-11-16 from third-party sources where noted
   2. ~~Engine constraint, AC-E8 and Technical Context: grading by evaluation model with confidence threshold, not keyword/semantic similarity~~ — **done 2026-11-16** (PRD Revision 13).
 - **Research — grader Afrikaans accuracy (AC-E9):** Haiku 5.5 Verdict and key-point agreement and Sonnet escalation rate on a labelled evaluation set before the January 2027 pilot (*Engine → Answer evaluation*).
 - **Deployment and server-management tool:** undecided (Coolify was proposed; reopened 2026-12-19). See *Hosting & infrastructure → Deployment and server-management tool*.
-- **Research — cross-brand parent sign-in (K7):** decide before brand #2 (*Identity → Cross-brand parent sign-in*).
 - **PayFast amount changes:** confirm the subscription API can change the recurring amount for partner-campaign discounts (PRD Revision 11).
 - **POPIA s72 follow-ups:** sign DPAs with every processor listed above; privacy notice states EU storage and lists processors.
