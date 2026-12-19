@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Identity & Access context: from a person signing in (a parent, a staff member, or a child through a linked device) to every request reaching a use case with a known **actor**. It covers the context's model, lifecycles, use cases, ports, inbound and outbound adapters, the published interface, and how authentication here meets authorisation in the use cases. Points still open are listed in [Open points](#11-open-points).
 
-> **Status: draft for review (2026-12-17).** Decisions marked *(proposed)* are new in this document and need the owner's confirmation before they go into ARCHITECTURE.md's Decision Log.
+> **Status (2026-12-19):** reviewed with the owner; decisions I1–I23 are confirmed and logged in ARCHITECTURE.md. Still open: cross-brand sign-in (O-I6, before brand #2) and child sign-in on devices a parent didn't link (O-I15, later).
 
 ---
 
@@ -116,7 +116,7 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 |---|---|
 | **Identity linking** (AC-A1b) | A Google sign-in whose email (verified by Google) matches a User attaches the Google method to that User. An email/password registration on an email that already has a User does **not** create a second User: the person is told to sign in (or reset the password), and the password method is attached only after the email is verified through the link. Never link on an unverified email |
 | **Email verified** | Google's email counts as verified; email and password needs the verification link (AC-A1a). Checkout requires it (Billing's precondition, read through `isEmailVerified`) |
-| **Password policy** | Minimum strength (length ≥ 10 and not on a common-password list *(proposed)*); stored only as strong salted hashes, by the provider (AC-A1a) |
+| **Password policy** | Minimum strength: **at least 8 characters** and not on a common-password list (I22); stored only as strong salted hashes, by the provider (AC-A1a) |
 | **Sign-in rate limit** | Repeated failed sign-ins per email and per IP are slowed and then blocked for a window (AC-A1a); same for password-reset and verification requests |
 | **Fresh sign-in** (AC-A1d) | Deleting the account, changing billing and removing a parent need `authenticatedAt` within 10 minutes. Re-authentication: password, Google, or a **one-time code by email** (AC-A17, A11). The emailed code re-authenticates an existing sign-in only; it is never a way to sign in (AC-A12: no email-link login) |
 | **Child mode** (AC-A11) | A parent's own app can switch to one of the account's children without linking; while in it, requests are the **child's**, so parent screens and actions are refused. **Web:** the parent's sign-in is flagged and resolves to the child; leaving needs a fresh sign-in (password, Google or emailed code). **Android: the parent's token is locked behind biometrics** (I9): the app registers a temporary child-mode key for **each of the account's children** and gets child access tokens with them exactly like a linked device, then encrypts the parent's token with a Keystore key usable only after a biometric or screen-lock check, and keeps no plain copy. Leaving: the check unlocks the parent's token, and the app ends the child-mode method with it. The server never sees biometrics |
@@ -267,7 +267,7 @@ One resolver per app, run once per request before any use case. It turns credent
 2. **Principal** from `identity.authenticate`.
 3. **Membership** from Account's published interface: the User's account and role in this brand (owner, parent or child) and, for a parent, the account's children.
 4. **Access** from Billing (`access(account, brand, product)`), read live, so a suspension blocks children on the next request (AC-A15) whatever their access token says.
-5. The **actor**, a plain value passed inward. Proposed shape, replacing today's `customer` variant in `@slaag/core/shared` *(proposed)*:
+5. The **actor**, a plain value passed inward. Shape, replacing today's `customer` variant in `@slaag/core/shared` (I23):
 
 ```
 Actor =
@@ -356,6 +356,9 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I18 | One device key per child link, or per installation | **Per child link**, as with passkeys: each User has their own on a shared phone. Revoking one sibling never touches the other, and a device shared by children of two accounts (rare) needs no special case (owner, 2026-12-19) |
 | I19 | Do child Users need to exist in Identity at all | **Yes (owner, 2026-12-17):** a child is a full User whose sign-in methods are, for now, only linked devices. Created by Account through `createChildUser()` |
 | I20 | How quickly removing a device takes effect (AC-A12) | **Within 30 minutes, and no new prep session** (owner, 2026-12-19): requests stay verified from the 30-minute access token alone, and Prep checks `isSignInMethodLive` when a prep session **starts** (one lookup per session, not per request), so a removed device can only finish the session it is in. PRD AC-A12 reworded to match |
+| I21 | Browser links that go stale (cookies cleared, old phone) | The parent's device list shows **"last seen"** (AC-A12) so the parent can remove old entries; **no automatic expiry** in early access (owner, 2026-12-19) |
+| I22 | Password strength (AC-A1a) | **At least 8 characters** and not on a common-password list, checked by the sign-in provider (owner, 2026-12-19) |
+| I23 | Actor shape | Separate **`parent`** (account, owner flag, last authenticated, children) and **`child`** (account, how they got in) actors replace `customer` (owner, 2026-12-19). Code follow-up when Identity is built: Content's problem reports accept a parent or child actor (today `actor.kind === "customer"`, `problem-reports.ts`) and take the account from the actor; `ActorRef` gains `parent` and `child` kinds, and stored `customer:` references are migrated (no production data yet) |
 | I3 | Device revocation timing | 30-minute access tokens verified without a store lookup; a revoked device stops within 30 minutes (Decision Log 2026-11-16, user decision) |
 | I4 | Android parent sign-in | Credential Manager → Google ID token → provider ID-token sign-in; bearer token in the Keystore |
 | I5 | Who authorises | Inbound adapters authenticate; use cases authorise (2026-12-05) |
@@ -364,5 +367,4 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | # | Open point | Suggested direction |
 |---|---|---|
 | O-I6 | Cross-brand sign-in across domains (K7) | Unchanged: research before brand #2. Nothing here assumes one domain: Users are brand-free, sign-ins and linked devices carry the brand |
-| O-I13 | Browser links that go stale (cookies cleared, old phone) | Show "last seen" in the parent's device list (AC-A12) so the parent can remove them; no automatic expiry in early access |
 | O-I15 | Children signing in on devices the parent didn't link (later) | The model allows it: add a `SignInMethodKind` and widen `ChildSignInPolicy`. Candidates: a child username and PIN or password created by the parent, a code the child types on a school computer, or a school's sign-in. Open questions when it comes: POPIA and consent for a child credential, what the PRD's AC-A8 becomes, whether such a sign-in is per brand. |
