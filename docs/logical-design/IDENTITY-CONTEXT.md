@@ -319,7 +319,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 **Parent links a child's phone**
 1. Parent (web) picks the child → `IssueLinkCode` → code `K7QM-2XRP` and QR, valid 15 minutes.
 2. On the child's phone, the brand's app creates a device key in the Keystore and scans the QR → `RedeemLinkCode` → the phone is registered as a sign-in method of the child's User → first access token.
-3. Every ≤ 30 minutes the app signs the child in again in the background with the device key. Each request carries the token; the resolver verifies it without a store lookup and reads Access live.
+3. Every ≤ 30 minutes the app signs the child in again in the background: it asks for a challenge (`IssueSignInChallenge`), signs it with the device key (`SignInWithLinkedDevice`) and gets a new 30-minute access token. Each request carries the token; the resolver verifies it without a store lookup and reads Access live.
 4. A sibling is linked to the same phone with a second code → second LinkedDevice; the app shows both names (AC-A11).
 
 **Parent removes the phone**
