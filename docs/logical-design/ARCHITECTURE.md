@@ -194,6 +194,7 @@ Other aggregates are referenced by ID only; consistency between aggregates is ev
 | Identity | **User** | One User per verified email, whatever the sign-in method; a Child user holds only the sign-in methods the child sign-in policy allows (year 1: linked devices) and otherwise acts only through a parent's app |
 | Identity | **DeviceLinkCode** | Single use, one child, valid 15 minutes; at most one live per child and brand; cancelled when the child is removed or the account deleted. Redeeming it and creating the LinkedDevice is **one transaction** (an exception to one aggregate per transaction) |
 | Identity | **LinkedDevice** | A **sign-in method of one child User** on one device and brand: holds the public half of a non-exportable **device key**; each background sign-in signed with it yields a **30-minute access token**; once revoked, it can't obtain a new access token, so it stops working within 30 minutes |
+| Identity | **ChildModeHandover** | Android child mode on the parent's phone: one per hand-over, one device key per child; a key signs its child in only while the hand-over is open and the parent's sign-in is live; never shown as a linked device |
 | Rewards | **CreditLedger** | One per child; credits only from credit-table activities |
 | Rewards | **Streak**, **RewardGoal** | One streak per child; goal progress derived from the ledger |
 
