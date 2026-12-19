@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Identity & Access context: from a person signing in (a parent, a staff member, or a child through a linked device) to every request reaching a use case with a known **actor**. It covers the context's model, lifecycles, use cases, ports, inbound and outbound adapters, the published interface, and how authentication here meets authorisation in the use cases. Points still open are listed in [Open points](#11-open-points).
 
-> **Status (2026-12-19):** reviewed with the owner; decisions I1–I39 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: cross-brand sign-in (O-I6, before brand #2) and child sign-in on devices a parent didn't link (O-I15, later).
+> **Status (2026-12-19):** reviewed with the owner; decisions I1–I40 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: cross-brand sign-in (O-I6, before brand #2) and child sign-in on devices a parent didn't link (O-I15, later).
 
 ---
 
@@ -51,7 +51,7 @@ User (a person; children marked as such)
   │          └─ created by redeeming a DeviceLinkCode (15 min, single use) issued by a parent
   │
   ├── SignIn (parent or staff: web cookie | Android bearer)   authenticatedAt, childMode?
-  └── StaffPermissions (content curator | moderator | system administrator)
+  └── staff permissions, an attribute of the User (content curator | moderator | system administrator; empty for everyone else)
 ```
 
 ---
@@ -63,9 +63,8 @@ The four rings from [ARCHITECTURE.md › Layer Map](ARCHITECTURE.md#layer-map--d
 ```
 identity/
   domain/                 ← ring 1: no I/O, no framework
-    users/                User (child marker), SignInMethodKind, ChildSignInPolicy, NormalisedEmail
+    users/                User (child marker, staff permissions), SignInMethodKind, ChildSignInPolicy, NormalisedEmail
     devices/              DeviceLinkCode, LinkedDevice, LinkCodeAlphabet, AccessTokenPolicy
-    staff/                StaffPermissions
     sign-in/              FreshSignIn rule, ChildMode, ChildModeHandover
     contract/             Principal, published events (published language)
   application/            ← ring 2
@@ -87,11 +86,10 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 
 | Aggregate | Identity | Holds | Invariants |
 |---|---|---|---|
-| **User** | `UserId`; unique on **normalised email** (parents and staff) | **Child marker** (set only by `createChildUser`; parent-ness is Account's role and staff-ness is `StaffPermissions`, never stored on the User, I31), normalised email and **email verified** flag (parents and staff only: **a child never has an email**, I34), display name from sign-up (parents and staff), created, erased-at. **No list of sign-in methods** (I35): each method (the provider's password and Google records, a `LinkedDevice`, a child-mode method) points to its User, so linking or revoking never changes the User | One User per verified email, whatever the method (AC-A1b); an unverified email/password registration never takes over a User whose email is verified elsewhere (linking happens **only on a verified email**); a child User may hold only the sign-in method kinds the **child sign-in policy** allows (linked devices and the parent's-app method, AC-A8), checked when a method is created, against the child marker; an erased User has no email and no sign-in methods. **Stored in two tables sharing one `UserId`** (I34): `identity.users` (Slaag's: every person, children included, with the child marker and erased-at) and the provider's user table renamed **`sign_in_profile`** (only Users with an email: email, verified flag, name). Children never sign in through the provider, so they have no sign-in profile |
+| **User** | `UserId`; unique on **normalised email** (parents and staff) | **Child marker** (set only by `createChildUser`; parent-ness is Account's role, never stored on the User, I31), **staff permissions** (a set, empty for everyone but staff and always empty for a child, I40), normalised email and **email verified** flag (parents and staff only: **a child never has an email**, I34), display name from sign-up (parents and staff), created, erased-at. **No list of sign-in methods** (I35): each method (the provider's password and Google records, a `LinkedDevice`, a child-mode method) points to its User, so linking or revoking never changes the User | One User per verified email, whatever the method (AC-A1b); an unverified email/password registration never takes over a User whose email is verified elsewhere (linking happens **only on a verified email**); a child User may hold only the sign-in method kinds the **child sign-in policy** allows (linked devices and the parent's-app method, AC-A8), checked when a method is created, against the child marker; only a system administrator changes staff permissions; there is always at least one system administrator (checked across Users by `ChangeStaffPermissions` under one lock, I40); an erased User has no email, no sign-in methods and no staff permissions. **Stored in two tables sharing one `UserId`** (I34): `identity.users` (Slaag's: every person, children included, with the child marker and erased-at) and the provider's user table renamed **`sign_in_profile`** (only Users with an email: email, verified flag, name). Children never sign in through the provider, so they have no sign-in profile |
 | **DeviceLinkCode** | `DeviceLinkCodeId`; unique on the **code hash** while live | Child `UserId`, brand, issuing parent `UserId`, code hash, issued-at, expires-at (issued + 15 min), state | Single use, one child, valid 15 minutes (AC-A9); redeemed **at most once** (conditional update: live and unexpired → Redeemed); at most **one live code per child per brand**: issuing a new one supersedes the previous (I16); a live code is **cancelled** when its child is removed from the account or the account is deleted (I36); only the brand it was issued for can redeem it (I27) |
 | **LinkedDevice** *(a child's sign-in method)* | `LinkedDeviceId` (`DeviceId` in other contexts) | Child `UserId`, brand, **installation ID** (random, generated by the app or browser on first run, used only to group links and to rate-limit), device label (model or browser, from device metadata), platform (Android, web), **device public key**, linked-at, linked-by (parent `UserId`), last signed in at, state, revoked-at and by whom, revocation reason | Belongs to one child User (I18): a device used by two siblings holds two links, each with its own key, exactly as two people can each have a passkey on one phone; a revoked device can't obtain a new access token (invariant 13); revocation is final (re-linking creates a new LinkedDevice); per brand (AC-B5a: each brand has its own app) |
 | **ChildModeHandover** *(Android child mode, I38)* | `ChildModeHandoverId` | The parent's sign-in it hangs off, the parent `UserId`, brand, installation ID, one **child key** per child of the account (child `UserId`, device public key, last signed in at), started, ended-at and why (parent took the phone back, parent's sign-in ended, child removed, account deleted) | At most one open hand-over per parent sign-in; a child key signs its child in only while the hand-over is open **and** the parent's sign-in is live; ending is final (the next hand-over is a new one); never shown in the parent's device list; background sign-in uses the same challenge-and-signature rule as a linked device |
-| **StaffPermissions** | `UserId` of a staff User; before first sign-in, keyed by the invited **email** | Set of permissions (content curator, moderator, system administrator), granted-by and when, history | Only a system administrator changes permissions; there is always at least one system administrator; a system administrator can always act (CONTENT-CONTEXT › Roles) |
 
 **SignIn** (a parent's or staff member's signed-in browser or app) is the sign-in provider's record, not a Slaag aggregate. Slaag reads two facts from it through the `SignInProvider` port (`authenticatedAt`, `childMode`) and writes them only through that port. The word for it in Slaag's code is **sign-in**, never "session" (glossary: a session is a prep session).
 
@@ -144,7 +142,7 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | `DeviceRevoked { device, child, brand, reason }` | A linked device is revoked | Read models; Prep (stop counting the device as active) |
 | `UserErased { user }` | A User's identity data is erased | Read models that keep a user's name or email |
 
-**Internal:** `LinkCodeIssued`, `LinkCodeRedeemed`, `StaffPermissionsChanged` (audited).
+**Internal:** `LinkCodeIssued`, `LinkCodeRedeemed`, `StaffPermissionsChanged` (on the User; audited).
 
 ---
 
@@ -176,8 +174,9 @@ While Active, the device signs the child in again in the background every ≤ 30
 
 **Staff permissions**
 ```
- Invited (email, permissions, set-password link) ──(first back-office sign-in, Google or the link, email verified)──► Active ──(revoked)──► None
+ Invited (User with permissions, email not yet verified) ──(first back-office sign-in: Google, or the set-password link)──► Active ──(permissions emptied)──► no access
 ```
+Staff permissions are an attribute of the User, not a separate thing (I40); "invited" just means the User has permissions but hasn't signed in yet.
 Back-office sign-in is refused for a User with no staff permissions. A revocation applies on the next request: the back office checks permissions on every request (low volume), unlike device tokens.
 
 ---
@@ -209,9 +208,9 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.3 Staff
 | Use case | Actor | Does |
 |---|---|---|
-| `InviteStaff(email, permissions)` | System administrator | Creates the permissions record keyed by email and publishes `StaffInvited`; the invitation email carries a **set-password link** (single use, 7 days) that also verifies the address, and says Google with that address works too (I33). The back office has **no open sign-up** |
-| `ChangeStaffPermissions(user, permissions)` | System administrator | Keeps at least one system administrator; audited |
-| `OnStaffSignIn(providerUser)` | Back-office sign-in provider hook | Binds an invitation to the User on first sign-in, **only once the User's email is verified** (Google's counts, and so does following the set-password link); refuses the sign-in if the User has no permissions. A User who already exists as a parent keeps their password; the set-password link then only verifies and binds |
+| `InviteStaff(email, permissions)` | System administrator | Finds the User with that email or **creates one** (with an unverified sign-in profile), sets their staff permissions and publishes `StaffInvited`; the invitation email carries a **set-password link** (single use, 7 days) that also verifies the address, and says Google with that address works too (I33). The back office has **no open sign-up** |
+| `ChangeStaffPermissions(user, permissions)` | System administrator | Sets the User's staff permissions (empty removes access); changes that remove administrator permission run under one lock so at least one system administrator always remains; audited |
+| `OnStaffSignIn(providerUser)` | Back-office sign-in provider hook | Refuses the sign-in if the User has no staff permissions or their email isn't verified (Google's counts, and so does following the set-password link). A User who already exists as a parent keeps their password; the set-password link then only verifies the address |
 | `BootstrapFirstAdministrator(email)` | Operator script (system) | Only when no system administrator exists |
 
 ### 6.4 Account erasure
@@ -247,7 +246,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `SecretHasher` | `hash(secret)`, `matches(secret, hash)` for link codes and re-auth codes: fast keyed hash, as these are high-entropy or short-lived and rate-limited, not passwords | Partial |
 | `SecretGenerator` | Link codes from the alphabet, re-auth codes | Partial (the kernel's `Random`) |
 | `UsageLimits` | `status(subject)` before a redemption, `consume(subject, "linkCode.failedRedemption")` after a failed one, for an IP subject and an installation subject (ARCHITECTURE › Usage limits) | Shared generic module |
-| Repositories | `Users`, `DeviceLinkCodes`, `LinkedDevices`, `ChildModeHandovers`, `StaffPermissions`; conditional updates for redemption and background sign-in | Full |
+| Repositories | `Users`, `DeviceLinkCodes`, `LinkedDevices`, `ChildModeHandovers`; conditional updates for redemption and background sign-in | Full |
 | `EventPublisher`, `JobQueue`, `Clock` | As elsewhere | Shared |
 
 ## 8. Inbound adapters
@@ -282,7 +281,7 @@ Actor =
 
 The child actor is a **User** like the others; `via` is the one reference to how the child got in (today a linked device or the parent's app, on either platform; later another sign-in method, O-I15), so a rule can depend on it if it ever needs to. A parent sign-in in child mode resolves to a **child** actor (`via: parentApp(signInId)`), so no parent use case can be reached from it (AC-A11). Use cases authorise with small shared helpers next to today's `requireCurator`: `requireParentOf(actor, child)`, `requireOwner(actor)`, `requireFreshSignIn(actor, clock)`, `requireChild(actor, child)`. Each rule lives once, next to its operation, valid for every entry point.
 
-The staff resolver (`apps/backoffice`, today's dev-only `staffAuth` middleware) becomes: brand none, principal from the staff sign-in instance, permissions from `StaffPermissions` → `{ kind: "staff" }`. The field is `permissions` (glossary, 2026-11-24); today's code calls it `roles` and `StaffRole`, renamed when Identity is built.
+The staff resolver (`apps/backoffice`, today's dev-only `staffAuth` middleware) becomes: brand none, principal from the staff sign-in instance, permissions from the User → `{ kind: "staff" }`. The field is `permissions` (glossary, 2026-11-24); today's code calls it `roles` and `StaffRole`, renamed when Identity is built.
 
 ## 9. Outbound adapters
 
@@ -372,7 +371,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I28 | Revealing who has an account | Registration always answers "check your email"; the email says whether to verify or to sign in (review, 2026-12-19) |
 | I29 | Who decides what account deletion erases | **Account**: `AccountErasureDue` lists the children and the Users with no other membership; Identity erases what it's told (review, 2026-12-19) |
 | I30 | What `UserRegistered` means | Only "a new User"; Account decides whether that starts onboarding, waits for an invitation, or (back office) means nothing (review, 2026-12-19) |
-| I31 | User kind | Only a **child marker** on the User; being a parent is Account's role and being staff is `StaffPermissions` (review, 2026-12-19) |
+| I31 | User kind | Only a **child marker** on the User; being a parent is Account's role (review, 2026-12-19). *Staff permissions moved onto the User by I40* |
 | I32 | Child mode on web and Android | One sign-in method kind, **parent's app through sign-in S**, on both platforms; Android adds device keys for background sign-in. One `via` reference on the child actor, and the session-start check covers both (review, 2026-12-19) |
 | I33 | Staff with a password | No open sign-up in the back office; the invitation email carries a single-use set-password link (7 days) that also verifies the address (review, 2026-12-19) |
 | I34 | Children and email; where Users are stored | **A child never has an email** (owner, 2026-12-19). So Users live in two tables sharing one `UserId`: `identity.users` (every person: child marker, erased-at) and the provider's user table, renamed `sign_in_profile` (parents and staff only: email, verified flag, name). Children never sign in through the provider (their sign-in is Slaag's linked-device module), and get no placeholder emails. Rejected: children in the provider's table with placeholder addresses and a custom plugin issuing their sign-ins (every email feature must skip placeholders; upgrades touch the provider's sign-in internals; per-request lookups instead of 30-minute tokens) |
@@ -381,6 +380,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I37 | Redemption across two aggregates | Marking the code Redeemed and creating the LinkedDevice happen in **one database transaction**, a recorded exception to one aggregate per transaction (owner, 2026-12-19) |
 | I38 | Where Android child mode lives | Its own aggregate, **ChildModeHandover**: one per hand-over, one key per child, ended when the parent takes the phone back or their sign-in ends; invisible to parents. Not a kind of LinkedDevice, which parents see and manage (owner, 2026-12-19). Web child mode stays a flag on the parent's sign-in |
 | I39 | Linked devices on account deletion | Erased children's linked devices and hand-over keys are **deleted**, not kept as revoked rows (owner, 2026-12-19; PRD AC-A17) |
+| I40 | Staff permissions | **An attribute of the User**, not an aggregate (owner, 2026-12-19): a set of permissions, empty for non-staff. Inviting creates or finds the User by email and sets the permissions; there is no separate invitation record. "At least one system administrator" is checked across Users by `ChangeStaffPermissions` under one lock, and `BootstrapFirstAdministrator` recovers if it is ever broken |
 
 ### Still open
 | # | Open point | Suggested direction |
