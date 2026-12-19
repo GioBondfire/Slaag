@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Identity & Access context: from a person signing in (a parent, a staff member, or a child through a linked device) to every request reaching a use case with a known **actor**. It covers the context's model, lifecycles, use cases, ports, inbound and outbound adapters, the published interface, and how authentication here meets authorisation in the use cases. Points still open are listed in [Open points](#11-open-points).
 
-> **Status (2026-12-19):** reviewed with the owner; decisions I1–I41 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: cross-brand sign-in (O-I6, before brand #2) and child sign-in on devices a parent didn't link (O-I15, later).
+> **Status (2026-12-19):** reviewed with the owner; decisions I1–I42 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: cross-brand sign-in (O-I6, before brand #2) and child sign-in on devices a parent didn't link (O-I15, later).
 
 ---
 
@@ -104,7 +104,7 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | `LinkCode` | ~8 characters from an **unambiguous alphabet** (no 0/O, 1/I/L), shown grouped as `XXXX-XXXX`; the QR encodes a brand deep link carrying the same code. Only the hash is stored |
 | `DeviceKey` | A **non-exportable key pair** created on the device at linking (Android Keystore; a non-extractable browser key). The device proves possession by signing each background sign-in; the server stores only the **public key**. Nothing the server holds could sign a child in (decided 2026-12-17, I6) |
 | `AccessToken` (child) | Signed, 30-minute token from a background sign-in: child `UserId`, sign-in method reference, brand, issued-at, expires-at, key ID. Verified **without a store lookup**; refused when its brand isn't the brand of the request (I27) |
-| `FreshSignIn` | A sign-in whose `authenticatedAt` is within **10 minutes** (AC-A1d) |
+| `FreshSignIn` | A sign-in whose `authenticatedAt` is within **10 minutes** (AC-A1d), or a Google sign-in in the Android app, which always counts as fresh (I42) |
 | `HandOverToken` | **Child mode, carried by the client** (AC-A11, I41): a signed token naming the account, **every Child member of the account** at the time, the brand, the issuing parent `UserId` and when it was issued; lifetime as a parent sign-in (web 30 days, Android none, I11). The server stores nothing about it. Each request sends a 30-minute child access token renewed from it, for the child picked on screen; a child switches to a sibling by picking their name |
 | `StaffPermission` | Content curator · moderator · system administrator (AC-C35; no teacher role) |
 | `RevocationReason` | Removed by parent · removed by support · child removed from account · account deleted |
@@ -117,7 +117,7 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | **Email verified** | Google's email counts as verified; email and password needs the verification link (AC-A1a). Checkout requires it (Billing's precondition, read through `isEmailVerified`) |
 | **Password policy** | Minimum strength: **at least 8 characters** and not on a common-password list (I22); stored only as strong salted hashes, by the provider (AC-A1a) |
 | **Sign-in rate limit** | Repeated failed sign-ins per email and per IP are slowed and then blocked for a window (AC-A1a); same for password-reset and verification requests |
-| **Fresh sign-in** (AC-A1d) | Deleting the account, changing billing and removing a parent need `authenticatedAt` within 10 minutes. Re-authentication: password, Google **forced to ask again** (the provider is told to show its sign-in prompt and the returned sign-in time is checked; a silent Google sign-in never counts), or a **one-time code by email** (AC-A17, A11). On Android, where Google's account picker can't be forced to ask, a Google-only parent re-authenticates with the emailed code (I25). The emailed code re-authenticates an existing sign-in only; it is never a way to sign in (AC-A12: no email-link login) |
+| **Fresh sign-in** (AC-A1d) | Deleting the account, changing billing and removing a parent need `authenticatedAt` within 10 minutes. Re-authentication: password, or Google **forced to ask again** on the web (the provider is told to show its sign-in prompt and the returned sign-in time is checked; a silent Google sign-in never counts). In the **Android app, a parent signed in with Google is not asked to re-authenticate**: Google's account picker there can't be forced to ask, and the owner accepts the phone's own lock as enough (I42). There is no emailed re-authentication code |
 | **Child mode** (AC-A11) | A parent's own app can be handed over to the account's children without linking. **Handing over** issues a `HandOverToken`; while the app holds it, requests are the **child's**, so parent screens and actions are refused. **Android:** the app then encrypts the parent's token with a Keystore key usable only after a biometric or screen-lock check and keeps no plain copy (I9); the hand-over token itself is kept encrypted at rest with an ordinary Keystore key. **Web:** handing over **ends that browser's parent sign-in** and replaces its cookie with the hand-over token. **Leaving** is done by the client: the app drops the hand-over token and the parent unlocks their token (Android) or signs in again (web). The server is told nothing |
 | **Hand-over validity** (I41) | A hand-over token renews a child access token only if: its signature and brand are valid; the child is listed in it; it was issued **after** the parent's *sign-ins ended at*; and neither the parent nor the child is erased. Checked at each renewal (every ≤ 30 minutes) and when a prep session starts (I20). A child removed from the account, or a deleted or suspended account, is refused on every request by the resolver (membership and Access) |
 | **Child-mode fallbacks** (Android) | **No secure screen lock:** the app can't create a key that needs a check, so handing over **ends the parent's sign-in** on the phone and taking it back means signing in again. **Key invalidated** (a new fingerprint or face was enrolled, which the key is set to refuse, so a child can't enrol their own) or the encrypted token lost: the parent signs in again; the old sign-in is ended when the new one starts on the same installation |
@@ -128,7 +128,7 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | **Child sign-in policy** | Adding a sign-in method to a child User checks `ChildSignInPolicy`; year 1 refuses anything but a linked device. A parent action is refused for any principal whose User is a child, **whatever the method** |
 | **Cookies and forged requests** (I26) | Every sign-in or access-token cookie is httpOnly, Secure and **SameSite** (Lax for the parent's sign-in so links from emails work; Strict for a child's access token), scoped to the brand's own domain. Every request that changes data, cookie-authenticated or not, must come from the brand's own origin (Origin header checked); server functions accept only POST for changes |
 | **Signing keys** | Access tokens are signed with a current key; the previous key is accepted until its tokens expire, so keys rotate without signing devices out |
-| `IdentitySettings` | Decided defaults in one place: link-code lifetime 15 min; child access-token lifetime 30 min; fresh-sign-in window 10 min; re-auth email code lifetime 10 min and single use; verification link 24 h; reset link 1 h; parent sign-in lifetime (web 30 days, extended on use; Android until sign-out; I11); redemption and sign-in rate limits |
+| `IdentitySettings` | Decided defaults in one place: link-code lifetime 15 min; child access-token lifetime 30 min; fresh-sign-in window 10 min; verification link 24 h; reset link 1 h; parent sign-in lifetime (web 30 days, extended on use; Android until sign-out; I11); redemption and sign-in rate limits |
 
 ### 4.4 Domain events
 
@@ -137,7 +137,7 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | Event | When | Consumers |
 |---|---|---|
 | `UserRegistered { user, brand?, app }` | A new User is created through a sign-in (first sign-in by any method, in the parent app or the back office) | Account, which decides what it means (I30): no account yet → onboarding; a pending invitation for the email → nothing until it's accepted; a back-office sign-up → nothing. Marketing (touchpoint link, parent app only) |
-| `EmailVerificationRequested { user, brand, link }`, `PasswordResetRequested { user, brand, link }`, `ReauthCodeRequested { user, brand, code }`, `StaffInvited { email, setPasswordLink }` | The sign-in provider asks for an email to be sent; a staff member is invited | Notifications only (I17). These carry a secret, so their outbox rows are **deleted once delivered** (not kept like other events) and the secret is never logged |
+| `EmailVerificationRequested { user, brand, link }`, `PasswordResetRequested { user, brand, link }`, `StaffInvited { email, setPasswordLink }` | The sign-in provider asks for an email to be sent; a staff member is invited | Notifications only (I17). These carry a secret, so their outbox rows are **deleted once delivered** (not kept like other events) and the secret is never logged |
 | `DeviceLinked { device, child, brand, linkedBy }` | A code is redeemed | Read models (support timeline, parent's device list) |
 | `DeviceRevoked { device, child, brand, reason }` | A linked device is revoked | Read models; Prep (stop counting the device as active) |
 | `UserErased { user }` | A User's identity data is erased | Read models that keep a user's name or email |
@@ -190,8 +190,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 |---|---|---|
 | `RegisterUser(providerUser)` | Sign-in provider hook | Creates the Slaag `User` with the same `UserId`; publishes `UserRegistered` with the app (parent app or back office) and, for the parent app, the brand of the request. It **never** creates an account: Account decides (I30) |
 | `LinkSignInMethod(user, method)` | Sign-in provider hook | Enforces the identity-linking rule (4.3): allows linking only on a verified email |
-| `Reauthenticate(signIn, proof)` | Parent | Password, Google or emailed code → `authenticatedAt = now` on the sign-in |
-| `RequestReauthCode(signIn)` | Parent | Issues a 10-minute single-use code; publishes `ReauthCodeRequested` |
+| `Reauthenticate(signIn, proof)` | Parent | Password, or Google forced to ask again → `authenticatedAt = now` on the sign-in. Not needed for a Google sign-in in the Android app (I42) |
 | `HandOver(signIn)` | Parent of the account | Issues a `HandOverToken` for the account's children (from the actor) and a first child access token. **Web:** also ends this browser's parent sign-in and swaps its cookie for the hand-over token. **Android:** the app then locks the parent's token behind biometrics. Nothing is stored |
 | `RenewHandOverAccess(handOverToken, child)` | Parent's app in child mode, in the background | Hand-over validity rule → new 30-minute child access token for that child |
 
@@ -220,7 +219,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.5 Jobs
 | Use case | Actor | Does |
 |---|---|---|
-| `PurgeExpiredCodes` | Scheduler, hourly | Deletes codes and re-auth codes a day past their expiry, and expired verification and reset tokens |
+| `PurgeExpiredCodes` | Scheduler, hourly | Deletes link codes a day past their expiry, and expired verification and reset tokens |
 | `RotateSigningKey` | Operator or scheduler | Adds a new access-token key; old keys retired after 30 minutes |
 
 ### 6.6 Queries
@@ -242,8 +241,8 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `SignInProvider` | `authenticate(cookie \| bearer) → { userId, signInId, authenticatedAt } \| none`; `setAuthenticatedAt(signIn)`; `endSignIn(signIn)`; `endSignIns(user)`; `removeSignInMethods(user)` | Partial: the provider exposes only `UserId` and these facts (ARCHITECTURE › Boundary map) |
 | `DeviceTokenSigner` | `sign(claims) → token`; `verify(token) → claims \| invalid`; key rotation | Full |
 | `DeviceKeyVerifier` | `issueChallenge() → challenge`; `verify(publicKey, challenge, signature) → ok \| invalid` (challenge issued by us, unused, unexpired) | Partial |
-| `SecretHasher` | `hash(secret)`, `matches(secret, hash)` for link codes and re-auth codes: fast keyed hash, as these are high-entropy or short-lived and rate-limited, not passwords | Partial |
-| `SecretGenerator` | Link codes from the alphabet, re-auth codes | Partial (the kernel's `Random`) |
+| `SecretHasher` | `hash(secret)`, `matches(secret, hash)` for link codes: fast keyed hash, as these are short-lived and rate-limited, not passwords | Partial |
+| `SecretGenerator` | Link codes from the alphabet | Partial (the kernel's `Random`) |
 | `UsageLimits` | `status(subject)` before a redemption, `consume(subject, "linkCode.failedRedemption")` after a failed one, for an IP subject and an installation subject (ARCHITECTURE › Usage limits) | Shared generic module |
 | Repositories | `Users`, `DeviceLinkCodes`, `LinkedDevices`; conditional updates for redemption and background sign-in | Full |
 | `EventPublisher`, `JobQueue`, `Clock` | As elsewhere | Shared |
@@ -253,7 +252,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | Inbound adapter | Driven by | Calls |
 |---|---|---|
 | **Sign-in provider routes** (`/api/auth/*` in `apps/web`; a separate staff instance in `apps/backoffice` with the same methods) | Parents, staff | Provider flows; hooks → 6.1, 6.3 |
-| **Parent web server functions** | Parents | `Reauthenticate`, `RequestReauthCode`, `HandOver`, `IssueLinkCode`, `RevokeDevice`, `linkedDevices` |
+| **Parent web server functions** | Parents | `Reauthenticate`, `HandOver`, `IssueLinkCode`, `RevokeDevice`, `linkedDevices` |
 | **Mobile API** (`/api/mobile/v1/*`) | Android app | Google ID-token sign-in and email/password sign-in returning a bearer token (TECH-STACK › *Android session model*); the same parent calls as the web; `RedeemLinkCode`, `SignInWithLinkedDevice` (device key in the Android Keystore) |
 | **Child web routes** | A child's browser | `RedeemLinkCode`, `SignInWithLinkedDevice` (a non-extractable key kept by the browser for this site; the access token in an httpOnly, Secure cookie) |
 | **Back-office server functions** | System administrators | 6.3, support queries, `RevokeDevice` |
@@ -365,7 +364,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I22 | Password strength (AC-A1a) | **At least 8 characters** and not on a common-password list, checked by the sign-in provider (owner, 2026-12-19) |
 | I23 | Actor shape | Separate **`parent`** (account, owner flag, last authenticated, children) and **`child`** (account, how they got in) actors replace `customer` (owner, 2026-12-19). Code follow-up when Identity is built: Content's problem reports accept a parent or child actor (today `actor.kind === "customer"`, `problem-reports.ts`) and take the account from the actor; `ActorRef` gains `parent` and `child` kinds, and stored `customer:` references are migrated (no production data yet) |
 | I24 | Google sign-in on an unverified email | **Deletes any password method** on that User and marks the email verified (review, 2026-12-19): stops someone taking over an account by registering the address first |
-| I25 | Re-authenticating with Google | Google is **forced to ask again** and the returned sign-in time is checked; on Android, where that can't be forced, a Google-only parent uses the emailed code (review, 2026-12-19) |
+| I25 | Re-authenticating with Google | Google is **forced to ask again** and the returned sign-in time is checked; on Android, where that can't be forced, a Google-only parent uses the emailed code (review, 2026-12-19). *Changed 2026-12-19 by I42: no emailed code; an Android Google sign-in skips re-authentication* |
 | I26 | Forged requests | SameSite, httpOnly, Secure cookies on the brand's domain (Lax for parents, Strict for children's access tokens); the Origin header checked on every change; changes only by POST (review, 2026-12-19) |
 | I27 | Brand checks | A link code is redeemed only in its own brand; a child's access token or hand-over token is refused when its brand isn't the request's (review, 2026-12-19) |
 | I28 | Revealing who has an account | Registration always answers "check your email"; the email says whether to verify or to sign in (review, 2026-12-19) |
@@ -382,6 +381,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I39 | Linked devices on account deletion | Erased children's linked devices are **deleted**, not kept as revoked rows (owner, 2026-12-19; PRD AC-A17) |
 | I40 | Staff permissions | **An attribute of the User**, not an aggregate (owner, 2026-12-19): a set of permissions, empty for non-staff. Inviting creates or finds the User by email and sets the permissions; there is no separate invitation record. "At least one system administrator" is checked across Users by `ChangeStaffPermissions` under one lock, and `BootstrapFirstAdministrator` recovers if it is ever broken |
 | I41 | Child mode is stateless | **A signed hand-over token held by the client** (owner, 2026-12-19), the same on web and Android: it lists the account's children; each request carries a 30-minute child access token renewed from it for the child on screen. The server stores nothing about hand-overs, so restarts and extra servers change nothing. Cut off by a removed child or deleted account (resolver), and by the parent's *sign-ins ended at* (sign out everywhere, password reset, erasure). Leaving is done by the client. Replaces ChildModeHandover (I38) and the web child-mode flag. Given up: per-child device keys in child mode (a copied hand-over token gives child-only access until cut off); linked devices keep their keys |
+| I42 | Re-authentication for Android Google sign-ins | **Skipped** (owner, 2026-12-19): in the Android app a parent signed in with Google counts as freshly signed in for deleting the account, changing billing and removing a parent. The emailed re-authentication code (`RequestReauthCode`, `ReauthCodeRequested`) is removed. Accepted risk: anyone holding the parent's unlocked phone, outside child mode, can take those actions; deleting the account still needs the typed confirmation word (AC-A17). In child mode the parent's token is locked behind biometrics (I9), so a child can't. Password parents re-enter their password; web Google sign-ins are still forced to ask again |
 
 ### Still open
 | # | Open point | Suggested direction |
