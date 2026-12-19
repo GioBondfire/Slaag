@@ -272,7 +272,7 @@ One resolver per app, run once per request before any use case. It turns credent
 
 ```
 Actor =
-  | { kind: "parent", userId, accountId, brandId, owner: boolean, authenticatedAt, children: ChildId[] }
+  | { kind: "parent", userId, accountId, brandId, owner: boolean, authenticatedAt, method: password | google, app: web | android, children: ChildId[] }   // method and app let requireFreshSignIn apply I42
   | { kind: "child",  userId, accountId, brandId, via: SignInMethodRef }      // linkedDevice(id) | handOver(parentUserId, issuedAt) | later kinds
   | { kind: "staff",  userId, permissions }
   | { kind: "system", process }
