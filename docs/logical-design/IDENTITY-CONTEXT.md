@@ -189,7 +189,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | Use case | Actor | Does |
 |---|---|---|
 | `RegisterUser(providerUser)` | Sign-in provider hook | Creates the Slaag `User` with the same `UserId`; publishes `UserRegistered` with the app (parent app or back office) and, for the parent app, the brand of the request. It **never** creates an account: Account decides (I30) |
-| `OnSignInMethodLinking(user, method)` | Sign-in provider hook | Enforces the identity-linking rule (4.3): allows linking only on a verified email |
+| `LinkSignInMethod(user, method)` | Sign-in provider hook | Enforces the identity-linking rule (4.3): allows linking only on a verified email |
 | `Reauthenticate(signIn, proof)` | Parent | Password, Google or emailed code → `authenticatedAt = now` on the sign-in |
 | `RequestReauthCode(signIn)` | Parent | Issues a 10-minute single-use code; publishes `ReauthCodeRequested` |
 | `HandOver(signIn)` | Parent of the account | Issues a `HandOverToken` for the account's children (from the actor) and a first child access token. **Web:** also ends this browser's parent sign-in and swaps its cookie for the hand-over token. **Android:** the app then locks the parent's token behind biometrics. Nothing is stored |
