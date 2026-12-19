@@ -71,7 +71,7 @@ identity/
   application/            ← ring 2
     use-cases/            one file per command (section 6)
     queries/              getLinkedDevices, users for support, getEmailAddress
-    ports/                SignInProvider, DeviceTokenSigner, SecretHasher, repositories, … (section 7)
+    ports/                SignInProvider, TokenSigner, SecretHasher, repositories, … (section 7)
   adapters/               ← ring 3
     inbound/              sign-in provider hooks, event and job handlers
     outbound/             sign-in provider (configuration + mapping), token signer, repositories
@@ -239,7 +239,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | Port | Operations (in short) | Boundary |
 |---|---|---|
 | `SignInProvider` | `authenticate(cookie \| bearer) → { userId, signInId, method: password \| google, app: web \| android \| backOffice, authenticatedAt } \| none` (method and app are recorded when the sign-in is made; I42 needs both); `setAuthenticatedAt(signIn)`; `endSignIn(signIn)`; `endSignIns(user)`; `removeSignInMethods(user)` | Partial: the provider exposes only `UserId` and these facts (ARCHITECTURE › Boundary map) |
-| `DeviceTokenSigner` | `sign(claims) → token`; `verify(token) → claims \| invalid`; key rotation | Full |
+| `TokenSigner` | `sign(claims) → token`; `verify(token) → claims \| invalid`; key rotation | Full |
 | `DeviceKeyVerifier` | `issueChallenge() → challenge`; `verify(publicKey, challenge, signature) → ok \| invalid` (challenge issued by us, unused, unexpired) | Partial |
 | `SecretHasher` | `hash(secret)`, `matches(secret, hash)` for link codes: fast keyed hash, as these are short-lived and rate-limited, not passwords | Partial |
 | `SecretGenerator` | Link codes from the alphabet | Partial (the kernel's `Random`) |
@@ -286,7 +286,7 @@ The staff resolver (`apps/backoffice`, today's dev-only `staffAuth` middleware) 
 | Port | Adapter role | Current choice ([TECH-STACK.md](../TECH-STACK.md)) |
 |---|---|---|
 | `SignInProvider` | Self-hosted sign-in library with Google OAuth, email/password, verification, reset, rate limiting, bearer tokens | Better Auth, tables in the `identity` schema. Its own table names clash with Slaag's language (its `account` = Slaag's **sign-in method**, its `session` = Slaag's **sign-in**): they are renamed through its model-name settings to `sign_in_method` and `sign_in`. Its `user` table requires a unique email and a name (checked in its 1.7.31 source, `@better-auth/core` `db/get-tables.mjs`; its own email-less sign-ins use made-up placeholder addresses). It is renamed **`sign_in_profile`** and holds only parents and staff, keyed by the same `UserId` as `identity.users`. Children never use the provider: their sign-in is Slaag's linked-device module (I34) |
-| `DeviceTokenSigner` | Signed tokens with key IDs | Asymmetric or HMAC signing with keys from the secret store (choice at build time) |
+| `TokenSigner` | Signed tokens with key IDs | Asymmetric or HMAC signing with keys from the secret store (choice at build time) |
 | `DeviceKeyVerifier` | Signature check of a device's request | Standard signature verification (e.g. ECDSA P-256, which both the Android Keystore and browsers create without exporting the private key) |
 | Repositories | System of record | PostgreSQL `identity` schema, its own database role (`slaag_identity`, ARCHITECTURE › data) |
 | `EventPublisher`, `JobQueue` | Outbox, queue | PostgreSQL outbox, pg-boss |
