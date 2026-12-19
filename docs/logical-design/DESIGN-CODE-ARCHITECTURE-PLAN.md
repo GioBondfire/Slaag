@@ -81,7 +81,7 @@ All 8 phases done; team-topologies skipped (one team). Exit checklist:
 - [x] v1 scope fixed to the time budget, deferred work in the Debt Ledger with triggers (ARCHITECTURE.md)
 
 ## Next Actions
-- [ ] PRD AC-A12 says device removal "takes effect on the device's next request"; change it to "within 30 minutes" on the next PRD revision (owner: user, P1)
+- [x] PRD AC-A12 says device removal "takes effect on the device's next request"; change it to "within 30 minutes" on the next PRD revision (owner: user, P1). *Done 2026-12-19: within 30 minutes, and a removed device can't start a new prep session (IDENTITY-CONTEXT.md I20)*
 - [ ] Tech decision needed → docs/TECH-STACK.md: format and signing algorithm of the 30-minute access token. *Partly done 2026-12-17: the device holds a non-exportable key pair and signs each background sign-in; the access token is signed and verified without a store lookup (TECH-STACK › Child device linking, IDENTITY-CONTEXT.md)* (owner: user, P1)
 - [ ] Update PRD on its next revision: pilot is paid (resolves "Pilot pricing" open assumption); AC-B8 second-brand proof moved to after launch (D5); per-child tuning (AC-E20, E24), diagram-labelling questions (AC-C9/C13), retention job (AC-A16), bulk importance edit (AC-C28) and full coverage dashboard (AC-C6) deferred per Debt Ledger; Term 1 pilot content limited to the most-used textbook per subject per grade (owner: user, P1)
 - [ ] Billing on the pilot's critical path: payment-sandbox contract tests and Safety Net Map #4 green before the pilot (owner: team, due: before Jan 2027 pilot, P1)

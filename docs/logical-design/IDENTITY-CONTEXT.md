@@ -229,6 +229,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `isEmailVerified(user)` | Billing (`StartCheckout` precondition) | Boolean |
 | `emailOf(user)` | Notifications (sending), Marketing (audience uploads, hashed in the adapter) | Email or none (child, erased) |
 | `linkedDevices(children, brand)` | Parent's device list (AC-A12) | Per child: label, platform, linked at, last seen, linked by |
+| `isSignInMethodLive(signInMethodRef)` | Prep (starting a prep session, I20) | Whether the child's linked device or parent's-app child-mode method is still live (one store lookup) |
 | Back office: user lookup by email, sign-in methods (no secrets), linked devices, staff permissions | System administrator (support) | No password hashes, credentials or tokens ever |
 
 ---
@@ -297,6 +298,7 @@ authenticate(requestCredentials) → Principal
 isEmailVerified(user) → boolean
 emailOf(user) → Email | none
 linkedDevices(children, brand) → LinkedDeviceSummary[]
+isSignInMethodLive(signInMethodRef) → boolean   (Prep, when a prep session starts; I20)
 createChildUser() → UserId          (Account, when a child is added)
 ```
 plus the events in section 4.4. Never credentials, hashes, tokens, the provider's records or rate-limit state.
@@ -318,7 +320,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 
 **Parent removes the phone**
 1. `RevokeDevice` → Revoked, `DeviceRevoked`.
-2. Within 30 minutes the app's background sign-in fails with "not linked" → it deletes that child's cached questions and unsent answers and shows the "not linked" screen (AC-A12; timing O-I11).
+2. Within 30 minutes the app's background sign-in fails with "not linked" → it deletes that child's cached questions and unsent answers and shows the "not linked" screen (AC-A12; timing I20). A session it tries to start before then is refused.
 
 **Child on the parent's own phone**
 1. **Android:** parent taps "hand over to the children" → the app creates a child-mode key per child → `EnterChildMode` → child access token → the parent's token is encrypted with a biometric-gated Keystore key and the plain copy dropped. The app now holds only the child's sign-in (`via: parentApp`).
@@ -353,6 +355,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I17 | Verification, reset and re-auth emails: sent by the provider or by Notifications | **Notifications**, from Identity's events, so every email follows the brand and language (AC-A27 style, AC-B6, AC-X1). The provider's own email sending stays unused (owner, 2026-12-19) |
 | I18 | One device key per child link, or per installation | **Per child link**, as with passkeys: each User has their own on a shared phone. Revoking one sibling never touches the other, and a device shared by children of two accounts (rare) needs no special case (owner, 2026-12-19) |
 | I19 | Do child Users need to exist in Identity at all | **Yes (owner, 2026-12-17):** a child is a full User whose sign-in methods are, for now, only linked devices. Created by Account through `createChildUser()` |
+| I20 | How quickly removing a device takes effect (AC-A12) | **Within 30 minutes, and no new prep session** (owner, 2026-12-19): requests stay verified from the 30-minute access token alone, and Prep checks `isSignInMethodLive` when a prep session **starts** (one lookup per session, not per request), so a removed device can only finish the session it is in. PRD AC-A12 reworded to match |
 | I3 | Device revocation timing | 30-minute access tokens verified without a store lookup; a revoked device stops within 30 minutes (Decision Log 2026-11-16, user decision) |
 | I4 | Android parent sign-in | Credential Manager → Google ID token → provider ID-token sign-in; bearer token in the Keystore |
 | I5 | Who authorises | Inbound adapters authenticate; use cases authorise (2026-12-05) |
@@ -361,6 +364,5 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | # | Open point | Suggested direction |
 |---|---|---|
 | O-I6 | Cross-brand sign-in across domains (K7) | Unchanged: research before brand #2. Nothing here assumes one domain: Users are brand-free, sign-ins and linked devices carry the brand |
-| O-I11 | PRD AC-A12 says removal applies "on the device's next request"; the architecture allows up to 30 minutes | The architecture wins on timing (PRD staging note). Optional narrowing at low cost: also check the LinkedDevice when a **prep session starts** (one lookup per session, not per request). Update AC-A12's wording either way |
 | O-I13 | Browser links that go stale (cookies cleared, old phone) | Show "last seen" in the parent's device list (AC-A12) so the parent can remove them; no automatic expiry in early access |
 | O-I15 | Children signing in on devices the parent didn't link (later) | The model allows it: add a `SignInMethodKind` and widen `ChildSignInPolicy`. Candidates: a child username and PIN or password created by the parent, a code the child types on a school computer, or a school's sign-in. Open questions when it comes: POPIA and consent for a child credential, what the PRD's AC-A8 becomes, whether such a sign-in is per brand. |
