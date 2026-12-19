@@ -335,8 +335,8 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 5. If the parent signs out everywhere or resets their password, *sign-ins ended at* is set and every hand-over token they issued stops at its next renewal.
 
 **Parent deletes the account**
-1. Parent re-authenticates (fresh sign-in) and confirms; Account publishes `AccountErasureDue`.
-2. `EraseIdentityData`: the brand's linked devices are revoked; the Users Account listed (no other membership) lose email and sign-in methods; signing up again later creates a new User and account.
+1. The account owner re-authenticates (password, or Google forced to ask again on the web; a Google sign-in in the Android app is not asked again, I42), types the confirmation word and confirms; Account publishes `AccountErasureDue` with the children and the Users to erase.
+2. `EraseIdentityData`, within that brand only: the children's live link codes are cancelled and their linked devices **deleted** (I39); *sign-ins ended at* is set for every User erased, so any hand-over tokens stop at their next renewal; the listed Users (no other account or brand) lose email, name and sign-in methods, keep only a bare `UserId`, and `UserErased` is published. A parent who also belongs to another account or brand keeps their sign-in. Signing up again later creates a new User and account.
 
 ---
 
