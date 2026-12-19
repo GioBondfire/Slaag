@@ -41,7 +41,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Auth:** Better Auth (Google OAuth + email/password, automatic account linking on a matching verified email).
 - **Data:** PostgreSQL; Drizzle ORM; Drizzle Kit with version-controlled SQL migrations.
 - **Android:** Jetpack Compose; MVVM + Repository; Retrofit + OkHttp; OpenAPI Generator → Kotlin client and DTOs.
-- **Hosting:** Hetzner Cloud; start on CX33 (4 vCPU, 8 GB), resize to CX43 (8 vCPU, 16 GB) for exam periods; web, backend, Better Auth and PostgreSQL on one VPS until separation is justified; Docker; Coolify.
+- **Hosting:** Hetzner Cloud; start on CX33 (4 vCPU, 8 GB), resize to CX43 (8 vCPU, 16 GB) for exam periods; web, backend, Better Auth and PostgreSQL on one VPS until separation is justified; Docker; deployment tool undecided (Coolify was proposed).
 - **Delivery:** GitHub; GitHub Actions; GitHub Container Registry.
 
 **Principles**
@@ -68,12 +68,12 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Backend | Runtime & framework ◆ | TanStack Start (≥ 1.0) Server Routes (REST) + Server Functions | decided |
 | Backend | Background jobs & scheduling | pg-boss (12.x) behind a shared job-service abstraction; separate worker container from the same codebase | decided |
 | Backend | Webhook intake (PayFast ITN) | Verify → store in webhook_events inbox (idempotent) → 200 → pg-boss job applies state | decided |
-| Backend | Configuration, feature flags, brand resolution | Postgres tables (brands, settings, flags; Zod-validated, back-office editable) + env secrets via Coolify; brand from Host header / Android app ID | decided |
+| Backend | Configuration, feature flags, brand resolution | Postgres tables (brands, settings, flags; Zod-validated, back-office editable) + runtime secrets (env); brand from Host header / Android app ID | decided |
 | Data | Primary database ◆ | PostgreSQL 18 | decided |
 | Data | Data access & migrations ◆ | Drizzle ORM; Drizzle Kit, version-controlled SQL | decided |
 | Data | Source document repository | Google Drive (Shared Drive) for ingested source documents; back office reads via Drive API | decided |
 | Data | User-facing images & content files | Cloudflare R2 + Cloudflare CDN | decided |
-| Data | Backups | Continuous WAL archiving / PITR (WAL-G or pgBackRest) to Cloudflare R2 + Coolify scheduled pg_dump + Hetzner daily server backups; restore drill before pilot | decided |
+| Data | Backups | Continuous WAL archiving / PITR (WAL-G or pgBackRest) to Cloudflare R2 + scheduled pg_dump + Hetzner daily server backups; restore drill before pilot | decided |
 | Engine | Answer evaluation (grader) ◆ | AnswerEvaluationService: Claude Haiku 5.5 judges each rubric key point; Claude Sonnet 5.5 re-judges when a required point is uncertain; code decides the Verdict | decided (Afrikaans accuracy: research) |
 | API | Style: mobile BFF ◆ | `/api/mobile/v1/*` REST (Server Routes) for Android; Server Functions for web; both transport adapters over shared services | decided |
 | API | Versioning ◆ | Contract version (v1, v2) separate from app version; compile-time default, server config may select among versions the build supports; fixed trusted origins | decided |
@@ -109,10 +109,11 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Integrations | Payments | PayFast (fixed by PRD) | decided |
 | Back office | Approach | Separate TanStack Start + Mantine app `apps/backoffice` on its own subdomain; staff sign-in with the same methods as parents (Google or email/password), allowed only by invitation-based staff permissions | decided |
 | Hosting | Provider & region ◆ | Hetzner Cloud, EU (Germany; Helsinki fallback) | decided |
-| Hosting | Server size, topology, containers | CX33 → CX43 at peaks (manual resize); everything on one VPS; Docker; Coolify | decided |
-| Hosting | Environments | Production: Hetzner VPS. Staging: on-prem Proxmox Docker VM managed by Coolify, behind the existing k3s Traefik; synthetic data only | decided |
+| Hosting | Server size, topology, containers | CX33 → CX43 at peaks (manual resize); everything on one VPS; Docker | decided |
+| Hosting | Deployment and server-management tool | — (Coolify was proposed; reopened 2026-12-19) | pending |
+| Hosting | Environments | Production: Hetzner VPS. Staging: on-prem Proxmox Docker VM managed by the deployment tool, behind the existing k3s Traefik; synthetic data only | decided |
 | Hosting | Edge & DNS | Cloudflare DNS + Free-plan proxy; VPS firewall accepts web traffic from Cloudflare only; app-level rate limits remain primary | decided |
-| Hosting | Secrets | Coolify environment variables (encrypted) + GitHub Actions secrets | decided |
+| Hosting | Secrets | Runtime secrets as encrypted environment variables (mechanism follows the deployment tool) + GitHub Actions secrets | partly decided |
 | Delivery | Source control, CI/CD, registry | GitHub; GitHub Actions; GHCR | decided |
 | Delivery | Release strategy & code quality tooling | Trunk-based; tag promotes the staging image to production; expand/contract migrations; Biome (TS), ktlint + detekt (Kotlin), Renovate | decided |
 | Quality | Testing tools | Vitest + Testcontainers Postgres; OpenAPI contract tests; Playwright; Android JUnit + Turbine + Compose UI tests + Maestro | decided |
@@ -167,7 +168,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Background jobs & scheduling
-- **Choice:** pg-boss as the queue and scheduler, used only through a shared job-service abstraction in `packages/core` (enqueue, schedule, handle) so the implementation stays replaceable. Jobs run in a separate worker container built from the same TypeScript codebase and deployed by Coolify alongside the web container.
+- **Choice:** pg-boss as the queue and scheduler, used only through a shared job-service abstraction in `packages/core` (enqueue, schedule, handle) so the implementation stays replaceable. Jobs run in a separate worker container built from the same TypeScript codebase and deployed alongside the web container.
 - **Category:** New
 - **Why:** Postgres-backed, so no extra service on the single VPS (cost, simplicity) and jobs can be enqueued in the same transaction as the data that triggers them (e.g. PayFast webhook → subscription change → email job). Covers K12 scheduled work (missed sessions, digests) and K9 pipeline steps (page reading, extraction, question generation). A separate worker keeps long AI jobs away from request handling.
 - **Preference:** specified by the user (abstraction and separate worker container)
@@ -183,7 +184,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Configuration, feature flags and brand resolution
-- **Choice:** Brands and settings (language flags such as English on/off, LLM cost caps, grader confidence threshold, strategy cut-offs, importance defaults) are typed, Zod-validated Postgres rows, editable in the back office. Secrets (PayFast keys, OAuth client secrets per brand, API keys) are environment variables managed in Coolify and referenced by name from the brand row. Each request resolves its brand from the Host header (web) or the Android app ID.
+- **Choice:** Brands and settings (language flags such as English on/off, LLM cost caps, grader confidence threshold, strategy cut-offs, importance defaults) are typed, Zod-validated Postgres rows, editable in the back office. Secrets (PayFast keys, OAuth client secrets per brand, API keys) are runtime environment variables and referenced by name from the brand row. Each request resolves its brand from the Host header (web) or the Android app ID.
 - **Category:** Build
 - **Why:** K7 says a brand is a configuration record; pilot tuning (cut-offs, caps, thresholds) must not need a deploy; no extra processor under POPIA.
 - **Alternatives rejected:** config files in the repo — every tuning change needs a deploy; a hosted flag service — more than year 1 needs and another data processor.
@@ -227,7 +228,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Backups
-- **Choice:** Continuous WAL archiving with point-in-time recovery (WAL-G or pgBackRest; tool chosen at setup) to Cloudflare R2 — a different provider from the server, so one object-storage service covers backups and content; Coolify scheduled `pg_dump` as a second, simpler copy; Hetzner daily server backups. Point-in-time recovery window **35 days**. A restore drill runs before the January 2027 pilot and is repeated each term; it also checks that an older upload, one of its approved questions and its images still open, and that the live catalogue rebuilds (Content design review R25). Generated images in R2 have no separate backup: they can be generated again from the original PDFs in Google Drive.
+- **Choice:** Continuous WAL archiving with point-in-time recovery (WAL-G or pgBackRest; tool chosen at setup) to Cloudflare R2 — a different provider from the server, so one object-storage service covers backups and content; scheduled `pg_dump` as a second, simpler copy; Hetzner daily server backups. Point-in-time recovery window **35 days**. A restore drill runs before the January 2027 pilot and is repeated each term; it also checks that an older upload, one of its approved questions and its images still open, and that the live catalogue rebuilds (Content design review R25). Generated images in R2 have no separate backup: they can be generated again from the original PDFs in Google Drive.
 - **Category:** Build
 - **Why:** PostgreSQL on one VPS is the only copy of all data, including billing webhooks and children's answers; PITR limits loss to minutes. A different provider protects against a provider- or site-level failure.
 - **Alternatives rejected:** daily dumps + snapshots only — up to a day of answers and billing events could be lost; Hetzner Object Storage as the target — an extra object-storage service and same provider as the server.
@@ -525,27 +526,32 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Category:** Buy
 - **Why:** lowest infrastructure cost and minimal lock-in (user principles).
 - **Preference:** matched (the user chose to amend the PRD rather than host in South Africa)
-- **Alternatives rejected:** a South African VPS with the same Docker + Coolify setup (e.g. Vultr Johannesburg) — higher cost for equivalent capacity, though it stays available because the setup is portable; hyperscaler South African regions (AWS af-south-1, Azure South Africa North, Google Cloud africa-south1) — much higher cost and pull towards provider-specific services; Hetzner for the pilot then a South African host — a migration in launch month.
+- **Alternatives rejected:** a South African VPS with the same Docker setup (e.g. Vultr Johannesburg) — higher cost for equivalent capacity, though it stays available because the setup is portable; hyperscaler South African regions (AWS af-south-1, Azure South Africa North, Google Cloud africa-south1) — much higher cost and pull towards provider-specific services; Hetzner for the pilot then a South African host — a migration in launch month.
 - **Facts checked:** Hetzner Cloud locations are Nuremberg, Falkenstein, Helsinki, Ashburn, Hillsboro and Singapore, none in Africa (Hetzner docs). Third-party reports say cost-optimised CX plans showed "currently unavailable" in October 2026 and prices rose in June 2026 (CX33 ≈ €8.49/month). Checked 2026-11-16; confirm CX availability when provisioning — regular shared-vCPU plans are the fallback.
 - **Consequences:**
   - ~150–200 ms round trip from South Africa: clients prefetch the session's questions and sync answers asynchronously; images come from Cloudflare's South African edge.
   - POPIA s72 obligations: Hetzner DPA, privacy-notice wording, and a list of all processors and their locations (see *Processors*).
   - "Your child's data stays in South Africa" can't be used as a trust message to parents.
-  - Revisit if a regulator, school partner or parent feedback requires South African residency, or if pilot latency hurts the experience. Docker + Coolify keeps a move to a South African host to days, not weeks.
+  - Revisit if a regulator, school partner or parent feedback requires South African residency, or if pilot latency hurts the experience. Docker keeps a move to a South African host to days, not weeks.
 - **Status:** decided
 
 #### Server size, topology, containers, deployment
-- **Choice:** start on one 4 vCPU / 8 GB VPS (CX33) running web, worker, Better Auth and PostgreSQL; resize to 8 vCPU / 16 GB (CX43) manually during exam periods; Docker images deployed with Coolify; separate the database or scale horizontally only when justified.
+- **Choice:** start on one 4 vCPU / 8 GB VPS (CX33) running web, worker, Better Auth and PostgreSQL; resize to 8 vCPU / 16 GB (CX43) manually during exam periods; Docker images; separate the database or scale horizontally only when justified.
 - **Category:** New
 - **Why:** low cost, portability and vertical-first scaling (user principles); simplest operational setup for K1.
 - **Preference:** matched
 - **Status:** decided
 
+#### Deployment and server-management tool
+- **Choice:** undecided. Coolify was proposed; the owner reopened this on 2026-12-19, so no design may depend on a particular tool.
+- **Needs:** deploys the same Docker images to production and staging; encrypted runtime secrets per environment; scheduled jobs such as `pg_dump`.
+- **Status:** pending
+
 #### Environments
-- **Choice:** production on the Hetzner VPS. Staging on the user's on-premises Proxmox host: a Docker VM managed by the same Coolify instance (over SSH), reachable at `staging.<domain>` through the existing Traefik proxy on the k3s cluster, with router port forwarding already in place.
-- **Why:** free staging capacity on existing hardware; same Docker images and Coolify deployment as production for parity.
+- **Choice:** production on the Hetzner VPS. Staging on the user's on-premises Proxmox host: a Docker VM managed by the same deployment tool as production, reachable at `staging.<domain>` through the existing Traefik proxy on the k3s cluster, with router port forwarding already in place.
+- **Why:** free staging capacity on existing hardware; same Docker images and deployment as production for parity.
 - **Preference:** specified by the user
-- **Notes:** Coolify deploys to Docker hosts, not k3s, so staging runs in a Docker VM and Traefik routes the staging hostname to it. Staging holds synthetic or anonymised data only — never real children's data (POPIA; the staging host is outside the production DPA chain). Restrict Coolify's SSH access to the production server's IP; keep staging behind basic auth or an allow-list if pilot testers don't need it.
+- **Notes:** staging runs in a Docker VM and Traefik routes the staging hostname to it. Staging holds synthetic or anonymised data only — never real children's data (POPIA; the staging host is outside the production DPA chain). Restrict the deployment tool's remote access; keep staging behind basic auth or an allow-list if pilot testers don't need it.
 - **Status:** decided
 
 #### Edge & DNS
@@ -558,7 +564,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Secrets
-- **Choice:** runtime secrets as encrypted Coolify environment variables per environment; build and release secrets (Play upload key, GHCR token) in GitHub Actions secrets. Brand records reference secrets by name.
+- **Choice:** runtime secrets as encrypted environment variables per environment, through whichever deployment tool is chosen; build and release secrets (Play upload key, GHCR token) in GitHub Actions secrets. Brand records reference secrets by name.
 - **Status:** decided
 
 ### Delivery
@@ -669,6 +675,7 @@ Rough monthly estimates, checked 2026-11-16 from third-party sources where noted
   1. ~~Constraints and Technical Context: hosting outside South Africa~~ — **done 2026-11-16** (PRD Revision 12: international hosting allowed under POPIA s72; the PRD stays provider-neutral, so EU/Hetzner remains recorded here only).
   2. ~~Engine constraint, AC-E8 and Technical Context: grading by evaluation model with confidence threshold, not keyword/semantic similarity~~ — **done 2026-11-16** (PRD Revision 13).
 - **Research — grader Afrikaans accuracy (AC-E9):** Haiku 5.5 Verdict and key-point agreement and Sonnet escalation rate on a labelled evaluation set before the January 2027 pilot (*Engine → Answer evaluation*).
+- **Deployment and server-management tool:** undecided (Coolify was proposed; reopened 2026-12-19). See *Hosting & infrastructure → Deployment and server-management tool*.
 - **Research — cross-brand parent sign-in (K7):** decide before brand #2 (*Identity → Cross-brand parent sign-in*).
 - **PayFast amount changes:** confirm the subscription API can change the recurring amount for partner-campaign discounts (PRD Revision 11).
 - **POPIA s72 follow-ups:** sign DPAs with every processor listed above; privacy notice states EU storage and lists processors.
