@@ -200,7 +200,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `IssueLinkCode(child)` | Parent (any parent level) of the child's account, not in child mode | Supersedes the child's live code; creates a new code; returns the code and the QR payload **once** |
 | `RedeemLinkCode(code, installationId, deviceMetadata, deviceKey)` | Visitor (child's device or browser) | Rate limit → redemption rule → child sign-in policy → LinkedDevice registered as the child's sign-in method with its device key → `DeviceLinked`; returns a first access token |
 | `SignInWithLinkedDevice(proof)` | Child's device, in the background | Background sign-in rule (4.3) |
-| `RevokeDevice(device, reason)` | Parent of the child's account; system administrator (support) | Revoked; `DeviceRevoked` |
+| `UnlinkDevice(device, reason)` | Parent of the child's account; system administrator (support) | Revoked; `DeviceRevoked` |
 | `RevokeDevicesOfChild(ChildRemoved)` | Event handler (Account) | Cancels the child's live link code and revokes every link of the child, reason "child removed from account" |
 
 ### 6.3 Staff
@@ -252,10 +252,10 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | Inbound adapter | Driven by | Calls |
 |---|---|---|
 | **Sign-in provider routes** (`/api/auth/*` in `apps/web`; a separate staff instance in `apps/backoffice` with the same methods) | Parents, staff | Provider flows; hooks → 6.1, 6.3 |
-| **Parent web server functions** | Parents | `Reauthenticate`, `HandOver`, `IssueLinkCode`, `RevokeDevice`, `linkedDevices` |
+| **Parent web server functions** | Parents | `Reauthenticate`, `HandOver`, `IssueLinkCode`, `UnlinkDevice`, `linkedDevices` |
 | **Mobile API** (`/api/mobile/v1/*`) | Android app | Google ID-token sign-in and email/password sign-in returning a bearer token (TECH-STACK › *Android session model*); the same parent calls as the web; `RedeemLinkCode`, `SignInWithLinkedDevice` (device key in the Android Keystore) |
 | **Child web routes** | A child's browser | `RedeemLinkCode`, `SignInWithLinkedDevice` (a non-extractable key kept by the browser for this site; the access token in an httpOnly, Secure cookie) |
-| **Back-office server functions** | System administrators | 6.3, support queries, `RevokeDevice` |
+| **Back-office server functions** | System administrators | 6.3, support queries, `UnlinkDevice` |
 | **Event and job handlers** | Outbox, job queue | `RevokeDevicesOfChild`, `EraseIdentityData`, 6.5 |
 | **Published interface** (in-process) | Request-context resolver, Account, Billing, Notifications, Marketing | `authenticate`, `isEmailVerified`, `emailOf`, `linkedDevices` |
 
@@ -319,7 +319,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 4. A sibling is linked to the same phone with a second code → second LinkedDevice; the app shows both names (AC-A11).
 
 **Parent removes the phone**
-1. `RevokeDevice` → Revoked, `DeviceRevoked`.
+1. `UnlinkDevice` → Revoked, `DeviceRevoked`.
 2. Within 30 minutes the app's background sign-in fails with "not linked" → it deletes that child's cached questions and unsent answers and shows the "not linked" screen (AC-A12; timing I20). A session it tries to start before then is refused.
 
 **Child on the parent's own phone**
