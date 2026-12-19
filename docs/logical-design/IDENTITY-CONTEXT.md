@@ -228,7 +228,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `authenticate(requestCredentials)` | Request-context resolver (every request) | `Principal` (section 4.2) or `Anonymous`; a child's access token is verified by signature and expiry only |
 | `isEmailVerified(user)` | Billing (`StartCheckout` precondition) | Boolean |
 | `getEmailAddress(user)` | Notifications (sending), Marketing (audience uploads, hashed in the adapter) | Email or none (child, erased) |
-| `linkedDevices(children, brand)` | Parent's device list (AC-A12) | Per child: label, platform, linked at, last seen, linked by. Linked devices only, never temporary child-mode methods |
+| `linkedDevices(children, brand)` | Parent's device list (AC-A12) | Per child: label, platform, linked at, last seen, linked by. |
 | `isSignInMethodLive(signInMethodRef)` | Prep (starting a prep session, I20) | For a linked device: not revoked (one store lookup). For a hand-over: the hand-over validity rule (the parent's *sign-ins ended at*, erasure) |
 | Back office: user lookup by email, sign-in methods (no secrets), linked devices, staff permissions | System administrator (support) | No password hashes, credentials or tokens ever |
 
