@@ -329,7 +329,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 **Child on the parent's own phone**
 1. Parent taps "hand over to the children" → `HandOver` → the app gets a signed hand-over token listing the account's children, and a first child access token. Nothing is stored on the server.
 2. **Android:** the parent's token is encrypted with a biometric-gated Keystore key and the plain copy dropped. **Browser:** the parent's sign-in on that browser ends and its cookie is replaced by the hand-over token.
-3. Each child taps their own name, and can switch to a sibling at any time without the parent; every ≤ 30 minutes the app renews the child's access token from the hand-over token (`RenewHandOverAccess`).
+3. Each child taps their own name, and can switch to a sibling at any time without the parent; every ≤ 30 minutes the app renews the child's access token from the hand-over token (`RenewHandOverAccess`), and gets the hand-over token back re-signed with the current key (I44).
 4. The parent takes it back: **Android** fingerprint, face or screen lock unlocks the parent's token; **browser** signs in again. The app drops the hand-over token; the server is told nothing.
 5. If the parent signs out everywhere or resets their password, *sign-ins ended at* is set and every hand-over token they issued stops at its next renewal.
 
