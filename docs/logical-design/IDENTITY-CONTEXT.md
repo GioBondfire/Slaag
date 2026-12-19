@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Identity & Access context: from a person signing in (a parent, a staff member, or a child through a linked device) to every request reaching a use case with a known **actor**. It covers the context's model, lifecycles, use cases, ports, inbound and outbound adapters, the published interface, and how authentication here meets authorisation in the use cases. Points still open are listed in [Open points](#11-open-points).
 
-> **Status (2026-12-19):** reviewed with the owner; decisions I1–I44 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: cross-brand sign-in (O-I6, before brand #2) and child sign-in on devices a parent didn't link (O-I15, later).
+> **Status (2026-12-19):** reviewed with the owner; decisions I1–I45 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: cross-brand sign-in (O-I6, before brand #2) and child sign-in on devices a parent didn't link (O-I15, later).
 
 ---
 
@@ -286,7 +286,7 @@ The staff resolver (`apps/backoffice`, today's dev-only `staffAuth` middleware) 
 | Port | Adapter role | Current choice ([TECH-STACK.md](../TECH-STACK.md)) |
 |---|---|---|
 | `SignInProvider` | Self-hosted sign-in library with Google OAuth, email/password, verification, reset, rate limiting, bearer tokens | Better Auth, tables in the `identity` schema. Its own table names clash with Slaag's language (its `account` = Slaag's **sign-in method**, its `session` = Slaag's **sign-in**): they are renamed through its model-name settings to `sign_in_method` and `sign_in`. Its `user` table requires a unique email and a name (checked in its 1.7.31 source, `@better-auth/core` `db/get-tables.mjs`; its own email-less sign-ins use made-up placeholder addresses). It is renamed **`sign_in_profile`** and holds only parents and staff, keyed by the same `UserId` as `identity.users`. Children never use the provider: their sign-in is Slaag's linked-device module (I34) |
-| `TokenSigner` | Signed tokens with key IDs | Asymmetric or HMAC signing with keys from the secret store (choice at build time) |
+| `TokenSigner` | Signed tokens with key IDs | **JWTs signed with Ed25519 (EdDSA) through the `jose` library** (I45). The private keys come from the runtime secrets, whatever the host provides: the current key and any retired keys still accepted, each with its key ID |
 | `DeviceKeyVerifier` | Signature check of a device's request | Standard signature verification (e.g. ECDSA P-256, which both the Android Keystore and browsers create without exporting the private key) |
 | Repositories | System of record | PostgreSQL `identity` schema, its own database role (`slaag_identity`, ARCHITECTURE › data) |
 | `EventPublisher`, `JobQueue` | Outbox, queue | PostgreSQL outbox, pg-boss |
@@ -384,6 +384,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I42 | Re-authentication for Android Google sign-ins | **Skipped** (owner, 2026-12-19): in the Android app a parent signed in with Google counts as freshly signed in for deleting the account, changing billing and removing a parent. The emailed re-authentication code (`RequestReauthCode`, `ReauthCodeRequested`) is removed. Accepted risk: anyone holding the parent's unlocked phone, outside child mode, can take those actions; deleting the account still needs the typed confirmation word (AC-A17). In child mode the parent's token is locked behind biometrics (I9), so a child can't. Password parents re-enter their password; web Google sign-ins are still forced to ask again |
 | I43 | Inviting someone who already has sign-in details | **No set-password link** (owner, 2026-12-19): the invitation tells them to sign in to the back office with their existing password or Google, so an invitation email can never be used to replace an existing password. The use case is named `InviteBackOfficeUser` |
 | I44 | Signing-key rotation and long-lived hand-over tokens | **Re-sign on renewal, accept retired keys for 30 days** (owner, 2026-12-19): each `RenewHandOverAccess` returns the hand-over token re-signed with the current key, keeping its children, issuer and issue time; a retired key is accepted for hand-over tokens for 30 days and for access tokens for 30 minutes. A device in child mode unused for over 30 days after a rotation needs a new hand-over. Rejected: retiring the old key after 30 minutes for everything (every device in child mode would lose it at each rotation) |
+| I45 | Technology behind `TokenSigner` | **JWTs signed with Ed25519 through `jose`** (owner, 2026-12-19); keys held as runtime secrets, with no assumption about the hosting platform. Rejected: HMAC with one shared secret (everything that checks tokens could also create them) |
 
 ### Still open
 | # | Open point | Suggested direction |
