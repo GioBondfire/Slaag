@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Identity & Access context: from a person signing in (a parent, a staff member, or a child through a linked device) to every request reaching a use case with a known **actor**. It covers the context's model, lifecycles, use cases, ports, inbound and outbound adapters, the published interface, and how authentication here meets authorisation in the use cases. Points still open are listed in [Open points](#11-open-points).
 
-> **Status (2026-12-19):** reviewed with the owner; decisions I1–I45 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: cross-brand sign-in (O-I6, before brand #2) and child sign-in on devices a parent didn't link (O-I15, later).
+> **Status (2026-12-19):** reviewed with the owner; decisions I1–I46 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: cross-brand sign-in (O-I6, before brand #2) and child sign-in on devices a parent didn't link (O-I15, later).
 
 ---
 
@@ -321,6 +321,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 2. On the child's phone, the brand's app creates a device key in the Keystore and scans the QR → `RedeemLinkCode` → the phone is registered as a sign-in method of the child's User → first access token.
 3. Every ≤ 30 minutes the app signs the child in again in the background: it asks for a challenge (`IssueSignInChallenge`), signs it with the device key (`SignInWithLinkedDevice`) and gets a new 30-minute access token. Each request carries the token; the resolver verifies it without a store lookup and reads Access live.
 4. A sibling is linked to the same phone with a second code → second LinkedDevice; the app shows both names (AC-A11).
+5. The link stays working whatever happens to the parent's own sign-in (password change or reset, signing out everywhere): only unlinking, removing the child or deleting the account ends it (I46).
 
 **Parent removes the phone**
 1. `UnlinkDevice` → Revoked, `DeviceRevoked`.
@@ -389,6 +390,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I43 | Inviting someone who already has sign-in details | **No set-password link** (owner, 2026-12-19): the invitation tells them to sign in to the back office with their existing password or Google, so an invitation email can never be used to replace an existing password. The use case is named `InviteBackOfficeUser` |
 | I44 | Signing-key rotation and long-lived hand-over tokens | **Re-sign on renewal, accept retired keys for 30 days** (owner, 2026-12-19): each `RenewHandOverAccess` returns the hand-over token re-signed with the current key, keeping its children, issuer and issue time; a retired key is accepted for hand-over tokens for 30 days and for access tokens for 30 minutes. A device in child mode unused for over 30 days after a rotation needs a new hand-over. Rejected: retiring the old key after 30 minutes for everything (every device in child mode would lose it at each rotation) |
 | I45 | Technology behind `TokenSigner` | **JWTs signed with Ed25519 through `jose`** (owner, 2026-12-19); keys held as runtime secrets, with no assumption about the hosting platform. Rejected: HMAC with one shared secret (everything that checks tokens could also create them) |
+| I46 | What can end a child's linked device | **Only three things** (owner, 2026-12-19): a parent or support unlinks it; the child is removed from the account; the account is deleted. A linked device **never** depends on any parent's sign-in: a parent changing or resetting their password, signing out everywhere, being removed from the account or being erased leaves every linked device working. A suspended account blocks the child's prep (Billing access) but never unlinks the device, so it works again as soon as access returns |
 
 ### Still open
 | # | Open point | Suggested direction |
