@@ -219,7 +219,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.5 Jobs
 | Use case | Actor | Does |
 |---|---|---|
-| `PurgeExpiredCodes` | Scheduler, hourly | Deletes link codes a day past their expiry, and expired verification and reset tokens |
+| `PurgeExpiredSecrets` | Scheduler, hourly | Deletes link codes a day past their expiry, expired device sign-in challenges, and expired verification and reset tokens |
 | `RotateSigningKey` | Operator or scheduler | Adds a new access-token key; old keys retired after 30 minutes |
 
 ### 6.6 Queries
