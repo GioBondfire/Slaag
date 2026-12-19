@@ -70,7 +70,7 @@ identity/
     contract/             Principal, published events (published language)
   application/            ← ring 2
     use-cases/            one file per command (section 6)
-    queries/              linkedDevices, users for support, getEmailAddress
+    queries/              getLinkedDevices, users for support, getEmailAddress
     ports/                SignInProvider, DeviceTokenSigner, SecretHasher, repositories, … (section 7)
   adapters/               ← ring 3
     inbound/              sign-in provider hooks, event and job handlers
@@ -228,7 +228,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `authenticate(requestCredentials)` | Request-context resolver (every request) | `Principal` (section 4.2) or `Anonymous`; a child's access token is verified by signature and expiry only |
 | `isEmailVerified(user)` | Billing (`StartCheckout` precondition) | Boolean |
 | `getEmailAddress(user)` | Notifications (sending), Marketing (audience uploads, hashed in the adapter) | Email or none (child, erased) |
-| `linkedDevices(children, brand)` | Parent's device list (AC-A12) | Per child: label, platform, linked at, last seen, linked by. |
+| `getLinkedDevices(children, brand)` | Parent's device list (AC-A12) | Per child: label, platform, linked at, last seen, linked by. |
 | `isSignInMethodLive(signInMethodRef)` | Prep (starting a prep session, I20) | For a linked device: not revoked (one store lookup). For a hand-over: the hand-over validity rule (the parent's *sign-ins ended at*, erasure) |
 | Back office: user lookup by email, sign-in methods (no secrets), linked devices, staff permissions | System administrator (support) | No password hashes, credentials or tokens ever |
 
@@ -252,12 +252,12 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | Inbound adapter | Driven by | Calls |
 |---|---|---|
 | **Sign-in provider routes** (`/api/auth/*` in `apps/web`; a separate staff instance in `apps/backoffice` with the same methods) | Parents, staff | Provider flows; hooks → 6.1, 6.3 |
-| **Parent web server functions** | Parents | `Reauthenticate`, `HandOver`, `IssueLinkCode`, `UnlinkDevice`, `linkedDevices` |
+| **Parent web server functions** | Parents | `Reauthenticate`, `HandOver`, `IssueLinkCode`, `UnlinkDevice`, `getLinkedDevices` |
 | **Mobile API** (`/api/mobile/v1/*`) | Android app | Google ID-token sign-in and email/password sign-in returning a bearer token (TECH-STACK › *Android session model*); the same parent calls as the web; `RedeemLinkCode`, `SignInWithLinkedDevice` (device key in the Android Keystore) |
 | **Child web routes** | A child's browser | `RedeemLinkCode`, `SignInWithLinkedDevice` (a non-extractable key kept by the browser for this site; the access token in an httpOnly, Secure cookie) |
 | **Back-office server functions** | System administrators | 6.3, support queries, `UnlinkDevice` |
 | **Event and job handlers** | Outbox, job queue | `UnlinkRemovedChildDevices`, `EraseIdentityData`, 6.5 |
-| **Published interface** (in-process) | Request-context resolver, Account, Billing, Notifications, Marketing | `authenticate`, `isEmailVerified`, `getEmailAddress`, `linkedDevices` |
+| **Published interface** (in-process) | Request-context resolver, Account, Billing, Notifications, Marketing | `authenticate`, `isEmailVerified`, `getEmailAddress`, `getLinkedDevices` |
 
 ### 8.1 The request-context resolver (edge, S9)
 
@@ -297,7 +297,7 @@ The staff resolver (`apps/backoffice`, today's dev-only `staffAuth` middleware) 
 authenticate(requestCredentials) → Principal
 isEmailVerified(user) → boolean
 getEmailAddress(user) → Email | none
-linkedDevices(children, brand) → LinkedDeviceSummary[]
+getLinkedDevices(children, brand) → LinkedDeviceSummary[]
 isSignInMethodLive(signInMethodRef) → boolean   (Prep, when a prep session starts; I20)
 createChildUser() → UserId          (Account, when a child is added)
 ```
