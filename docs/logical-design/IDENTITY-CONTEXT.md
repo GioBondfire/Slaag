@@ -258,7 +258,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | **Child web routes** | A child's browser | `RedeemLinkCode`, `IssueSignInChallenge`, `SignInWithLinkedDevice`, and `RenewHandOverAccess` for child mode (a non-extractable key kept by the browser for this site; the access token in an httpOnly, Secure cookie) |
 | **Back-office server functions** | System administrators | 6.3, support queries, `UnlinkDevice` |
 | **Event and job handlers** | Outbox, job queue | `UnlinkRemovedChildDevices`, `EraseIdentityData`, 6.5 |
-| **Published interface** (in-process) | Request-context resolver, Account, Billing, Notifications, Marketing | `authenticate`, `isEmailVerified`, `getEmailAddress`, `getLinkedDevices` |
+| **Published interface** (in-process) | Request-context resolver, Account, Billing, Notifications, Marketing, Prep | `authenticate`, `isEmailVerified`, `getEmailAddress`, `getLinkedDevices`, `isSignInMethodLive` |
 
 ### 8.1 The request-context resolver (edge, S9)
 
