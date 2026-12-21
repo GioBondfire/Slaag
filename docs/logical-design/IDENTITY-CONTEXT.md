@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Identity & Access context: from a person signing in (a parent, a staff member, or a child through a linked device) to every request reaching a use case with a known **actor**. It covers the context's model, lifecycles, use cases, ports, inbound and outbound adapters, the published interface, and how authentication here meets authorisation in the use cases. Points still open are listed in [Open points](#11-open-points).
 
-> **Status (2026-12-19):** reviewed with the owner; decisions I1–I54 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: child sign-in on devices a parent didn't link (O-I15, later).
+> **Status (2026-12-19):** reviewed with the owner; decisions I1–I55 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: child sign-in on devices a parent didn't link (O-I15, later).
 
 ---
 
@@ -105,7 +105,7 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | `DeviceKey` | A **non-exportable key pair** created on the device at linking (Android Keystore; a non-extractable browser key). The device proves possession by signing each background sign-in; the server stores only the **public key**. Nothing the server holds could sign a child in (decided 2026-12-17, I6) |
 | `AccessToken` (child) | Signed, 30-minute token from a background sign-in: child `UserId`, sign-in method reference, brand, issued-at, expires-at, key ID. Verified **without a store lookup**; refused when its brand isn't the brand of the request (I27) |
 | `FreshSignIn` | A sign-in whose `authenticatedAt` is within **10 minutes** (AC-A1d), or a Google sign-in in the Android app, which always counts as fresh (I42) |
-| `HandOverToken` | **Child mode, carried by the client** (AC-A11, I41): a signed token naming the account, **every Child member of the account** at the time, the brand, the issuing parent `UserId` and when it was issued; lifetime as a parent sign-in (web 30 days, Android none, I11). The server stores nothing about it. Each request sends a 30-minute child access token renewed from it, for the child picked on screen; a child switches to a sibling by picking their name |
+| `HandOverToken` | **Child mode, carried by the client** (AC-A11, I41): a signed token naming the account, **every Child member of the account** at the time, the brand, the issuing parent `UserId` and when it was issued; lifetime as a parent sign-in (web 30 days, **extended on each renewal**; Android none; I11, I55); re-signing never changes the original issue time. The server stores nothing about it. Child mode opens on a **profile picker**: with no child picked, the hand-over token alone reaches only the picker (the listed children's names, from Account); a child picks their name to start, gets a 30-minute child access token, can switch to a sibling or end their turn (back to the picker) at any time, and the parent leaves child mode from the picker (I55) |
 | `StaffPermission` | Content curator · moderator · system administrator (AC-C35; no teacher role) |
 | `RevocationReason` | Removed by parent · removed by support · child removed from account · account deleted |
 
@@ -192,8 +192,8 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `CreateChildUser()` | Account (when a parent adds a child) | Creates a User with the **child marker**, no email, no name, no staff permissions and no sign-in methods; returns its `UserId`. The child's name and profile stay in Account. Only Account calls it (I19, I34) |
 | `LinkSignInMethod(user, method)` | Sign-in provider hook | Enforces the identity-linking rule (4.3): allows linking only on a verified email |
 | `Reauthenticate(signIn, proof)` | Parent | Password, or Google forced to ask again → `authenticatedAt = now` on the sign-in. Not needed for a Google sign-in in the Android app (I42) |
-| `HandOver(signIn)` | Parent of the account | Issues a `HandOverToken` for the account's children (from the actor) and a first child access token. **Web:** also ends this browser's parent sign-in and swaps its cookie for the hand-over token. **Android:** the app then locks the parent's token behind biometrics. Nothing is stored |
-| `RenewHandOverAccess(handOverToken, child)` | Parent's app in child mode, in the background | Hand-over validity rule → new 30-minute child access token for that child, and the same hand-over token **re-signed with the current key** (same children, issuer and issue time; I44) |
+| `HandOver(signIn)` | Parent of the account | Issues a `HandOverToken` for the account's children (from the actor); **no child is picked yet**, so the device opens on the profile picker (I55). **Web:** also ends this browser's parent sign-in and swaps its cookie for the hand-over token. **Android:** the app then locks the parent's token behind biometrics. Nothing is stored |
+| `RenewHandOverAccess(handOverToken, child)` | Parent's app in child mode: when a child picks their name on the picker, and in the background while they use it | Hand-over validity rule → new 30-minute child access token for that child, and the same hand-over token **re-signed with the current key** (same children, issuer and issue time; I44) |
 
 ### 6.2 Device linking
 | Use case | Actor | Does |
@@ -232,7 +232,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `isEmailVerified(user)` | Billing (`StartCheckout` precondition) | Boolean |
 | `getEmailAddress(user)` | Notifications (sending), Marketing (audience uploads, hashed in the adapter) | Email or none (child, erased) |
 | `getLinkedDevices(children, brand)` | Parent's device list (AC-A12) | Per child: label, platform, linked at, last seen, linked by. |
-| `isSignInMethodLive(signInMethodRef)` | Prep (starting a prep session, I20) | For a linked device: not revoked (one store lookup). For a hand-over: the hand-over validity rule (the parent's *sign-ins ended at*, erasure) |
+| `isSignInMethodLive(childActor)` | Prep (starting a prep session, I20) | Takes the **whole child actor** (child, account, brand, how they got in, and for a hand-over the issuer and original issue time), so it can check the **live facts**: for a linked device, not revoked (one store lookup); for a hand-over, the parent's *sign-ins ended at*, erasure, and that the issuer and the child still belong to the account (I54, I55). The token's own claims (signature, purpose, brand, child listed, expiry) were already checked at renewal |
 | Back office: user lookup by email, sign-in methods (no secrets), linked devices, staff permissions | System administrator (support) | No password hashes, credentials or tokens ever |
 
 ---
@@ -315,7 +315,7 @@ authenticate(requestCredentials) → Principal
 isEmailVerified(user) → boolean
 getEmailAddress(user) → Email | none
 getLinkedDevices(children, brand) → LinkedDeviceSummary[]
-isSignInMethodLive(signInMethodRef) → boolean   (Prep, when a prep session starts; I20)
+isSignInMethodLive(childActor) → boolean   (Prep, when a prep session starts; I20, I55)
 createChildUser() → UserId          (Account, when a child is added; use case CreateChildUser)
 ```
 plus the events in section 4.4. Never credentials, hashes, tokens, the provider's records or rate-limit state.
@@ -341,9 +341,9 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 2. Within 30 minutes the app's background sign-in fails with "not linked" → it deletes that child's cached questions and unsent answers and shows the "not linked" screen (AC-A12; timing I20). A session it tries to start before then is refused.
 
 **Child on the parent's own phone**
-1. Parent taps "hand over to the children" → `HandOver` → the app gets a signed hand-over token listing the account's children, and a first child access token. Nothing is stored on the server.
+1. Parent taps "hand over to the children" → `HandOver` → the app gets a signed hand-over token listing the account's children and opens on the **profile picker**. Nothing is stored on the server.
 2. **Android:** the parent's token is encrypted with a biometric-gated Keystore key and the plain copy dropped. **Browser:** the parent's sign-in on that browser ends and its cookie is replaced by the hand-over token.
-3. Each child taps their own name, and can switch to a sibling at any time without the parent; every ≤ 30 minutes the app renews the child's access token from the hand-over token (`RenewHandOverAccess`), and gets the hand-over token back re-signed with the current key (I44).
+3. A child taps their own name on the picker to start (`RenewHandOverAccess` gives a child access token), and can switch to a sibling or end their turn and return to the picker at any time without the parent; every ≤ 30 minutes the app renews the child's access token from the hand-over token (`RenewHandOverAccess`), and gets the hand-over token back re-signed with the current key (I44).
 4. The parent takes it back: **Android** fingerprint, face or screen lock unlocks the parent's token; **browser** signs in again. The app drops the hand-over token; the server is told nothing.
 5. If the parent signs out everywhere or resets their password, *sign-ins ended at* is set and every hand-over token they issued stops at its next renewal.
 
@@ -412,6 +412,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I52 | A parent's first visit to a brand (review finding 5; AC-A1c, A2, A17, B5) | **Decided on sign-in, not on registration** (owner, 2026-12-21). The resolver turns a signed-in User with no membership in this brand into a no-membership actor limited to onboarding and invitation acceptance; Account's idempotent `EnterBrand(user, brand)` offers a pending invitation for the verified email or starts onboarding of a new account, and never re-attaches a deleted account's history. `UserRegistered` becomes information only. Covers a staff member who becomes a parent, an existing parent arriving on another brand, and a parent returning after deleting an account. Users stay shared across brands (I47; owner reconfirmed 2026-12-21); subscriptions are per brand. Tests: staff first, invited first, an existing family on brand A starting on brand B |
 | I53 | Rules per entry point (review finding 6) | **A route policy per route family** (owner, 2026-12-21), section 8.0: cookie routes need POST and their own site's `Origin`; the mobile API accepts only a bearer token, ignores cookies and needs no `Origin`; anonymous linking and sign-in rely on usage limits and the brand; provider callbacks and emailed links work only through the provider's one-time checks and change nothing on landing; a request with both parent and child credentials is refused. Tests: a legitimate Android change, a cross-site change with the parent's cookie, the Google redirect through the real routes |
 | I54 | A parent removed from the account (review finding 7; AC-A1c) | **Their hand-overs stop and their unused codes are cancelled; devices they linked keep working** (owner, 2026-12-21). Hand-over validity also requires the issuing parent to be a current parent of the account who had already joined when the token was issued, checked at each renewal and at prep-session start, so removing and re-adding a parent can't revive an old hand-over. `CancelRemovedParentCodes` cancels their live codes on `ParentRemoved`. Linked devices are unaffected (I46). Tests: removal, removal and re-joining, the same parent on a second brand |
+| I55 | Hand-over context and the profile picker (review finding 8; I20, I41, I44) | **Child mode opens on a profile picker; Prep checks the whole child actor** (owner, 2026-12-21). `HandOver` picks no child: the device shows the account's children and any child starts, switches or ends their turn there; the parent leaves child mode from the picker. `isSignInMethodLive` takes the whole child actor. Checks are split: the token's own claims (signature, purpose, brand, child listed, expiry) at renewal; the live facts (sign-ins ended at, erasure, issuer and child still in the account, Billing access) at renewal and at prep-session start. Web hand-over expiry slides 30 days on each renewal like a web parent sign-in; re-signing never moves the original issue time. Tests: a sibling switch, a password reset, a key rotation near day 30 |
 
 ### Still open
 | # | Open point | Suggested direction |
