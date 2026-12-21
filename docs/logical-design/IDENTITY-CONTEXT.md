@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Identity & Access context: from a person signing in (a parent, a staff member, or a child through a linked device) to every request reaching a use case with a known **actor**. It covers the context's model, lifecycles, use cases, ports, inbound and outbound adapters, the published interface, and how authentication here meets authorisation in the use cases. Points still open are listed in [Open points](#11-open-points).
 
-> **Status (2026-12-19):** reviewed with the owner; decisions I1–I52 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: child sign-in on devices a parent didn't link (O-I15, later).
+> **Status (2026-12-19):** reviewed with the owner; decisions I1–I53 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: child sign-in on devices a parent didn't link (O-I15, later).
 
 ---
 
@@ -261,6 +261,18 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | **Event and job handlers** | Outbox, job queue | `UnlinkRemovedChildDevices`, `EraseIdentityData`, 6.5 |
 | **Published interface** (in-process) | Request-context resolver, Account, Billing, Notifications, Marketing, Prep | `authenticate`, `isEmailVerified`, `getEmailAddress`, `getLinkedDevices`, `isSignInMethodLive`; `CreateChildUser` (Account only) |
 
+### 8.0 Route policy (I53)
+
+| Route family | Accepted credential | Request checks |
+|---|---|---|
+| Parent web server functions, child web routes | The brand's cookie (parent sign-in, child access token or hand-over token) | Changes only by POST; `Origin` must be the brand's own domain |
+| Back-office server functions | The back-office cookie | Changes only by POST; `Origin` must be the back office's own domain |
+| Mobile API (`/api/mobile/v1/*`) | A bearer token in the `Authorization` header; **cookies are ignored** | No `Origin` check (a browser never attaches the bearer token by itself) |
+| Link-code redemption, sign-in challenge, background sign-in | None yet (anonymous) | Usage limits (I14); brand from the domain or app ID |
+| Provider callbacks (Google redirect) and emailed links (verify, reset, set-password) | None required | Accepted only through the provider's one-time state and token checks; landing on a link changes nothing by itself |
+
+A request carrying **both a parent and a child credential** is refused, never guessed.
+
 ### 8.1 The request-context resolver (edge, S9)
 
 One resolver per app, run once per request before any use case. It turns credentials into an **actor** that use cases authorise:
@@ -370,7 +382,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I23 | Actor shape | Separate **`parent`** (account, owner flag, last authenticated, children) and **`child`** (account, how they got in) actors replace `customer` (owner, 2026-12-19). Code follow-up when Identity is built: Content's problem reports accept a parent or child actor (today `actor.kind === "customer"`, `problem-reports.ts`) and take the account from the actor; `ActorRef` gains `parent` and `child` kinds, and stored `customer:` references are migrated (no production data yet) |
 | I24 | Google sign-in on an unverified email | **Deletes any password method** on that User and marks the email verified (review, 2026-12-19): stops someone taking over an account by registering the address first |
 | I25 | Re-authenticating with Google | Google is **forced to ask again** and the returned sign-in time is checked; on Android, where that can't be forced, a Google-only parent uses the emailed code (review, 2026-12-19). *Changed 2026-12-19 by I42: no emailed code; an Android Google sign-in skips re-authentication*; *the proof is Google's `auth_time`, I49* |
-| I26 | Forged requests | SameSite, httpOnly, Secure cookies on the brand's domain (Lax for parents, Strict for children's access tokens); the Origin header checked on every change; changes only by POST (review, 2026-12-19) |
+| I26 | Forged requests | SameSite, httpOnly, Secure cookies on the brand's domain (Lax for parents, Strict for children's access tokens); the Origin header checked on every change; changes only by POST (review, 2026-12-19); *applied per route family in 8.0, I53* |
 | I27 | Brand checks | A link code is redeemed only in its own brand; a child's access token or hand-over token is refused when its brand isn't the request's (review, 2026-12-19) |
 | I28 | Revealing who has an account | Registration always answers "check your email"; the email says whether to verify or to sign in (review, 2026-12-19) |
 | I29 | Who decides what account deletion erases | **Account**: `AccountErasureDue` lists the children and the Users with no other membership; Identity erases what it's told (review, 2026-12-19) |
@@ -397,6 +409,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I50 | Getting back from child mode (review finding 3; AC-A11) | **Android: biometrics or the phone's screen lock. Web: sign in again with password or Google, and a remembered Google account may sign the parent straight back in** (owner, 2026-12-21). Accepted risk: in a browser that remembers the parent's Google account, a child could reach parent screens; they still can't delete the account, change billing or remove a parent, because a sign-in's `authenticatedAt` comes from Google's `auth_time` and only I49's forced prompt makes it fresh. Parents who want firmer separation link the child's own device. The emailed code is gone (I42). On hand-over the client clears cached parent pages and pending parent actions, switches other tabs to child mode, sends back-button and deep-link navigation to child mode, and stays in child mode across an Android restart. Tests: another tab, browser back, a deep link, an Android restart during hand-over |
 | I51 | Credentials set before the email is proven (review finding 4; AC-A1a–A1b) | **No sign-in and no onboarding until the email is proven; one email-proven step; Google users can't add a password** (owner, 2026-12-21). A password sign-up's password can't sign in until the verification link is clicked, so someone who registers another person's address can never sign in or create anything. The email-proven step (verification link, verified Google sign-in or reset) marks the email verified, keeps or deletes the unproven password as I24 says, cancels other outstanding verification and reset links and ends earlier sign-ins. A User who has Google keeps signing in with Google only: "forgot password" sends "this address signs in with Google" rather than a reset link. A password parent may still add Google (AC-A1b). Tests: password-first then Google, Google-first then a password sign-up, a late click on an old verification link, "forgot password" for a Google User |
 | I52 | A parent's first visit to a brand (review finding 5; AC-A1c, A2, A17, B5) | **Decided on sign-in, not on registration** (owner, 2026-12-21). The resolver turns a signed-in User with no membership in this brand into a no-membership actor limited to onboarding and invitation acceptance; Account's idempotent `EnterBrand(user, brand)` offers a pending invitation for the verified email or starts onboarding of a new account, and never re-attaches a deleted account's history. `UserRegistered` becomes information only. Covers a staff member who becomes a parent, an existing parent arriving on another brand, and a parent returning after deleting an account. Users stay shared across brands (I47; owner reconfirmed 2026-12-21); subscriptions are per brand. Tests: staff first, invited first, an existing family on brand A starting on brand B |
+| I53 | Rules per entry point (review finding 6) | **A route policy per route family** (owner, 2026-12-21), section 8.0: cookie routes need POST and their own site's `Origin`; the mobile API accepts only a bearer token, ignores cookies and needs no `Origin`; anonymous linking and sign-in rely on usage limits and the brand; provider callbacks and emailed links work only through the provider's one-time checks and change nothing on landing; a request with both parent and child credentials is refused. Tests: a legitimate Android change, a cross-site change with the parent's cookie, the Google redirect through the real routes |
 
 ### Still open
 | # | Open point | Suggested direction |
