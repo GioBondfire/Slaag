@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Identity & Access context: from a person signing in (a parent, a staff member, or a child through a linked device) to every request reaching a use case with a known **actor**. It covers the context's model, lifecycles, use cases, ports, inbound and outbound adapters, the published interface, and how authentication here meets authorisation in the use cases. Points still open are listed in [Open points](#11-open-points).
 
-> **Status (2026-12-19):** reviewed with the owner; decisions I1–I47 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: child sign-in on devices a parent didn't link (O-I15, later).
+> **Status (2026-12-19):** reviewed with the owner; decisions I1–I48 are confirmed (I24–I33 from the design review of 2026-12-19) and logged in ARCHITECTURE.md. Still open: child sign-in on devices a parent didn't link (O-I15, later).
 
 ---
 
@@ -98,7 +98,7 @@ The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling 
 | Value object | Meaning |
 |---|---|
 | `NormalisedEmail` | Trimmed, lower-cased email; the uniqueness key. No provider-specific rewriting (dots, `+` tags): two addresses are the same only if they normalise to the same string |
-| `Principal` | What authentication proved: `{ userId, method, authenticatedAt, brandId? }` where `method` is `password` · `google` · `linkedDevice(deviceId)` · `handOver(parentUserId, issuedAt)` (a child in child mode on the parent's app, web or Android, I41); or `Anonymous`. Which app's sign-in produced it (parent app or back office) is known to the resolver of that app, not carried as a method. One shape for every User; the published output of `authenticate` |
+| `Principal` | What authentication proved: `{ userId, method, authenticatedAt, brandId?, signIn? }` where `signIn` (parents and staff) is `{ signInId, scope }`, the private reference to that one sign-in and its **scope** (I48), and `method` is `password` · `google` · `linkedDevice(deviceId)` · `handOver(parentUserId, issuedAt)` (a child in child mode on the parent's app, web or Android, I41); or `Anonymous`. Which app's sign-in produced it is carried in the sign-in's scope, stamped at creation, not inferred from the route used. One shape for every User; the published output of `authenticate` |
 | `SignInMethodKind` | Password · Google · linked device · hand-over token (child mode on the parent's app, web and Android; stateless, I41); later kinds are added here (O-I15) |
 | `ChildSignInPolicy` | Which method kinds a child User may hold. Year 1: linked devices, and hand-over tokens from a parent of their account (AC-A8, A11) |
 | `LinkCode` | ~8 characters from an **unambiguous alphabet** (no 0/O, 1/I/L), shown grouped as `XXXX-XXXX`; the QR encodes a brand deep link carrying the same code. Only the hash is stored |
@@ -240,7 +240,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 
 | Port | Operations (in short) | Boundary |
 |---|---|---|
-| `SignInProvider` | `authenticate(cookie \| bearer) → { userId, signInId, method: password \| google, app: web \| android \| backOffice, authenticatedAt } \| none` (method and app are recorded when the sign-in is made; I42 needs both); `setAuthenticatedAt(signIn)`; `endSignIn(signIn)`; `endSignIns(user)`; `removeSignInMethods(user)` | Partial: the provider exposes only `UserId` and these facts (ARCHITECTURE › Boundary map) |
+| `SignInProvider` | `authenticate(cookie \| bearer, expectedScope) → { userId, signInId, method: password \| google, scope, authenticatedAt } \| none`, where `scope` is `{ brand, app: web \| android }` or `backOffice`, **stamped by the provider instance when the sign-in is created and never changed**; a sign-in presented outside its scope returns none (I48); `setAuthenticatedAt(signIn)`; `endSignIn(signIn)`; `endSignIns(user)`; `removeSignInMethods(user)` | Partial: the provider exposes only `UserId` and these facts (ARCHITECTURE › Boundary map) |
 | `TokenSigner` | `sign(claims) → token`; `verify(token) → claims \| invalid`; key rotation | Full |
 | `DeviceKeyVerifier` | `issueChallenge() → challenge`; `verify(publicKey, challenge, signature) → ok \| invalid` (challenge issued by us, unused, unexpired) | Partial |
 | `SecretHasher` | `hash(secret)`, `matches(secret, hash)` for link codes: fast keyed hash, as these are short-lived and rate-limited, not passwords | Partial |
@@ -266,14 +266,14 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 One resolver per app, run once per request before any use case. It turns credentials into an **actor** that use cases authorise:
 
 1. **Brand** from the domain (web) or app ID (Android); unknown → rejected (AC-B2). **Language** within the brand (AC-B3).
-2. **Principal** from `identity.authenticate`; a principal whose brand (child access token, hand-over token) differs from the request's brand is refused (I27).
+2. **Principal** from `identity.authenticate`, passing the scope this route expects (the request's brand and app, or the back office); a sign-in from another brand, another app or the other side of the back-office boundary is refused (I48), as is a child access token or hand-over token for another brand (I27).
 3. **Membership** from Account's published interface: the User's account and role in this brand (owner, parent or child) and, for a parent, the account's children.
 4. **Access** from Billing (`access(account, brand, product)`), read live, so a suspension blocks children on the next request (AC-A15) whatever their access token says.
 5. The **actor**, a plain value passed inward. Shape, replacing today's `customer` variant in `@slaag/core/shared` (I23):
 
 ```
 Actor =
-  | { kind: "parent", userId, accountId, brandId, owner: boolean, authenticatedAt, method: password | google, app: web | android, children: ChildId[] }   // method and app let requireFreshSignIn apply I42
+  | { kind: "parent", userId, accountId, brandId, owner: boolean, signInId, authenticatedAt, method: password | google, app: web | android, children: ChildId[] }   // app comes from the sign-in's stamped scope (I48); requireFreshSignIn applies I42; Reauthenticate and HandOver act on signInId
   | { kind: "child",  userId, accountId, brandId, via: SignInMethodRef }      // linkedDevice(id) | handOver(parentUserId, issuedAt) | later kinds
   | { kind: "staff",  userId, permissions }
   | { kind: "system", process }
@@ -392,6 +392,7 @@ plus the events in section 4.4. Never credentials, hashes, tokens, the provider'
 | I45 | Technology behind `TokenSigner` | **JWTs signed with Ed25519 through `jose`** (owner, 2026-12-19); keys held as runtime secrets, with no assumption about the hosting platform. Rejected: HMAC with one shared secret (everything that checks tokens could also create them) |
 | I46 | What can end a child's linked device | **Only three things** (owner, 2026-12-19): a parent or support unlinks it; the child is removed from the account; the account is deleted. A linked device **never** depends on any parent's sign-in: a parent changing or resetting their password, signing out everywhere, being removed from the account or being erased leaves every linked device working. A suspended account blocks the child's prep (Billing access) but never unlinks the device, so it works again as soon as access returns |
 | I47 | Signing in across brands (K7, AC-B5; was O-I6) | **One shared identity, a separate sign-in per brand domain, no single sign-on for now** (owner, 2026-12-19). All brands share the `identity` schema's Users and sign-in methods; each brand runs its own sign-in-provider instance (its domain, its cookie, its Google client) over the same tables, created from the brand record, so a new brand needs no code. Google gives one account ID to every client, so a Google sign-in on brand B finds the same User; the same email and password work too. The parent signs in once per brand and subscribes there (AC-B5). A password reset or "sign out everywhere" on any brand applies to every brand (I11). Signing up on brand B with an already-registered email answers "check your email" (I28) and sends, in brand B's branding and without naming another brand (AC-B6), "you already have sign-in details, sign in with them". Rejected for now: a central sign-in domain with redirects (single sign-on); it can be added later without changing this model |
+| I48 | Where a sign-in may be used (review finding 1) | **Every sign-in is stamped at creation with its scope** (owner, 2026-12-21): brand plus app (web or Android), or the back office, by the provider instance that creates it, never changed. `authenticate` takes the scope the route expects and refuses any sign-in used outside its own (brand A on brand B, a parent cookie on the back office, a web sign-in through the Android API). The principal and parent actor carry the sign-in's private ID, method and app, so re-authentication and hand-over act on exactly that sign-in, and the I42 exception reads the app from the stamp, never from the route. Test: one staff member who is a parent on two brands; each sign-in works only in its own place |
 
 ### Still open
 | # | Open point | Suggested direction |
