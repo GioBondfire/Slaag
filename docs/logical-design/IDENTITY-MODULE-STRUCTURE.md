@@ -111,7 +111,8 @@ identity/
 │       ├── principal.ts                      ← Principal: what authentication proved about a request
 │       │                                       { userId, method, authenticatedAt, brandId?, signIn? }
 │       ├── events.ts                         ← UserRegistered (information only, I52), UserErased, DeviceLinked,
-│       │                                       DeviceRevoked, IdentityErasureCompleted, the email events (I63)
+│       │                                       DeviceRevoked, LinkedDeviceDeleted { linkId } (no personal details;
+│       │                                       finding 11), IdentityErasureCompleted, the email events (I63)
 │       ├── fresh-sign-in.ts                  ← isFresh(actor, now): pure, 10 minutes, Android Google exception
 │       └── *.test.ts
 │
@@ -162,8 +163,10 @@ identity/
 │   │   │   ├── bootstrap-first-administrator.ts
 │   │   │   └── permission-writer.ts          ← the one lock + audit path every permission write uses (I61)
 │   │   ├── erasure/
-│   │   │   └── erase-identity-data.ts        ← idempotent per deletionId; skips staff Users (I61);
-│   │   │                                       deletes the brand's device records (I59)
+│   │   │   └── erase-identity-data.ts        ← one erasure_runs row per deletionId; each step recorded when done,
+│   │   │                                       skipped on retry; skips staff Users (I61) and ends only their
+│   │   │                                       sign-ins on this brand; deletes the brand's device records (I59);
+│   │   │                                       finishing and IdentityErasureCompleted in one transaction (finding 11)
 │   │   └── housekeeping/
 │   │       ├── finish-delivery.ts            ← deletes a delivery once sent or failed for good (finding 8)
 │   │       ├── purge-expired-secrets.ts      ← also deletes expired pending_email_deliveries rows
@@ -181,7 +184,8 @@ identity/
 │   └── ports/
 │       ├── sign-in-provider.ts               ← authenticate(credentials, expectedScope), setAuthenticatedAt,
 │       │                                       endSignIn(s), removeSignInMethods, createStaffProfile,
-│       │                                       issueSetPasswordLink (I48, I62)
+│       │                                       issueSetPasswordLink (I48, I62), endSignInsInScope(user, brand):
+│       │                                       that brand's web and Android sign-ins only (finding 11)
 │       ├── token-signer.ts
 │       ├── device-key-verifier.ts
 │       ├── secret-hasher.ts
@@ -251,6 +255,8 @@ deps = { content: createContentApplication(createContentAdapters({ db, ... })), 
 
 `apps/backoffice/src/routes/api/auth/$.ts` imports `backOfficeAuthHandler` from that file and mounts it; server functions and `apps/backoffice/src/server/middleware/staff-auth.ts` call `getDeps().identity…`. Nothing outside the `composition.ts` files imports `@slaag/core/identity/server`.
 
+**Erasure progress and a one-brand sign-out (review finding 11).** `EraseIdentityData` keeps an `identity.erasure_runs` row per deletion ID and records each step (ending sign-ins, deleting device records, erasing Users) once done; a retry skips finished steps, and the steps that call Better Auth are safe to repeat. Marking the run finished and writing `IdentityErasureCompleted` to the outbox happen in one transaction. A surviving staff User loses only that brand's sign-ins, through `SignInProvider.endSignInsInScope(user, brand)`, a delete by user and brand scope on our own `sign_in` table; the back office and other brands are untouched. Views elsewhere (support's device timeline) learn of deleted links from the `LinkedDeviceDeleted` event, never by reading Identity's tables; the bare `deleted_links` marker stays internal. Tests: a crash right after Better Auth finished, then a retry; the same deletion run twice; a late `DeviceLinked` after deletion; a staff parent whose brand A account is deleted still using the back office and brand B.
+
 **Retrying a redemption (review finding 10).** The code records the link it created (`redeemed_link_id`). A retry from the same installation with the same code and public key, before the code's original 15-minute expiry, gets "already linked" with that link ID and no token; the device proves it holds the key by signing in the normal way (`IssueSignInChallenge`, then `SignInWithLinkedDevice`). If the link was unlinked or deleted meanwhile, the retry gets the neutral "code not valid": a revoked link is never renewed and no second link is created. Tests: a lost first response then a retry (links and signs in); a different key (refused); after expiry (refused); a retry racing an unlink (no second link, no renewal).
 
 **Sending email links without exposing them (review finding 8).** Better Auth's "send this email" callback (and Identity's own staff invitations) store the link encrypted in `identity.pending_email_deliveries` and publish an event carrying only `deliveryId`, brand and language. Notifications calls `takeDelivery`, sends, then `finishDelivery`. Checking a clicked link still uses the hash, in a separate table. Tests: a worker restart mid-send, and exhausted retries; each time the outbox, the job queue and the logs are searched for the plain link and must not contain it.
@@ -302,6 +308,8 @@ identity/
 │                            codes (finding 10)), linked_devices (installation ID, public
 │                            key, label, platform, linked by, last seen, revoked at/reason), deleted_links (bare
 │                            marker: ID only, I59), sign_in_challenges (link ID, hash, expires, used_at)
+├── erasure.ts             ← erasure_runs (deletion ID; brand; steps done; finished_at), so a retried erasure
+│                            skips finished steps (review finding 11)
 ├── email-deliveries.ts    ← pending_email_deliveries (delivery ID; kind; recipient and link ENCRYPTED with a key from
 │                            the runtime secrets; brand; language; expires_at). Deleted when sent, superseded by a
 │                            newer link, expired or failed for good; also holds I60's final-email copy (finding 8)
