@@ -457,14 +457,18 @@ Fixtures in `tools/boundary-check/fixtures/`, checked by `tools/boundary-check/b
 
 ## Early build checks
 
-Four facts the design depends on can only be confirmed in code. Prove them first, each in a small spike against the real library:
+Six facts the design depends on can only be confirmed in code. Prove them first, each in a small spike against the real library (the module-structure review's "decisions to settle first", item 2):
 
 1. Better Auth passes Google's `auth_time` through, or the callback can read the ID token (I49).
 2. Whether Better Auth's hooks can share Slaag's transaction; if not, the repair path stands (I62).
 3. Two instances with different fixed scopes (web, android) over the same tables, each stamping scope and method on the sign-ins it creates (review finding 5).
 4. Better Auth's rate limits can use database storage across instances, and its per-email and per-IP behaviour for sign-in, reset and verification (I66).
+5. Better Auth calls Slaag's hooks on email verification, a completed password reset and "sign out everywhere", so `ProveEmail` and `EndAllSignIns` run (review finding 6).
+6. Better Auth's "send this email" callback receives the link, so it can be stored encrypted in `identity.pending_email_deliveries` with nothing else holding it in plain text (review finding 8).
 
 ## First build step: the vertical slice
+
+**Before the slice** (the module-structure review's item 1): the production `composition.ts` files with the per-caller interfaces (findings 1, 3), landing in the same change as the first passing and failing boundary fixtures (finding 12).
 
 As the review recommends ([IDENTITY-LOGICAL-DESIGN-REVIEW.md › Prove the structure with one vertical slice](IDENTITY-LOGICAL-DESIGN-REVIEW.md#prove-the-structure-with-one-vertical-slice)), one thin path proves the structure end to end on real PostgreSQL:
 
@@ -472,5 +476,13 @@ As the review recommends ([IDENTITY-LOGICAL-DESIGN-REVIEW.md › Prove the struc
 2. Account calls `CreateChildUser`; the parent issues a link code.
 3. A browser redeems it, signs in in the background with a challenge, and starts a prep session (Prep's start stubbed to call `isSignInMethodLive`).
 4. A second parent browser unlinks the device while another session starts, on two independent connections.
+
+Run it with **failure injection** (the review's item 3), and require an observable outcome for each:
+- a lost redemption response, then the retry (finding 10);
+- parallel redemption attempts against the hard limit (finding 9);
+- the I56 overlap: a liveness check that passed just before an unlink committed (the session counts; no new one after);
+- a crash between Better Auth finishing and Identity's write (finding 6).
+
+Record which checks used stubs (Account, Billing, Prep) and repeat those against the real contexts when they exist.
 
 Check both what is saved and what the client is told, then repeat with the account suspended. Run the same mobile contract from Android and the browser with a sibling still linked. CI must also reject a deliberately forbidden import across each boundary, and any `better-auth` import outside `adapters/outbound/sign-in-provider/`.
