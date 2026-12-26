@@ -124,7 +124,13 @@ identity/
 │   │   │   ├── link-sign-in-method.ts        ← verified-email linking; Google users can't add a password (I51)
 │   │   │   ├── reauthenticate.ts             ← password or Google auth_time evidence (I49)
 │   │   │   ├── hand-over.ts                  ← no child picked; profile picker (I55)
-│   │   │   └── renew-hand-over-access.ts     ← child access token + re-signed hand-over token (I44)
+│   │   │   └── renew-hand-over-access.ts     ← authenticates with the HAND-OVER token, not the (possibly expired)
+│   │   │                                       access token. Order (review finding 4): 1 verify hand-over token
+│   │   │                                       (signature, purpose, brand, expiry); 2 named child is in its list;
+│   │   │                                       3 live facts: parent's sign-in live (Identity), parent still a parent
+│   │   │                                       and joined before issue, child still in account (Account), active or
+│   │   │                                       suspended (Billing); 4 refuse definitely, or sync-only token if
+│   │   │                                       suspended (I57), or new 30-min token + re-signed hand-over (I44)
 │   │   ├── devices/
 │   │   │   ├── issue-link-code.ts            ← lock child's User; one live code (I58)
 │   │   │   ├── redeem-link-code.ts           ← reserve attempt slot (I66); one transaction with LinkedDevice (I37);
@@ -164,8 +170,9 @@ identity/
 │       ├── device-key-verifier.ts
 │       ├── secret-hasher.ts
 │       ├── secret-generator.ts
-│       ├── account-membership.ts             ← read port onto Account's published interface: is this User a
-│       │                                       parent of the account, and since when (I54)
+│       ├── account-membership.ts             ← read port onto Account's READ side: is this User a parent of the
+│       │                                       account and since when (I54); is this child still in it (I55)
+│       ├── billing-access.ts                 ← read port onto Billing's read side: active | suspended (I57)
 │       ├── repositories.ts                   ← Users, DeviceLinkCodes, LinkedDevices, SignInChallenges
 │       └── index.ts
 │
@@ -194,7 +201,8 @@ identity/
 │       │   └── node-secret-generator.ts      ← crypto.randomInt / randomBytes
 │       ├── drizzle-repositories/             ← conditional updates, row locks on the child's User (I58)
 │       ├── drizzle-queries/
-│       ├── account-membership-adapter.ts     ← calls Account's published interface in-process
+│       ├── account-membership-adapter.ts     ← calls Account's read side in-process
+│       ├── billing-access-adapter.ts         ← calls Billing's read side in-process
 │       └── fakes/                            ← in-memory versions of every port, same contract suites
 │
 └── test-support/                             ← builders and flows for tests (as Content)
@@ -214,13 +222,21 @@ Example, `apps/backoffice/src/server/composition.ts` (proposed):
 import { createContentAdapters, createContentApplication, ... } from "@slaag/core/content/server";
 import { createIdentityAdapters, createIdentityApplication } from "@slaag/core/identity/server";
 
-const identityAdapters = createIdentityAdapters({ db, secrets: readIdentitySecrets(env), account, billing });
+const identityAdapters = createIdentityAdapters({ db, secrets: readIdentitySecrets(env), account: accountReads, billing: billingReads });
 const identity = createIdentityApplication(identityAdapters);
 export const backOfficeAuthHandler = identityAdapters.signInProvider.handlerFor("backOffice", identity.providerHooks);
 deps = { content: createContentApplication(createContentAdapters({ db, ... })), identity };
 ```
 
 `apps/backoffice/src/routes/api/auth/$.ts` imports `backOfficeAuthHandler` from that file and mounts it; server functions and `apps/backoffice/src/server/middleware/staff-auth.ts` call `getDeps().identity…`. Nothing outside the `composition.ts` files imports `@slaag/core/identity/server`.
+
+**Build order, so Identity and Account never need each other first (review finding 4).** Identity reads Account (and Billing); Account's commands call Identity (`createChildUser`). Each context's read side needs only the database, so every `composition.ts` builds in this order:
+
+1. Account's and Billing's **read sides** (database only);
+2. Identity, given those reads: `createIdentityAdapters({ db, secrets, account: accountReads, billing: billingReads })`;
+3. Account's **commands**, given `identity.forAccount`.
+
+Tests for renewal: a parent removed, and removed then re-joined; a child removed; an account suspended. Each runs with the child's access token already expired.
 
 **Each caller gets only its own interface (review finding 3).** The `composition.ts` files hand each context or edge the one object meant for it: Account receives `identity.forAccount`, Prep `identity.forPrep`, Notifications `identity.forNotifications`, each app's request-context resolver `identity.forResolver`, and `apps/web` server functions `identity.forParentScreens`. Tests: a parent from another account cannot list a link; Notifications can check a delivery but has no way to register a User or touch credentials.
 
