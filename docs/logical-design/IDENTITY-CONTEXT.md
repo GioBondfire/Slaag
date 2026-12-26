@@ -77,6 +77,8 @@ identity/
     outbound/             sign-in provider (configuration + mapping), token signer, repositories
 ```
 
+The file-by-file layout is in [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md).
+
 The sign-in provider's HTTP routes (`/api/auth/*`), cookies and bearer handling are mounted by each app (`apps/web`, `apps/backoffice`) from a configuration built in `identity/adapters/outbound`; they never reach the domain. The **request-context resolver** lives at the edge in each app and is the one place where Identity, Account and Billing meet per request (section 8.1).
 
 ---
