@@ -146,7 +146,9 @@ identity/
 │   │   │   ├── redeem-link-code.ts           ← reserve attempt slots for IP and installation in their OWN short
 │   │   │   │                                   transaction, committed first (I66, finding 9); then one transaction
 │   │   │   │                                   with LinkedDevice (I37) that refunds on success only;
-│   │   │   │                                   retry from the same device recognised (I58)
+│   │   │   │                                   a retry (same installation, code and public key, before the
+│   │   │   │                                   code's original expiry) gets "already linked" + link ID, no token;
+│   │   │   │                                   the device then signs in normally (I58, review finding 10)
 │   │   │   ├── issue-sign-in-challenge.ts
 │   │   │   ├── sign-in-with-linked-device.ts ← consume challenge + check link in one transaction (I65)
 │   │   │   ├── unlink-device.ts
@@ -249,6 +251,8 @@ deps = { content: createContentApplication(createContentAdapters({ db, ... })), 
 
 `apps/backoffice/src/routes/api/auth/$.ts` imports `backOfficeAuthHandler` from that file and mounts it; server functions and `apps/backoffice/src/server/middleware/staff-auth.ts` call `getDeps().identity…`. Nothing outside the `composition.ts` files imports `@slaag/core/identity/server`.
 
+**Retrying a redemption (review finding 10).** The code records the link it created (`redeemed_link_id`). A retry from the same installation with the same code and public key, before the code's original 15-minute expiry, gets "already linked" with that link ID and no token; the device proves it holds the key by signing in the normal way (`IssueSignInChallenge`, then `SignInWithLinkedDevice`). If the link was unlinked or deleted meanwhile, the retry gets the neutral "code not valid": a revoked link is never renewed and no second link is created. Tests: a lost first response then a retry (links and signs in); a different key (refused); after expiry (refused); a retry racing an unlink (no second link, no renewal).
+
 **Sending email links without exposing them (review finding 8).** Better Auth's "send this email" callback (and Identity's own staff invitations) store the link encrypted in `identity.pending_email_deliveries` and publish an event carrying only `deliveryId`, brand and language. Notifications calls `takeDelivery`, sends, then `finishDelivery`. Checking a clicked link still uses the hash, in a separate table. Tests: a worker restart mid-send, and exhausted retries; each time the outbox, the job queue and the logs are searched for the plain link and must not contain it.
 
 **Active administrators (review finding 7). "Active" is a lasting record, `users.back_office_activated_at`, set by `AdmitBackOfficeUser` on the first verified back-office sign-in and kept after that sign-in expires. Removing all of a person's back-office permissions clears it; a re-invited person counts again only after signing in again. Every change goes through `permission-writer.ts`. Tests: a pending invitation does not count as the last administrator; removing the last active administrator is refused; an activated administrator still counts after their sign-in expires; a revoked permission is refused on the next request.
@@ -292,8 +296,10 @@ identity/
 │                            email_verified, name), sign_in_method (its account), sign_in (its session, plus scope
 │                            brand / app / backOffice, method password | google, and authenticated_at;
 │                            review finding 5), verification, rate_limit (I66)
-├── devices.ts             ← device_link_codes (code hash; child; brand; issuing parent; expiry; state; partial unique
-│                            index: one live code per child and brand, I58), linked_devices (installation ID, public
+├── devices.ts             ← device_link_codes (code hash; child; brand; issuing parent; expiry; state;
+│                            redeemed_link_id, set in the redeeming transaction (finding 10); partial unique
+│                            indexes: one live code per child and brand (I58), and unique code hash among live
+│                            codes (finding 10)), linked_devices (installation ID, public
 │                            key, label, platform, linked by, last seen, revoked at/reason), deleted_links (bare
 │                            marker: ID only, I59), sign_in_challenges (link ID, hash, expires, used_at)
 ├── email-deliveries.ts    ← pending_email_deliveries (delivery ID; kind; recipient and link ENCRYPTED with a key from
