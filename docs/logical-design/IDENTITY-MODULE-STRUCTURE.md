@@ -188,10 +188,12 @@ identity/
 │   │
 │   └── outbound/
 │       ├── sign-in-provider/                 ← THE ONLY FOLDER THAT IMPORTS better-auth
-│       │   ├── better-auth-config.ts         ← one instance per brand and one for the back office over the same
-│       │   │                                   tables (I47); renamed models; DB rate-limit storage (I66);
+│       │   ├── better-auth-config.ts         ← one instance per brand AND app (web: cookies; android: bearer) and
+│       │   │                                   one for the back office, all over the same tables (I47, refined by
+│       │   │                                   review finding 5); each created with its fixed scope; renamed models; DB rate-limit storage (I66);
 │       │   │                                   requireEmailVerification (I51); end sign-ins on reset (I62)
-│       │   ├── better-auth-sign-in-provider.ts   ← implements SignInProvider; stamps scope (I48)
+│       │   ├── better-auth-sign-in-provider.ts   ← implements SignInProvider; stamps each new sign-in with its
+│       │   │                                   instance's scope and its method (I48, I42)
 │       │   ├── google-auth-time.ts           ← reads auth_time from Google's ID token (I49)
 │       │   └── *.contract.test.ts
 │       ├── tokens/jose-token-signer.ts       ← Ed25519 JWTs with key IDs, purpose claim (I45, I65)
@@ -214,7 +216,7 @@ Same pattern as Content (`packages/core/src/content/application/deps.ts`, `packa
 
 1. **Build the adapters.** `createIdentityAdapters({ db, secrets, account, billing })` in `packages/core/src/identity/adapters/create-identity-adapters.ts` builds every real adapter, including the Better Auth adapter **without hooks**. It can already read, end and stamp sign-ins.
 2. **Build the application.** `createIdentityApplication(adapters)` in `packages/core/src/identity/application/identity-application.ts` binds the use cases to those adapters and exposes `providerHooks`: the hook functions Better Auth will call.
-3. **Make the HTTP handlers.** The app asks the Better Auth adapter for each instance's handler, passing in the hooks: `adapters.signInProvider.handlerFor(brand | "backOffice", identity.providerHooks)`. The handler is created only now, so nothing imports in a circle.
+3. **Make the HTTP handlers.** The app asks the Better Auth adapter for each instance's handler, passing in the hooks: `adapters.signInProvider.handlerFor({ brand, app: "web" } | { brand, app: "android" } | "backOffice", identity.providerHooks)`. The scope comes from which route mounts the handler, never from the client. The handler is created only now, so nothing imports in a circle.
 
 Example, `apps/backoffice/src/server/composition.ts` (proposed):
 
@@ -229,6 +231,8 @@ deps = { content: createContentApplication(createContentAdapters({ db, ... })), 
 ```
 
 `apps/backoffice/src/routes/api/auth/$.ts` imports `backOfficeAuthHandler` from that file and mounts it; server functions and `apps/backoffice/src/server/middleware/staff-auth.ts` call `getDeps().identity…`. Nothing outside the `composition.ts` files imports `@slaag/core/identity/server`.
+
+**Scope and method per sign-in (review finding 5).** `authenticate` compares the sign-in's stored scope with the scope the route expects and refuses a mismatch. Tests: the same parent signed in with a password and with Google at once, each keeping its own method; an Android token sent to a web route (refused); an old web sign-in (no Android Google exception); only an Android Google sign-in gets the exception.
 
 **Build order, so Identity and Account never need each other first (review finding 4).** Identity reads Account (and Billing); Account's commands call Identity (`createChildUser`). Each context's read side needs only the database, so every `composition.ts` builds in this order:
 
@@ -262,7 +266,8 @@ identity/
 │                            unique, null for children; sign_ins_ended_at; removed_at for children (I58); erased_at)
 ├── sign-in-provider.ts    ← Better Auth's tables, renamed: sign_in_profile (its user: own ID, email unique,
 │                            email_verified, name), sign_in_method (its account), sign_in (its session, plus scope
-│                            brand / app / backOffice and authenticated_at), verification, rate_limit (I66)
+│                            brand / app / backOffice, method password | google, and authenticated_at;
+│                            review finding 5), verification, rate_limit (I66)
 ├── devices.ts             ← device_link_codes (code hash; child; brand; issuing parent; expiry; state; partial unique
 │                            index: one live code per child and brand, I58), linked_devices (installation ID, public
 │                            key, label, platform, linked by, last seen, revoked at/reason), deleted_links (bare
@@ -279,8 +284,10 @@ Parents and children, per brand, on one TanStack Start app (TECH-STACK › Repos
 
 ```
 web/src/
-├── routes/api/auth/$.ts                 ← mounts the brand's auth handler, taken from server/composition.ts
-├── routes/api/mobile/v1/identity/       ← Server Routes for Android: parent sign-in, Reauthenticate, HandOver,
+├── routes/api/auth/$.ts                 ← mounts the brand's WEB auth handler ({ brand, app: "web" }), from
+│                                          server/composition.ts
+├── routes/api/mobile/v1/auth/$.ts       ← mounts the brand's ANDROID auth handler ({ brand, app: "android" })
+├── routes/api/mobile/v1/identity/       ← Server Routes for Android: Reauthenticate, HandOver,
 │                                          RenewHandOverAccess, IssueLinkCode, UnlinkDevice, getLinkedDevices,
 │                                          RedeemLinkCode, IssueSignInChallenge, SignInWithLinkedDevice
 │                                          (bearer only, cookies ignored; I53)
@@ -320,11 +327,12 @@ Identity's limit `linkCode.failedRedemption` needs fixed-length windows, a block
 
 ## Early build checks
 
-Three facts the design depends on can only be confirmed in code. Prove them first, each in a small spike against the real library:
+Four facts the design depends on can only be confirmed in code. Prove them first, each in a small spike against the real library:
 
 1. Better Auth passes Google's `auth_time` through, or the callback can read the ID token (I49).
 2. Whether Better Auth's hooks can share Slaag's transaction; if not, the repair path stands (I62).
-3. Better Auth's rate limits can use database storage across instances, and its per-email and per-IP behaviour for sign-in, reset and verification (I66).
+3. Two instances with different fixed scopes (web, android) over the same tables, each stamping scope and method on the sign-ins it creates (review finding 5).
+4. Better Auth's rate limits can use database storage across instances, and its per-email and per-IP behaviour for sign-in, reset and verification (I66).
 
 ## First build step: the vertical slice
 
