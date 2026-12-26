@@ -50,11 +50,11 @@ identity/
 ├── public/                                   ← PUBLISHED INTERFACE (the only import path for other contexts)
 │   ├── identity-api.ts                       ← authenticate, isEmailVerified, getEmailAddress, getLinkedDevices,
 │   │                                           isSignInMethodLive(childActor), CreateChildUser (Account only)
-│   ├── principal.ts                          ← Principal { userId, method, authenticatedAt, brandId?, signIn? }
-│   │                                           (re-exports domain definitions)
+│   ├── principal.ts                          ← re-exports domain/contract/principal.ts
 │   ├── linked-device-summary.ts              ← stable link ID, child, label, platform, linked at/by, last seen (I64)
-│   └── events.ts                             ← UserRegistered (information only, I52), UserErased, DeviceLinked,
-│                                               DeviceRevoked, IdentityErasureCompleted, the email events (I63)
+│   ├── fresh-sign-in.ts                      ← re-exports isFresh from domain/contract/fresh-sign-in.ts
+│   │                                           (Account and Billing use it; review finding 2)
+│   └── events.ts                             ← re-exports domain/contract/events.ts
 │
 ├── domain/                                   ← RING 1: pure; no I/O, no framework
 │   ├── users/
@@ -92,9 +92,18 @@ identity/
 │   │   ├── hand-over-validity.ts             ← token claims vs live facts (I55); issuer still a parent (I54)
 │   │   └── *.test.ts
 │   │
-│   └── tokens/
-│       ├── token-purpose.ts                  ← childAccess | handOver (I65)
-│       ├── access-token-policy.ts            ← 30 minutes; signature, purpose, brand, expiry
+│   ├── tokens/
+│   │   ├── token-purpose.ts                  ← childAccess | handOver (I65)
+│   │   ├── access-token-policy.ts            ← 30 minutes; signature, purpose, brand, expiry
+│   │   └── *.test.ts
+│   │
+│   └── contract/                             ← Identity's PUBLISHED TYPES, defined here once (review finding 2);
+│       │                                       pure: imports only packages/core/src/shared/kernel/
+│       ├── principal.ts                      ← Principal: what authentication proved about a request
+│       │                                       { userId, method, authenticatedAt, brandId?, signIn? }
+│       ├── events.ts                         ← UserRegistered (information only, I52), UserErased, DeviceLinked,
+│       │                                       DeviceRevoked, IdentityErasureCompleted, the email events (I63)
+│       ├── fresh-sign-in.ts                  ← isFresh(actor, now): pure, 10 minutes, Android Google exception
 │       └── *.test.ts
 │
 ├── application/                              ← RING 2: use cases, queries, ports
@@ -214,7 +223,9 @@ deps = { content: createContentApplication(createContentAdapters({ db, ... })), 
 - `domain/` imports only `shared/kernel/`.
 - `application/` imports `domain/` and its own `ports/`.
 - `adapters/outbound/` implements `application/ports/`; `adapters/inbound/` calls use cases handed in by the composition root.
-- `public/` re-exports domain definitions; nothing in `domain/` imports `public/`.
+- `public/` re-exports definitions from `domain/contract/`; nothing in `domain/` imports `public/`.
+- `packages/core/src/shared/kernel/` never imports Identity (or any context); the dependency rules enforce it.
+- **Test:** a small consumer importing only `@slaag/core/identity` compiles without pulling in Better Auth, Drizzle or any adapter.
 - Account, Billing, Prep, Notifications and Marketing import only `@slaag/core/identity`. A test proves they fail to compile if they import `/server` or `/worker`.
 
 ## `packages/db/src/schema/identity/`
@@ -276,7 +287,7 @@ backoffice/src/
 
 ## `packages/core/src/shared/` (changes)
 
-- `kernel/actor.ts`: the `customer` variant is replaced by `parent`, `child` and a no-membership actor (I23, I52); the parent actor carries `signInId`, `method` and `app` (I48); `StaffRole` / `roles` become `permissions` (I40).
+- `packages/core/src/shared/kernel/actor.ts`: keeps only the small vocabulary every context needs to **read** an actor, and imports nothing from Identity (review finding 2): the actor kinds `parent`, `child`, `noMembership`, `staff`, `system` (the `customer` variant goes; I23, I52); `StaffPermission` (renamed from `StaffRole`, and `roles` → `permissions`; I40); `SignInMethodKind`; the parent actor's `signInId`, `method` and `app` (I48); the child actor's opaque `handOverRef` (an ID only). Everything richer (Principal, events, the fresh-sign-in rule) is Identity's, in `packages/core/src/identity/domain/contract/`.
 - Content's problem reports and `ActorRef` follow (I23 follow-up), with a test that a parent and a child can each report only within their own account.
 
 ## `packages/core/src/usage-limits/` (changes)
