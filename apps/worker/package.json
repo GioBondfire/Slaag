@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "start": "tsx src/main.ts"
+    "start": "tsx src/main.ts",
+    "bootstrap-admin": "tsx src/identity/bootstrap-admin.ts",
+    "identity-secrets": "tsx src/identity/new-secrets.ts"
   },
   "dependencies": {
     "@slaag/core": "workspace:*",

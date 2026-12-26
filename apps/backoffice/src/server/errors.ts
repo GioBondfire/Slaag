@@ -18,7 +18,6 @@ export class ClientError extends Error {
 
 /** The i18n keys of refusals; the error page shows "no access" for these. */
 export const NOT_SIGNED_IN = "error.auth.not_signed_in";
-export const SIGN_IN_NOT_CONFIGURED = "error.auth.not_configured";
 
 /** Maps domain errors to an HTTP status and an i18n key the UI can show. */
 export function toClientError(err: unknown): { code: number; key: string; details?: Record<string, unknown> } {

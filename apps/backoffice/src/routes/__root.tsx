@@ -1,8 +1,9 @@
-import { AppFrame, ColorSchemeScript, Logo, mantineHtmlProps, SlaagProvider, TopBar, TopBarLink } from "@slaag/ui";
-import { createRootRoute, type ErrorComponentProps, HeadContent, Link, Outlet, Scripts } from "@tanstack/react-router";
+import { AppFrame, ColorSchemeScript, Group, Logo, mantineHtmlProps, SlaagProvider, TopBar, TopBarLink } from "@slaag/ui";
+import { createRootRoute, type ErrorComponentProps, HeadContent, Link, Outlet, Scripts, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ErrorNotice } from "../components/error-notice";
 import { LanguageSwitcher } from "../components/language-switcher";
+import { SignOutButton } from "../components/sign-out-button";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 
@@ -32,22 +33,39 @@ function RootError(props: ErrorComponentProps) {
   );
 }
 
+const SIGNED_OUT_PAGES = new Set(["/sign-in", "/set-password"]);
+
 function Shell({ children }: { children: ReactNode }) {
+  // Someone who is still signing in has nothing to navigate to and no one to sign out.
+  const signedOutPage = useRouterState({ select: (r) => SIGNED_OUT_PAGES.has(r.location.pathname) });
   return (
     <Document>
       <SlaagProvider>
         <AppFrame
           header={
-            <TopBar logo={<Logo label={m.bo_brand()} />} navLabel={m.bo_nav_label()} end={<LanguageSwitcher />}>
-              <TopBarLink component={Link} to="/content/pipeline">
-                {m.bo_nav_pipeline()}
-              </TopBarLink>
-              <TopBarLink component={Link} to="/content/review">
-                {m.bo_nav_review()}
-              </TopBarLink>
-              <TopBarLink component={Link} to="/content/render-failures">
-                {m.bo_nav_render_failures()}
-              </TopBarLink>
+            <TopBar
+              logo={<Logo label={m.bo_brand()} />}
+              navLabel={m.bo_nav_label()}
+              end={
+                <Group gap="xs">
+                  <LanguageSwitcher />
+                  {!signedOutPage && <SignOutButton />}
+                </Group>
+              }
+            >
+              {!signedOutPage && (
+                <>
+                  <TopBarLink component={Link} to="/content/pipeline">
+                    {m.bo_nav_pipeline()}
+                  </TopBarLink>
+                  <TopBarLink component={Link} to="/content/review">
+                    {m.bo_nav_review()}
+                  </TopBarLink>
+                  <TopBarLink component={Link} to="/content/render-failures">
+                    {m.bo_nav_render_failures()}
+                  </TopBarLink>
+                </>
+              )}
             </TopBar>
           }
         >

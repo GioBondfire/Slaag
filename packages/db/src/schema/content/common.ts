@@ -6,7 +6,7 @@ export const content = pgSchema("content");
 
 export const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
-/** Actor references are stored as "staff:<userId>", "customer:<userId>" or "system:<process>". */
+/** Actor references are stored as "staff:<userId>", "parent:<userId>", "child:<userId>" or "system:<process>". */
 export const actor = (name: string) => text(name);
 
 /** Optimistic concurrency: the aggregate root's stored revision. */

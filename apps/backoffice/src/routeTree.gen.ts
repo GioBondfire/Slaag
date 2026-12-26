@@ -10,13 +10,26 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SetPasswordRouteImport } from './routes/set-password'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ContentPipelineRouteImport } from './routes/content/pipeline'
 import { Route as ContentRenderFailuresRouteImport } from './routes/content/render-failures'
 import { Route as ContentReviewRouteImport } from './routes/content/review'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetPasswordRoute = SetPasswordRouteImport.update({
+  id: '/set-password',
+  path: '/set-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContentPipelineRoute = ContentPipelineRouteImport.update({
@@ -34,45 +47,78 @@ const ContentReviewRoute = ContentReviewRouteImport.update({
   path: '/content/review',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/set-password': typeof SetPasswordRoute
+  '/sign-in': typeof SignInRoute
   '/content/pipeline': typeof ContentPipelineRoute
   '/content/render-failures': typeof ContentRenderFailuresRoute
   '/content/review': typeof ContentReviewRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/set-password': typeof SetPasswordRoute
+  '/sign-in': typeof SignInRoute
   '/content/pipeline': typeof ContentPipelineRoute
   '/content/render-failures': typeof ContentRenderFailuresRoute
   '/content/review': typeof ContentReviewRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/set-password': typeof SetPasswordRoute
+  '/sign-in': typeof SignInRoute
   '/content/pipeline': typeof ContentPipelineRoute
   '/content/render-failures': typeof ContentRenderFailuresRoute
   '/content/review': typeof ContentReviewRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/content/pipeline' | '/content/render-failures' | '/content/review'
-  fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/content/pipeline' | '/content/render-failures' | '/content/review'
-  id:
-    | '__root__'
     | '/'
+    | '/set-password'
+    | '/sign-in'
     | '/content/pipeline'
     | '/content/render-failures'
     | '/content/review'
+    | '/api/auth/$'
+  fileRoutesByTo: FileRoutesByTo
+  to:
+    | '/'
+    | '/set-password'
+    | '/sign-in'
+    | '/content/pipeline'
+    | '/content/render-failures'
+    | '/content/review'
+    | '/api/auth/$'
+  id:
+    | '__root__'
+    | '/'
+    | '/set-password'
+    | '/sign-in'
+    | '/content/pipeline'
+    | '/content/render-failures'
+    | '/content/review'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SetPasswordRoute: typeof SetPasswordRoute
+  SignInRoute: typeof SignInRoute
   ContentPipelineRoute: typeof ContentPipelineRoute
   ContentRenderFailuresRoute: typeof ContentRenderFailuresRoute
   ContentReviewRoute: typeof ContentReviewRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +128,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/set-password': {
+      id: '/set-password'
+      path: '/set-password'
+      fullPath: '/set-password'
+      preLoaderRoute: typeof SetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/content/pipeline': {
@@ -105,14 +165,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContentReviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SetPasswordRoute: SetPasswordRoute,
+  SignInRoute: SignInRoute,
   ContentPipelineRoute: ContentPipelineRoute,
   ContentRenderFailuresRoute: ContentRenderFailuresRoute,
   ContentReviewRoute: ContentReviewRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

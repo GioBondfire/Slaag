@@ -1,0 +1,1185 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Slaag mobile API",
+    "version": "1"
+  },
+  "components": {
+    "securitySchemes": {
+      "parent": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The parent's sign-in token"
+      },
+      "handOver": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The hand-over token of child mode"
+      }
+    },
+    "schemas": {},
+    "parameters": {}
+  },
+  "paths": {
+    "/api/mobile/v1/identity/issue-link-code": {
+      "post": {
+        "operationId": "issueLinkCode",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "childId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "childId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Shown as XXXX-XXXX"
+                    },
+                    "deepLink": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "For the QR code"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "deepLink",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/identity/linked-devices": {
+      "post": {
+        "operationId": "linkedDevices",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "linkId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "childId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "platform": {
+                            "type": "string",
+                            "enum": [
+                              "android",
+                              "web"
+                            ]
+                          },
+                          "linkedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "linkedBy": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "lastSeenAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "linkId",
+                          "childId",
+                          "label",
+                          "platform",
+                          "linkedAt",
+                          "linkedBy",
+                          "lastSeenAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "devices"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/identity/unlink-device": {
+      "post": {
+        "operationId": "unlinkDevice",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linkId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "linkId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "unlinked"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/identity/hand-over": {
+      "post": {
+        "operationId": "handOver",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endParentSignIn": {
+                    "type": "boolean",
+                    "description": "Android: true on a phone without a screen lock, where the parent's token can't be locked away"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "handedOver"
+                      ]
+                    },
+                    "parentSignInEnded": {
+                      "type": "boolean"
+                    },
+                    "handOverToken": {
+                      "type": "string",
+                      "description": "Android only"
+                    },
+                    "handOverExpiresAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "outcome",
+                    "parentSignInEnded",
+                    "handOverExpiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/identity/reauthenticate": {
+      "post": {
+        "operationId": "reauthenticate",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "confirmed",
+                        "notConfirmed",
+                        "tryAgainLater"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/identity/renew-hand-over": {
+      "post": {
+        "operationId": "renewHandOver",
+        "security": [
+          {
+            "handOver": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "childId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "childId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "renewed"
+                          ]
+                        },
+                        "accessToken": {
+                          "type": "string",
+                          "description": "Android only"
+                        },
+                        "accessTokenExpiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "handOverToken": {
+                          "type": "string",
+                          "description": "Android only"
+                        },
+                        "handOverExpiresAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "accessTokenExpiresAt",
+                        "handOverExpiresAt"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "suspended"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "clearQuestionsAfterSync"
+                          ]
+                        },
+                        "accessToken": {
+                          "type": "string",
+                          "description": "Android only"
+                        },
+                        "accessTokenExpiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "handOverToken": {
+                          "type": "string",
+                          "description": "Android only"
+                        },
+                        "handOverExpiresAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction",
+                        "accessTokenExpiresAt",
+                        "handOverExpiresAt"
+                      ],
+                      "description": "The access token is good only for syncing earlier answers"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "notLinked"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "clearChildData"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "unavailable"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "preserve"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/identity/redeem-link-code": {
+      "post": {
+        "operationId": "redeemLinkCode",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "As typed; case, spaces and dashes don't matter"
+                  },
+                  "installationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Random, made once per app installation or browser"
+                  },
+                  "deviceKey": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "P-256 public key, SubjectPublicKeyInfo DER in base64url. A new key pair for every link"
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "What the parent sees in the device list"
+                  }
+                },
+                "required": [
+                  "code",
+                  "installationId",
+                  "deviceKey",
+                  "label"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "linked"
+                          ]
+                        },
+                        "linkId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "childId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "accessToken": {
+                          "type": "string",
+                          "description": "Android only"
+                        },
+                        "accessTokenExpiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "linkId",
+                        "childId",
+                        "accessTokenExpiresAt"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "alreadyLinked"
+                          ]
+                        },
+                        "linkId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "childId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "linkId",
+                        "childId"
+                      ],
+                      "description": "An earlier attempt succeeded: sign in with a challenge"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "codeNotValid"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "preserve"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "tryAgain"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "preserve"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "unavailable"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "preserve"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/identity/sign-in-challenge": {
+      "post": {
+        "operationId": "signInChallenge",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linkId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "linkId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "issued"
+                          ]
+                        },
+                        "challenge": {
+                          "type": "string"
+                        },
+                        "payloadVersion": {
+                          "type": "integer"
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "challenge",
+                        "payloadVersion",
+                        "expiresAt"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "tryAgain"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "preserve"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "unavailable"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "preserve"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/identity/device-sign-in": {
+      "post": {
+        "operationId": "deviceSignIn",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linkId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "challenge": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "payloadVersion": {
+                    "type": "integer"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "ECDSA P-256 with SHA-256 over the versioned payload, base64url; DER or raw r||s"
+                  }
+                },
+                "required": [
+                  "linkId",
+                  "challenge",
+                  "payloadVersion",
+                  "signature"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "signedIn"
+                          ]
+                        },
+                        "childId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "accessToken": {
+                          "type": "string",
+                          "description": "Android only"
+                        },
+                        "accessTokenExpiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "childId",
+                        "accessTokenExpiresAt"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "notLinked"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "clearChildData"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "tryAgain"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "preserve"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "unavailable"
+                          ]
+                        },
+                        "localDataAction": {
+                          "type": "string",
+                          "enum": [
+                            "preserve"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "localDataAction"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

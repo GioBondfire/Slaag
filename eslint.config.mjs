@@ -26,4 +26,11 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Identity's codes, tokens and challenges must be unguessable: node:crypto only (IDENTITY-MODULE-STRUCTURE.md).
+    files: ["packages/core/src/identity/**/*.ts", "tools/boundary-check/fixtures/identity-random.ts"],
+    ignores: ["**/*.test.ts", "**/test-support/**"],
+    languageOptions: { parser: tseslint.parser },
+    rules: { "no-restricted-properties": ["error", { object: "Math", property: "random", message: "Use the SecretGenerator port (node:crypto)." }] },
+  },
 );

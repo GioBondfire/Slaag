@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./content": "./src/schema/content/index.ts",
+    "./identity": "./src/schema/identity/index.ts",
     "./system": "./src/schema/system.ts",
     "./orm": "./src/orm.ts",
     "./orm-pg": "./src/orm-pg.ts"

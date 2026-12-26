@@ -1,6 +1,6 @@
 # Identity Module: Folders and Files
 
-The planned source layout for the Identity & Access context, file by file. It follows the inventory in [IDENTITY-CONTEXT.md](IDENTITY-CONTEXT.md) (decisions I1–I67), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content code already uses ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md)). Nothing here is built yet; names may change when code is written, but the **rings, the dependency direction and the boundaries must not**.
+The planned source layout for the Identity & Access context, file by file. It follows the inventory in [IDENTITY-CONTEXT.md](IDENTITY-CONTEXT.md) (decisions I1–I67), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content code already uses ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md)). It is now built except for the screens and the Android client; [IDENTITY-BUILD.md](IDENTITY-BUILD.md) records the state, the decisions made and where the code differs. Names may change, but the **rings, the dependency direction and the boundaries must not**.
 
 ## Rules this layout enforces
 

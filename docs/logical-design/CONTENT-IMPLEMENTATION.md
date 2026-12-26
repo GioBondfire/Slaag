@@ -41,10 +41,10 @@ DATABASE_URL=postgres://… pnpm --filter @slaag/worker start
 Run the back office:
 
 ```bash
-DATABASE_URL=postgres://… STAFF_AUTH_DEV=1 pnpm --filter @slaag/backoffice dev
+pnpm --filter @slaag/backoffice dev
 ```
 
-The development sign-in uses the headers `x-dev-staff-user` and `x-dev-staff-roles`; see Apps below.
+The worker and the back office need Identity's settings, and staff sign in with a real account: see [IDENTITY-BUILD.md](IDENTITY-BUILD.md#how-to-run).
 
 Toolchain: Node 22, pnpm 10, TypeScript 6.0 (dependency-cruiser does not support TS 7 yet), Vitest 5, Zod 4, Drizzle ORM 0.45 and drizzle-kit 0.31, pg-boss 12, TanStack Start 1.170, Mantine 9, Vite 8.
 
@@ -68,7 +68,7 @@ Toolchain: Node 22, pnpm 10, TypeScript 6.0 (dependency-cruiser does not support
 | `packages/db`: `content` and `system` schemas, migrations 0000–0006 (0001 is the context role, the rest are generated) | Done; applied to PostgreSQL 16 |
 | `packages/contracts`: Zod inputs for every staff server function | Done |
 | `apps/worker`: composition, Content jobs, outbox relay loop | Done; smoke-started against PostgreSQL |
-| `apps/backoffice`: composition, staff-auth middleware, ~55 server functions, two minimal routes | Done (UI minimal; real staff sign-in left) |
+| `apps/backoffice`: composition, staff-auth middleware, ~55 server functions, two minimal routes | Done (UI minimal) |
 
 Tests: 105 in memory (domain, use-case rules, flows, media, the ContentAI contract against the fake and the routing adapter, the Anthropic helpers, the unit of work, staff auth, the dependency-rule fixtures), plus 5 on PostgreSQL:
 
@@ -96,7 +96,7 @@ Tests: 105 in memory (domain, use-case rules, flows, media, the ContentAI contra
 | Prompts | `content-ai/anthropic/prompts/*.v1.md` | Drafts for all 11 task kinds | Curator review; then judged from production signals (`RoutePerformance`, R14) |
 | Prices | apps' `composition.ts` | `new Pricing({}, DEFAULT_TYPICAL_USAGE)`: no prices, so every task costs 0 and estimates are 0 | Fill the price table (config) |
 | Source repository (Drive), media store (R2), page renderer | `adapters/outbound/unconfigured.ts` | Throws `NotConfigured`. Uploads can be registered, but rendering fails (recorded on the upload and retried, assumption 16a), so the pipeline stops at render until these exist | Drive API adapter, R2 adapter (signed URLs per audience), PDF/image renderer with spread splitting |
-| Staff sign-in | `apps/backoffice/src/server/middleware/staff-auth.ts` | Development only: `STAFF_AUTH_DEV=1` plus `x-dev-staff-user`/`x-dev-staff-roles` headers; otherwise every staff call is refused | Better Auth with staff Google sign-in, allow-list and roles (Identity & Access context) |
+| Staff sign-in | `apps/backoffice/src/server/middleware/staff-auth.ts` | Real, through Identity ([IDENTITY-BUILD.md](IDENTITY-BUILD.md)) |
 | Read models | `drizzle-queries/read-models.ts` | Coverage, spot-check error rates, run log, traceability, exhibits needing alternatives and route performance throw `ReadModelNotImplemented`. All of these work in memory | SQL for each (see Left) |
 | Route performance signals | `in-memory-read-models.ts` | Tasks and cost per task kind and route are counted. Spot-check error rate, curator edit and reject rates, problem reports and AI-reviewer doubt rate are `null` | Compute each from versions, spot checks and reports |
 

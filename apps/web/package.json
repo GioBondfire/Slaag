@@ -1,0 +1,32 @@
+{
+  "name": "@slaag/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "i18n": "paraglide-js compile --project ../../packages/i18n/project.inlang --outdir ./src/paraglide --strategy cookie baseLocale --emit-ts-declarations",
+    "typecheck": "pnpm -s i18n && tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@slaag/contracts": "workspace:*",
+    "@slaag/core": "workspace:*",
+    "@slaag/db": "workspace:*",
+    "@slaag/ui": "workspace:*",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@inlang/paraglide-js": "^3.5.1",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.2"
+  }
+}

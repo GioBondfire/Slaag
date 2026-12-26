@@ -12,7 +12,7 @@ async function factsInAiMode(pages: number, random?: number[]) {
 }
 
 describe("authorisation lives in the use cases", () => {
-  it("only administrators grant licences; customers can't curate", async () => {
+  it("only administrators grant licences; parents can't curate", async () => {
     const h = contentHarness(happyResponders());
     const { sourceDocumentId } = await textbookWithIndex(h);
     await expect(h.content.grantBrandContentLicence({ actor: curator, brandId: "b", sourceDocumentId })).rejects.toBeInstanceOf(NotAuthorised);

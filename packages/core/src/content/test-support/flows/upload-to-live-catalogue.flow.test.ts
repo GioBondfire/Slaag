@@ -1,6 +1,7 @@
+import type { Actor } from "../../../shared/kernel/actor.js";
 import { describe, expect, it } from "vitest";
 import { contentCatalogue } from "../../public/content-catalogue.js";
-import { contentHarness, curator, parent } from "../harness.js";
+import { contentHarness, curator, child, parent } from "../harness.js";
 import { happyResponders, statementOf, textbookWithIndex, uploadPages } from "./flow-fixtures.js";
 
 describe("upload → Gate 1 → generation → Gate 2 → live catalogue (curator review)", () => {
@@ -66,13 +67,22 @@ describe("upload → Gate 1 → generation → Gate 2 → live catalogue (curato
     expect(bundle.every((q) => q.exhibitUrl === null)).toBe(true);
     expect(await catalogue.resolveScope("brand_2", { sourceDocumentId, kind: "index_nodes", nodeIds: [topicNodeId] })).toMatchObject({ status: "unavailable", reason: "not_licensed", facts: [] });
 
-    // Three problem reports hold the question in the same transaction.
     const reported = bundle[0]?.questionId as string;
+    // A parent and a child each report only within their own account (I23): never about or as another child.
+    const about = (actor: Actor, childId: string | null) =>
+      catalogue.reportProblem(actor, { childId, servedIn: "ses_1", questionId: reported, version: 1, clientReportId: "cr_x", reason: "x" });
+    await expect(about(parent("p1"), "child_p2")).rejects.toThrow("error.auth.not_your_child");
+    await expect(about(child("p1"), "child_p2")).rejects.toThrow("error.auth.child_only");
+    await expect(about(curator, null)).rejects.toThrow("error.auth.customer_only");
+    expect(await h.repos().problemReports.listOpenByQuestion(reported)).toEqual([]);
+
+    // Three problem reports hold the question in the same transaction.
     const report = (u: string, clientReportId = `cr_${u}`) =>
-      catalogue.reportProblem(parent(u), { reporter: { brand: "brand_1", accountId: `acc_${u}`, childId: null }, servedIn: "ses_1", questionId: reported, version: 1, clientReportId, reason: "Die antwoord is verkeerd" });
-    await report("p1");
+      catalogue.reportProblem(parent(u), { childId: null, servedIn: "ses_1", questionId: reported, version: 1, clientReportId, reason: "Die antwoord is verkeerd" });
+    const first = await report("p1");
     await report("p1", "cr_p1"); // a retry: ignored
     await report("p1", "cr_p1b"); // a second open report from the same account: ignored
+    expect((await about(child("p1"), null)).reportId).toBe(first.reportId); // the child belongs to the same account
     await report("p2");
     expect((await catalogue.sessionBundle("brand_1", sourceDocumentId, facts.map((f) => f.factId))).map((q) => q.questionId)).toContain(reported);
     await report("p3"); // the third different account
