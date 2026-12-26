@@ -171,7 +171,8 @@ identity/
 │   │   └── housekeeping/
 │   │       ├── finish-delivery.ts            ← deletes a delivery once sent or failed for good (finding 8)
 │   │       ├── purge-expired-secrets.ts      ← also deletes expired pending_email_deliveries rows
-│   │       └── rotate-signing-key.ts
+│   │       └── check-signing-keys.ts         ← daily: alerts if the current key is past its rotation period, a
+│   │                                           retired key is past its window, or no key is current (finding 15)
 │   │
 │   ├── queries/
 │   │   ├── authenticate.ts                   ← scope check (I48); maps signInProfileRef → UserId, repairs (I62)
@@ -208,7 +209,7 @@ identity/
 │   │   │                                       everywhere → EndAllSignIns (review finding 6); each retried on
 │   │   │                                       failure
 │   │   ├── event-handlers/                   ← ChildRemoved, ParentRemoved, AccountErasureDue
-│   │   └── jobs/                             ← purge-expired-secrets (hourly), rotate-signing-key
+│   │   └── jobs/                             ← purge-expired-secrets (hourly), check-signing-keys (daily)
 │   │
 │   └── outbound/
 │       ├── sign-in-provider/                 ← THE ONLY FOLDER THAT IMPORTS better-auth
@@ -220,7 +221,9 @@ identity/
 │       │   │                                   instance's scope and its method (I48, I42)
 │       │   ├── google-auth-time.ts           ← reads auth_time from Google's ID token (I49)
 │       │   └── *.contract.test.ts
-│       ├── tokens/jose-token-signer.ts       ← Ed25519 JWTs with key IDs, purpose claim (I45, I65)
+│       ├── tokens/jose-token-signer.ts       ← Ed25519 JWTs with key IDs, purpose claim (I45, I65); reads the key
+│       │                                       SET from runtime secrets at startup; refuses to start with no
+│       │                                       current key (finding 15)
 │       ├── crypto/
 │       │   ├── p256-device-key-verifier.ts
 │       │   ├── hmac-secret-hasher.ts         ← HMAC-SHA256, key from runtime secrets
@@ -365,7 +368,7 @@ backoffice/src/
 
 ## `apps/worker/src/`
 
-`composition.ts` (existing) builds Identity next to Content. `identity/bootstrap-admin.ts` is the operator's command for BootstrapFirstAdministrator (`pnpm --filter worker bootstrap-admin <email>`), built through the same `composition.ts`. `identity/register.ts` registers Identity's handlers from `@slaag/core/identity/worker`: `ChildRemoved`, `ParentRemoved`, `AccountErasureDue`, and the jobs PurgeExpiredSecrets (hourly) and RotateSigningKey.
+`composition.ts` (existing) builds Identity next to Content. `identity/bootstrap-admin.ts` is the operator's command for BootstrapFirstAdministrator (`pnpm --filter worker bootstrap-admin <email>`), built through the same `composition.ts`. `identity/register.ts` registers Identity's handlers from `@slaag/core/identity/worker`: `ChildRemoved`, `ParentRemoved`, `AccountErasureDue`, and the jobs PurgeExpiredSecrets (hourly) and CheckSigningKeys (daily).
 
 ## `packages/contracts/src/identity/` (review finding 14)
 
@@ -420,6 +423,18 @@ Identity's limit `linkCode.failedRedemption` needs fixed-length windows, IP and 
 - **`system.usage_limits`** (`packages/db/src/schema/system.ts`) gains **`blocked_until`**, so a block lasts its full hour even when the window rolls over; plus a small table of refunded attempt IDs so a refund applies once.
 
 Tests: eleven attempts at once (at most ten lookups); a crash after the reservation (still counts); a correct tenth attempt (linked, count handed back); a block that survives the window rolling over.
+
+## Signing-key rotation (review finding 15)
+
+Rotation is an **operational step**, not a job: the keys are runtime secrets (I45), which only the deployment can change. The code makes it safe.
+
+- **The secret holds a key set.** Each key has an ID and a state: `verifyOnly` (accepted, not used to sign), `current` (signs everything), or `retiring` with the time it stopped being current (still accepted for checking).
+- **Two-step rollout, so no server meets an unknown key:** (1) add the new key as `verifyOnly` and deploy, so every server accepts it; (2) make it `current`, mark the old one `retiring` with that time, and deploy again.
+- **Retirement windows start when a key stopped being current:** a retiring key is accepted for 30 minutes on access tokens and 30 days on hand-over tokens, then refused; the operator can then remove it.
+- **Servers read the key set at startup;** a deploy or restart picks up changes.
+- **`CheckSigningKeys`** (`packages/core/src/identity/application/use-cases/housekeeping/check-signing-keys.ts`, daily, registered by the worker) only checks and alerts. The two-step procedure goes in the operations runbook.
+
+Tests: two servers mid-rollout (one with the new key set, one without); a restart; tokens at exactly 30 minutes and 30 days after retirement.
 
 ## Enforcing the boundaries in CI (review finding 12)
 
