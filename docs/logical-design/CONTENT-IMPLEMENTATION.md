@@ -292,7 +292,7 @@ Each entry gives the assumption, the reason, and **Review:** what to check.
 51. **JSONB dates are revived on read**: ISO-8601 UTC strings inside JSON values become `Date`. *Risk:* a text value that is exactly an ISO timestamp would also become a Date. **Review:** acceptable, or store dates in JSON with a marker.
 52. **The exhibit region has no own page or continuation**: an exhibit crop lies on one page, so its region's page is the exhibit's page version. **Review:** whether exhibits can span pages.
 53. **The routing table is one aggregate** (`ai_routing_tables`, id `default`). Its routes are rows in `ai_routes`, replaced on save. **Review:** none expected.
-54. **Migration 0001 creates the `slaag_content` role** with grants on `content` and insert on `system.outbox`. The apps do not use it yet. **Review:** the grants, before turning it on.
+54. **Migration 0001 creates the `slaag_content` role** with grants on `content` and insert on `system.outbox`. The apps do not use it yet. Checked 2026-12-26 against the ownership rule (ARCHITECTURE.md › Data): the role correctly owns nothing; before switching it on, pg-boss (own connection, `pgboss` schema) and the outbox relay (reads and updates `system.outbox`) need a role of their own, since `slaag_content` has neither right. **Review:** the grants, before turning it on.
 55. **The `system` schema holds the outbox and `usage_limits`**; pg-boss keeps its own `pgboss` schema. **Review:** none expected.
 56. **How each no-race row is enforced** (ARCHITECTURE.md rows 19–23, R17):
     - Row 19, one open draft per item: a partial unique index on each version table where the state is draft or in review, behind the root row's optimistic revision. Tested on PostgreSQL.
