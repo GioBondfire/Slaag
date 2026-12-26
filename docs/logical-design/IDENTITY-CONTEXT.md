@@ -249,7 +249,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `DeviceKeyVerifier` | `issueChallenge() → challenge`; `verify(publicKey, challenge, signature) → ok \| invalid` (challenge issued by us, unused, unexpired) | Partial |
 | `SecretHasher` | `hash(secret)`, `matches(secret, hash)` for link codes: fast keyed hash, as these are short-lived and rate-limited, not passwords | Partial |
 | `SecretGenerator` | Link codes from the alphabet, and device sign-in challenges | Partial: **cryptographically secure randomness only** (Node's `crypto.randomInt` / `randomBytes`), never the kernel's `RandomSource`, which is `Math.random()` for sampling and is predictable |
-| `UsageLimits` | `status(subject)` before a redemption, `consume(subject, "linkCode.failedRedemption")` after a failed one, for an IP subject and an installation subject (ARCHITECTURE › Usage limits) | Shared generic module |
+| `UsageLimits` | `reserve(subjects, "linkCode.failedRedemption", attemptId)` before the code lookup, for an IP subject and an installation subject together, in its own transaction committed first; `refund(attemptId)` inside the redemption transaction when the code was valid (I66; module-structure review finding 9) | Shared generic module |
 | Repositories | `Users`, `DeviceLinkCodes`, `LinkedDevices`; conditional updates for redemption and background sign-in | Full |
 | `EventPublisher`, `JobQueue`, `Clock` | As elsewhere | Shared |
 

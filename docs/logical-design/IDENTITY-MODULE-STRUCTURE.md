@@ -143,7 +143,9 @@ identity/
 │   │   │                                       suspended (I57), or new 30-min token + re-signed hand-over (I44)
 │   │   ├── devices/
 │   │   │   ├── issue-link-code.ts            ← lock child's User; one live code (I58)
-│   │   │   ├── redeem-link-code.ts           ← reserve attempt slot (I66); one transaction with LinkedDevice (I37);
+│   │   │   ├── redeem-link-code.ts           ← reserve attempt slots for IP and installation in their OWN short
+│   │   │   │                                   transaction, committed first (I66, finding 9); then one transaction
+│   │   │   │                                   with LinkedDevice (I37) that refunds on success only;
 │   │   │   │                                   retry from the same device recognised (I58)
 │   │   │   ├── issue-sign-in-challenge.ts
 │   │   │   ├── sign-in-with-linked-device.ts ← consume challenge + check link in one transaction (I65)
@@ -349,7 +351,13 @@ backoffice/src/
 
 ## `packages/core/src/usage-limits/` (changes)
 
-Identity's limit `linkCode.failedRedemption` needs fixed-length windows, a block with its own end time, IP and installation subjects (hashed IP) and **reserve-and-refund** before the code lookup, so ten is a hard ceiling (I14, I66).
+Identity's limit `linkCode.failedRedemption` needs fixed-length windows, IP and installation subjects (hashed IP), and two new operations (review finding 9):
+
+- **`reserve(subjects, limitKey, attemptId)`** runs in its **own short transaction that commits immediately**, before the redemption transaction starts. It reserves a slot for every subject at once, or refuses if any is at its limit or blocked. Because it has already committed, the redemption transaction rolling back (a wrong code, an error, a crash) cannot undo it: the attempt counts as a failure, the safe direction.
+- **`refund(attemptId)`** runs **inside** the redemption transaction, only when the code was valid, and applies once per attempt ID. A valid tenth attempt reserves slot ten, succeeds and hands it back.
+- **`system.usage_limits`** (`packages/db/src/schema/system.ts`) gains **`blocked_until`**, so a block lasts its full hour even when the window rolls over; plus a small table of refunded attempt IDs so a refund applies once.
+
+Tests: eleven attempts at once (at most ten lookups); a crash after the reservation (still counts); a correct tenth attempt (linked, count handed back); a block that survives the window rolling over.
 
 ## Early build checks
 
