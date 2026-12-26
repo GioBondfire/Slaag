@@ -194,6 +194,53 @@ describe("linking a child's device (AC-A9, A10, A12)", () => {
     expect((await signIn(h, l.device, l.linkId)).outcome).toBe("signedIn");
   });
 
+  it("a code issued while its parent is being removed is worth nothing, also after they join again (I54)", async () => {
+    const h = await identityHarness();
+    const app = h.identity.forLearnerApp;
+    const l = await linked(h);
+    // The removal and its handler finish in the middle of issuing: after the check, before the code is saved.
+    const { parentSince } = h.accounts;
+    h.accounts.parentSince = async (userId, accountId) => {
+      const since = await parentSince.call(h.accounts, userId, accountId);
+      h.accounts.parentSince = parentSince;
+      h.accounts.removeParent(l.parent.userId, l.accountId);
+      await h.identity.forWorker.cancelRemovedParentCodes({ actor: system, parentId: l.parent.userId, accountId: l.accountId });
+      return since;
+    };
+    const { code } = await app.issueLinkCode({ actor: l.parent, childId: l.child });
+    const redeem = async () => (await app.redeemLinkCode(new TestDevice().redemption(code))).outcome;
+    expect(await redeem()).toBe("codeNotValid");
+    h.clock.advance(1000);
+    h.accounts.addParent(l.parent.userId, l.accountId, h.clock.now());
+    expect(await redeem()).toBe("codeNotValid");
+    expect((await app.redeemLinkCode(l.device.redemption(l.code))).outcome).toBe("alreadyLinked");
+    expect((await signIn(h, l.device, l.linkId)).outcome).toBe("signedIn");
+  });
+
+  it("a removed parent's late request replaces nobody's code", async () => {
+    const h = await identityHarness();
+    const app = h.identity.forLearnerApp;
+    const f = await h.family();
+    const other = await h.family({ name: "other", children: 0 });
+    h.accounts.addParent(other.parent.userId, f.accountId, new Date(h.clock.now().getTime() - 1000));
+    const { code } = await app.issueLinkCode({ actor: { ...other.parent, accountId: f.accountId, children: f.children }, childId: f.child });
+    h.accounts.removeParent(f.parent.userId, f.accountId);
+    await expect(app.issueLinkCode({ actor: f.parent, childId: f.child })).rejects.toThrow("error.auth.not_your_child");
+    expect((await app.redeemLinkCode(new TestDevice().redemption(code))).outcome).toBe("linked");
+  });
+
+  it("Account being down neither links nor counts against a right code (I66)", async () => {
+    const h = await identityHarness();
+    const app = h.identity.forLearnerApp;
+    const f = await h.family();
+    const { code } = await app.issueLinkCode({ actor: f.parent, childId: f.child });
+    const device = new TestDevice();
+    h.accounts.unreachable = true;
+    for (let i = 0; i < 12; i++) await expect(app.redeemLinkCode(device.redemption(code))).rejects.toThrow("unreachable");
+    h.accounts.unreachable = false;
+    expect((await app.redeemLinkCode(device.redemption(code))).outcome).toBe("linked");
+  });
+
   it("no code, challenge or key reaches the outbox", async () => {
     const h = await identityHarness();
     const l = await linked(h);

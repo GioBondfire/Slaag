@@ -15,6 +15,8 @@ export interface OperationContext {
   app: "web" | "android";
   ipAddress: string;
   handOverToken: string | undefined;
+  /** Told when child mode itself is over, not just refused to one child: the answer doesn't say which (I57). */
+  handOverEnded?: () => void;
   /** Resolves the caller; only operations for a signed-in parent call it. */
   resolve: () => Promise<RequestContext>;
 }
@@ -48,9 +50,15 @@ const handlers: Handlers = {
     return { outcome };
   },
   "renew-hand-over": async (c, { childId }) => {
-    if (!c.handOverToken) return refused("notLinked");
+    if (!c.handOverToken) {
+      c.handOverEnded?.();
+      return refused("notLinked");
+    }
     const r = await c.deps.identity.forLearnerApp.renewHandOverAccess({ handOverToken: c.handOverToken, childId, brandId: c.brandId, app: c.app });
-    if (r.outcome === "notLinked") return refused("notLinked");
+    if (r.outcome === "notLinked") {
+      if (!r.handOverGoesOn) c.handOverEnded?.();
+      return refused("notLinked");
+    }
     const grant = { accessToken: r.accessToken, accessTokenExpiresAt: iso(r.accessTokenExpiresAt), handOverToken: r.handOverToken, handOverExpiresAt: isoOrNull(r.handOverExpiresAt) };
     return r.outcome === "suspended" ? { outcome: "suspended", localDataAction: "clearQuestionsAfterSync", ...grant } : { outcome: "renewed", ...grant };
   },

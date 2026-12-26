@@ -1,5 +1,5 @@
 import { type Actor, requireParentOf } from "../../../../shared/kernel/actor.js";
-import { invariant, NotFound } from "../../../../shared/kernel/errors.js";
+import { invariant, NotAuthorised, NotFound } from "../../../../shared/kernel/errors.js";
 import { DeviceLinkCode } from "../../../domain/devices/device-link-code.js";
 import { formatLinkCode, linkCodeDeepLink } from "../../../domain/devices/link-code.js";
 import { commit, type Deps } from "../../deps.js";
@@ -18,6 +18,10 @@ export const issueLinkCode =
     const { actor } = input;
     requireParentOf(actor, input.childId);
     const childId = input.childId as (typeof actor.children)[number];
+    // The actor was resolved when the request began; a parent removed since then may no longer replace
+    // anyone's code. Asked before the transaction, which must not hold one connection while waiting for
+    // another. A removal after this line is caught when the code is redeemed (I54).
+    if ((await deps.account.parentSince(actor.userId, actor.accountId)) === null) throw new NotAuthorised("error.auth.not_your_child");
     return deps.uow.run(async (ctx) => {
       const { users, linkCodes } = ctx.repos.identity;
       const child = await users.lock(childId);
