@@ -122,6 +122,10 @@ identity/
 │   │   │   ├── register-user.ts              ← own UserId, signInProfileRef, idempotent (I62)
 │   │   │   ├── create-child-user.ts
 │   │   │   ├── link-sign-in-method.ts        ← verified-email linking; Google users can't add a password (I51)
+│   │   │   ├── prove-email.ts                ← the one "email proven" step (I51): verified, other links
+│   │   │   │                                   cancelled, earlier sign-ins ended (review finding 6)
+│   │   │   ├── end-all-sign-ins.ts           ← reason passwordReset | signOutEverywhere; moves
+│   │   │   │                                   users.sign_ins_ended_at forward only; safe to repeat
 │   │   │   ├── reauthenticate.ts             ← password or Google auth_time evidence (I49)
 │   │   │   ├── hand-over.ts                  ← no child picked; profile picker (I55)
 │   │   │   └── renew-hand-over-access.ts     ← authenticates with the HAND-OVER token, not the (possibly expired)
@@ -182,7 +186,10 @@ identity/
 │   │                                           and Billing reads); as create-content-adapters.ts for Content
 │   ├── inbound/
 │   │   ├── provider-hooks/                   ← called by Better Auth: user created → RegisterUser; account linking
-│   │   │                                       → LinkSignInMethod; back-office sign-in → AdmitBackOfficeUser
+│   │   │                                       → LinkSignInMethod; back-office sign-in → AdmitBackOfficeUser;
+│   │   │                                       email verified → ProveEmail; password reset completed and sign out
+│   │   │                                       everywhere → EndAllSignIns (review finding 6); each retried on
+│   │   │                                       failure
 │   │   ├── event-handlers/                   ← ChildRemoved, ParentRemoved, AccountErasureDue
 │   │   └── jobs/                             ← purge-expired-secrets (hourly), rotate-signing-key
 │   │
@@ -231,6 +238,8 @@ deps = { content: createContentApplication(createContentAdapters({ db, ... })), 
 ```
 
 `apps/backoffice/src/routes/api/auth/$.ts` imports `backOfficeAuthHandler` from that file and mounts it; server functions and `apps/backoffice/src/server/middleware/staff-auth.ts` call `getDeps().identity…`. Nothing outside the `composition.ts` files imports `@slaag/core/identity/server`.
+
+**Better Auth actions that cut off child-mode access (review finding 6).** Email verification, a completed password reset and "sign out everywhere" happen inside Better Auth; their hooks call `ProveEmail` or `EndAllSignIns`, which set `users.sign_ins_ended_at`. Hand-overs issued before that time stop at their next renewal; linked devices are unaffected (I46). If Identity's write fails after Better Auth succeeded, the hook retries; the use cases are safe to repeat and the time only moves forward, so a replay never ends a newer valid sign-in. Backstop: `authenticate` and `RenewHandOverAccess` treat a hand-over as dead if Better Auth no longer has the parent sign-in it names. Tests: a failure between Better Auth finishing and Identity's write; an old hand-over after a reset (refused); a linked device after a reset (still works); a replay that does not end a later sign-in.
 
 **Scope and method per sign-in (review finding 5).** `authenticate` compares the sign-in's stored scope with the scope the route expects and refuses a mismatch. Tests: the same parent signed in with a password and with Google at once, each keeping its own method; an Android token sent to a web route (refused); an old web sign-in (no Android Google exception); only an Android Google sign-in gets the exception.
 
