@@ -1,4 +1,5 @@
 import { AnthropicContentAI, type ContentApplication, createContentApplication, DEFAULT_TYPICAL_USAGE, Pricing, createContentAdapters } from "@slaag/core/content/server";
+import { createIdentityAdapters, createIdentityApplication, type IdentityApplication, readIdentitySecrets, readIdentitySites } from "@slaag/core/identity/server";
 import { type Db, PgBossJobQueue } from "@slaag/core/shared/adapters";
 import { drizzle } from "@slaag/db/orm";
 import { Pool } from "pg";
@@ -14,13 +15,28 @@ export interface WorkerDeps {
   boss: PgBoss;
   jobs: PgBossJobQueue;
   content: ContentApplication;
+  identity: IdentityApplication;
 }
 
-export async function compose(env: NodeJS.ProcessEnv = process.env): Promise<WorkerDeps> {
+/** Identity alone, for the operator's commands: no pg-boss and no other context. */
+export async function composeIdentity(db: Db, env: NodeJS.ProcessEnv): Promise<IdentityApplication> {
+  const adapters = await createIdentityAdapters({ db, secrets: readIdentitySecrets(env), sites: readIdentitySites(env) });
+  const identity = createIdentityApplication(adapters);
+  // The worker serves no sign-in routes, but its sign-in provider still needs the hooks.
+  adapters.signInHandlerFor({ app: "backOffice" }, identity.providerHooks);
+  return identity;
+}
+
+export function openDatabase(env: NodeJS.ProcessEnv): { db: Db; pool: Pool; url: string } {
   const url = env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is required");
   const pool = new Pool({ connectionString: url, max: Number(env.DB_POOL_SIZE ?? 10) });
-  const db = drizzle(pool) as unknown as Db;
+  return { db: drizzle(pool) as unknown as Db, pool, url };
+}
+
+export async function compose(env: NodeJS.ProcessEnv = process.env): Promise<WorkerDeps> {
+  const { db, pool, url } = openDatabase(env);
+  const identity = await composeIdentity(db, env);
   const boss = new PgBoss(url);
   await boss.start();
   const content = createContentApplication(
@@ -32,5 +48,5 @@ export async function compose(env: NodeJS.ProcessEnv = process.env): Promise<Wor
       pricing: new Pricing({}, DEFAULT_TYPICAL_USAGE),
     }),
   );
-  return { db, pool, boss, jobs: new PgBossJobQueue(boss), content };
+  return { db, pool, boss, jobs: new PgBossJobQueue(boss), content, identity };
 }

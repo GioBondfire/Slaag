@@ -1,0 +1,110 @@
+{
+  "description": "What a device signs to sign its child in, format version 1: the fields label, version, challenge, linkId and brand, each as UTF-8 after its length as a 4-byte big-endian number. ECDSA P-256 with SHA-256. All text values are base64url. The keys are made up for this file.",
+  "label": "slaag.device-sign-in",
+  "samples": [
+    {
+      "name": "a valid raw signature (browser)",
+      "input": {
+        "version": 1,
+        "challenge": "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA",
+        "linkId": "device_0190c0de-7a11-7000-8000-000000000001",
+        "brand": "slaag"
+      },
+      "payload": "AAAAFHNsYWFnLmRldmljZS1zaWduLWluAAAAATEAAAArcTgzdkVqUldlSkNyemU4U05GWjRrS3ZON3hJMFZuaVFxODN2RWpSV2VKQQAAACtkZXZpY2VfMDE5MGMwZGUtN2ExMS03MDAwLTgwMDAtMDAwMDAwMDAwMDAxAAAABXNsYWFn",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ9yGnoadKfeZZ6l0SqPFRxbt-DP86nc1bjnUK2J_kJ7kuaR3PdnpSBfswVHXBg261SHvvDBPuIui3skUdvBZVw",
+      "signature": "_7iuguC2qf6BrR4oDmPwQcNSS0B3G3zYLxmBdHHGWgXUK7DkZbgxHvGmGXWSLaJE6_Dmti--UdNV0MT4wNyNdQ",
+      "valid": true
+    },
+    {
+      "name": "a valid DER signature (Android)",
+      "input": {
+        "version": 1,
+        "challenge": "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA",
+        "linkId": "device_0190c0de-7a11-7000-8000-000000000001",
+        "brand": "slaag"
+      },
+      "payload": "AAAAFHNsYWFnLmRldmljZS1zaWduLWluAAAAATEAAAArcTgzdkVqUldlSkNyemU4U05GWjRrS3ZON3hJMFZuaVFxODN2RWpSV2VKQQAAACtkZXZpY2VfMDE5MGMwZGUtN2ExMS03MDAwLTgwMDAtMDAwMDAwMDAwMDAxAAAABXNsYWFn",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ9yGnoadKfeZZ6l0SqPFRxbt-DP86nc1bjnUK2J_kJ7kuaR3PdnpSBfswVHXBg261SHvvDBPuIui3skUdvBZVw",
+      "signature": "MEYCIQDYNjfxYUHqGDD0SNDLpzPYyojTzRnyHKZqZ9ve52_vmAIhAK355eVV41fQeclv5T7Ixfqy4NtWIENL0ERSTu3DMMHa",
+      "valid": true
+    },
+    {
+      "name": "letters outside ASCII count as UTF-8 bytes, so this signature is for other bytes",
+      "input": {
+        "version": 1,
+        "challenge": "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA",
+        "linkId": "device_0190c0de-7a11-7000-8000-000000000001",
+        "brand": "slaag-ê"
+      },
+      "payload": "AAAAFHNsYWFnLmRldmljZS1zaWduLWluAAAAATEAAAArcTgzdkVqUldlSkNyemU4U05GWjRrS3ZON3hJMFZuaVFxODN2RWpSV2VKQQAAACtkZXZpY2VfMDE5MGMwZGUtN2ExMS03MDAwLTgwMDAtMDAwMDAwMDAwMDAxAAAACHNsYWFnLcOq",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ9yGnoadKfeZZ6l0SqPFRxbt-DP86nc1bjnUK2J_kJ7kuaR3PdnpSBfswVHXBg261SHvvDBPuIui3skUdvBZVw",
+      "signature": "_7iuguC2qf6BrR4oDmPwQcNSS0B3G3zYLxmBdHHGWgXUK7DkZbgxHvGmGXWSLaJE6_Dmti--UdNV0MT4wNyNdQ",
+      "valid": false
+    },
+    {
+      "name": "an invalid signature",
+      "input": {
+        "version": 1,
+        "challenge": "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA",
+        "linkId": "device_0190c0de-7a11-7000-8000-000000000001",
+        "brand": "slaag"
+      },
+      "payload": "AAAAFHNsYWFnLmRldmljZS1zaWduLWluAAAAATEAAAArcTgzdkVqUldlSkNyemU4U05GWjRrS3ZON3hJMFZuaVFxODN2RWpSV2VKQQAAACtkZXZpY2VfMDE5MGMwZGUtN2ExMS03MDAwLTgwMDAtMDAwMDAwMDAwMDAxAAAABXNsYWFn",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ9yGnoadKfeZZ6l0SqPFRxbt-DP86nc1bjnUK2J_kJ7kuaR3PdnpSBfswVHXBg261SHvvDBPuIui3skUdvBZVw",
+      "signature": "_7iuguC2qf6BrR8oDmPwQcNSS0B3G3zYLxmBdHHGWgXUK7DkZbgxHvGmGXWSLaJE6_Dmti--UdNV0MT4wNyNdQ",
+      "valid": false
+    },
+    {
+      "name": "the wrong brand",
+      "input": {
+        "version": 1,
+        "challenge": "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA",
+        "linkId": "device_0190c0de-7a11-7000-8000-000000000001",
+        "brand": "ander"
+      },
+      "payload": "AAAAFHNsYWFnLmRldmljZS1zaWduLWluAAAAATEAAAArcTgzdkVqUldlSkNyemU4U05GWjRrS3ZON3hJMFZuaVFxODN2RWpSV2VKQQAAACtkZXZpY2VfMDE5MGMwZGUtN2ExMS03MDAwLTgwMDAtMDAwMDAwMDAwMDAxAAAABWFuZGVy",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ9yGnoadKfeZZ6l0SqPFRxbt-DP86nc1bjnUK2J_kJ7kuaR3PdnpSBfswVHXBg261SHvvDBPuIui3skUdvBZVw",
+      "signature": "_7iuguC2qf6BrR4oDmPwQcNSS0B3G3zYLxmBdHHGWgXUK7DkZbgxHvGmGXWSLaJE6_Dmti--UdNV0MT4wNyNdQ",
+      "valid": false
+    },
+    {
+      "name": "the wrong link ID",
+      "input": {
+        "version": 1,
+        "challenge": "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA",
+        "linkId": "device_0190c0de-7a11-7000-8000-000000000002",
+        "brand": "slaag"
+      },
+      "payload": "AAAAFHNsYWFnLmRldmljZS1zaWduLWluAAAAATEAAAArcTgzdkVqUldlSkNyemU4U05GWjRrS3ZON3hJMFZuaVFxODN2RWpSV2VKQQAAACtkZXZpY2VfMDE5MGMwZGUtN2ExMS03MDAwLTgwMDAtMDAwMDAwMDAwMDAyAAAABXNsYWFn",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ9yGnoadKfeZZ6l0SqPFRxbt-DP86nc1bjnUK2J_kJ7kuaR3PdnpSBfswVHXBg261SHvvDBPuIui3skUdvBZVw",
+      "signature": "_7iuguC2qf6BrR4oDmPwQcNSS0B3G3zYLxmBdHHGWgXUK7DkZbgxHvGmGXWSLaJE6_Dmti--UdNV0MT4wNyNdQ",
+      "valid": false
+    },
+    {
+      "name": "a changed challenge",
+      "input": {
+        "version": 1,
+        "challenge": "q93vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA",
+        "linkId": "device_0190c0de-7a11-7000-8000-000000000001",
+        "brand": "slaag"
+      },
+      "payload": "AAAAFHNsYWFnLmRldmljZS1zaWduLWluAAAAATEAAAArcTkzdkVqUldlSkNyemU4U05GWjRrS3ZON3hJMFZuaVFxODN2RWpSV2VKQQAAACtkZXZpY2VfMDE5MGMwZGUtN2ExMS03MDAwLTgwMDAtMDAwMDAwMDAwMDAxAAAABXNsYWFn",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ9yGnoadKfeZZ6l0SqPFRxbt-DP86nc1bjnUK2J_kJ7kuaR3PdnpSBfswVHXBg261SHvvDBPuIui3skUdvBZVw",
+      "signature": "_7iuguC2qf6BrR4oDmPwQcNSS0B3G3zYLxmBdHHGWgXUK7DkZbgxHvGmGXWSLaJE6_Dmti--UdNV0MT4wNyNdQ",
+      "valid": false
+    },
+    {
+      "name": "an unsupported format version",
+      "input": {
+        "version": 2,
+        "challenge": "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA",
+        "linkId": "device_0190c0de-7a11-7000-8000-000000000001",
+        "brand": "slaag"
+      },
+      "payload": null,
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ9yGnoadKfeZZ6l0SqPFRxbt-DP86nc1bjnUK2J_kJ7kuaR3PdnpSBfswVHXBg261SHvvDBPuIui3skUdvBZVw",
+      "signature": "_7iuguC2qf6BrR4oDmPwQcNSS0B3G3zYLxmBdHHGWgXUK7DkZbgxHvGmGXWSLaJE6_Dmti--UdNV0MT4wNyNdQ",
+      "valid": false
+    }
+  ]
+}

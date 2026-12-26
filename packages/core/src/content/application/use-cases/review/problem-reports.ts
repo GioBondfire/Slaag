@@ -1,4 +1,4 @@
-import { type Actor, actorRef, requireCurator } from "../../../../shared/kernel/actor.js";
+import { type Actor, actorRef, requireCurator, requireParentOf } from "../../../../shared/kernel/actor.js";
 import { invariant, NotAuthorised, NotFound } from "../../../../shared/kernel/errors.js";
 import { contentEvent } from "../../../domain/events.js";
 import { ProblemReport } from "../../../domain/questions/problem-report.js";
@@ -10,38 +10,42 @@ import { recalculate } from "../../services/catalogue-recalculation.js";
  * A retried report (same client report ID) and a second open report from the same account on the
  * same version are ignored. Open reports from 3 different accounts hold the question in the same
  * transaction, so it leaves sessions at once. Every report saves the question, which serialises
- * concurrent reports on it (no-race row 23). Customer.
+ * concurrent reports on it (no-race row 23). Brand and account come from the actor, never from the
+ * caller, so a parent or child reports only within their own account (I23); a parent names the child
+ * the question was served to, or null. Parent or child.
  */
 export const reportProblem =
   (deps: Deps) =>
   async (input: {
     actor: Actor;
-    reporter: { brand: string; accountId: string; childId: string | null };
+    childId: string | null;
     servedIn: string;
     questionId: string;
     version: number;
     clientReportId: string;
     reason: string;
   }): Promise<{ reportId: string; held: boolean; duplicate: boolean }> => {
-    if (input.actor.kind !== "customer") throw new NotAuthorised("error.auth.customer_only");
     const actor = input.actor;
-    if (actor.brandId !== input.reporter.brand) throw new NotAuthorised("error.problem_report.brand_mismatch");
+    if (actor.kind !== "parent" && actor.kind !== "child") throw new NotAuthorised("error.auth.customer_only");
+    if (actor.kind === "parent" && input.childId !== null) requireParentOf(actor, input.childId);
+    if (actor.kind === "child" && input.childId !== null && input.childId !== actor.userId) throw new NotAuthorised("error.auth.child_only");
+    const reporter = { brand: actor.brandId, accountId: actor.accountId, childId: actor.kind === "child" ? actor.userId : input.childId, role: actor.kind };
     return deps.uow.run(async (ctx) => {
       const r = ctx.repos.content;
-      const retried = await r.problemReports.findByClientReportId(input.reporter.accountId, input.clientReportId);
+      const retried = await r.problemReports.findByClientReportId(reporter.accountId, input.clientReportId);
       if (retried) return { reportId: retried.id, held: false, duplicate: true };
       const q = await r.questions.find(input.questionId);
-      if (!q || !(await deps.reads.brandContent.isLicensed(input.reporter.brand, q.sourceDocumentId))) throw new NotFound("Question", input.questionId);
+      if (!q || !(await deps.reads.brandContent.isLicensed(reporter.brand, q.sourceDocumentId))) throw new NotFound("Question", input.questionId);
       const served = q.item.versions.find((v) => v.number === input.version);
       invariant(served && (served.state === "approved" || served.state === "superseded"), "error.problem_report.version_not_served", { version: input.version });
       const open = await r.problemReports.listOpenByQuestion(q.id);
-      const same = open.find((p) => p.questionVersion === input.version && p.accountId === input.reporter.accountId);
+      const same = open.find((p) => p.questionVersion === input.version && p.accountId === reporter.accountId);
       if (same) return { reportId: same.id, held: false, duplicate: true };
       const now = deps.clock.now();
       const report = ProblemReport.file(deps.ids.next("report"), {
         questionId: q.id,
         questionVersion: input.version,
-        reporter: { ...input.reporter, role: actor.role },
+        reporter,
         servedIn: input.servedIn,
         clientReportId: input.clientReportId,
         reason: input.reason,

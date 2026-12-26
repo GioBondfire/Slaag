@@ -15,7 +15,7 @@ const notYet = (name: string) => async (): Promise<never> => {
   throw new ReadModelNotImplemented(name);
 };
 
-/** Strips the "staff:" / "customer:" prefix of a stored actor (the in-memory reads show the user ID). */
+/** Strips the "staff:" / "parent:" / "child:" prefix of a stored actor (the in-memory reads show the user ID). */
 const who = (actor: string) => (actor.startsWith("system:") ? actor : actor.slice(actor.indexOf(":") + 1));
 
 /** Version table, parent-ID column and a one-line summary expression per versioned item kind. */

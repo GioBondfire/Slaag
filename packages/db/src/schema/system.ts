@@ -46,6 +46,14 @@ export const usageLimits = system.table(
     used: bigint("used", { mode: "number" }).notNull().default(0),
     limit: bigint("limit", { mode: "number" }).notNull(),
     flaggedAt: timestamp("flagged_at", { withTimezone: true }),
+    /** A breach blocks the subject until then, even after the window rolls over (Identity I66). */
+    blockedUntil: timestamp("blocked_until", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.subjectType, t.subjectId, t.limitKey, t.window] })],
 );
+
+/** Attempts handed back after a success, so a refund applies once (usage-limits `refund`). */
+export const usageLimitRefunds = system.table("usage_limit_refunds", {
+  attemptId: text("attempt_id").primaryKey(),
+  refundedAt: timestamp("refunded_at", { withTimezone: true }).notNull().defaultNow(),
+});

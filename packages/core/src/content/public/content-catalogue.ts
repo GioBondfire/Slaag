@@ -28,11 +28,11 @@ export interface ContentCatalogue {
   /**
    * A parent or child reports a problem with a question version served to that child in a Prep
    * session (AC-C21, R15, R17). Prep vouches that the version was served; a retry with the same
-   * client report ID is ignored.
+   * client report ID is ignored. Brand and account come from the actor.
    */
   reportProblem(
     actor: Actor,
-    report: { reporter: { brand: string; accountId: string; childId: string | null }; servedIn: string; questionId: string; version: number; clientReportId: string; reason: string },
+    report: { childId: string | null; servedIn: string; questionId: string; version: number; clientReportId: string; reason: string },
   ): Promise<{ reportId: string }>;
 }
 

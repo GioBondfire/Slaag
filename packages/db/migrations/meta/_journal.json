@@ -71,6 +71,27 @@
       "when": 1797152647234,
       "tag": "0009_upload_render_failure",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798316694801,
+      "tag": "0010_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798316695390,
+      "tag": "0011_identity_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798316734011,
+      "tag": "0012_actor_refs",
+      "breakpoints": true
     }
   ]
 }

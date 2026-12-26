@@ -1,5 +1,8 @@
+import { OutboxRelay } from "@slaag/core/shared/adapters";
 import { compose } from "./composition.js";
 import { registerContent } from "./content/register.js";
+import { registerIdentity } from "./identity/register.js";
+import { mergeHandlers } from "./merge-handlers.js";
 
 /** How often AI results are collected (a pg-boss schedule can run at most once a minute). */
 const COLLECT_EVERY_MS = Number(process.env.AI_COLLECT_EVERY_MS ?? 5_000);
@@ -24,6 +27,9 @@ const sleep = (ms: number) =>
 async function main(): Promise<void> {
   const deps = await compose();
   const content = await registerContent(deps);
+  const identity = await registerIdentity(deps);
+  // v1: one relay in-process for every context's handlers (fan-out through pg-boss is left).
+  const relay = new OutboxRelay(deps.db, mergeHandlers(content.handlers, identity.handlers));
   let stopping = false;
 
   // Outbox relay: poll quickly while events flow, back off when idle.
@@ -31,7 +37,7 @@ async function main(): Promise<void> {
     while (!stopping) {
       let relayed = 0;
       try {
-        relayed = (await content.relay.relayOnce()).relayed;
+        relayed = (await relay.relayOnce()).relayed;
       } catch (err) {
         console.error("outbox relay failed", err);
       }

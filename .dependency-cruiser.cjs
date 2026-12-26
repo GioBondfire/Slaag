@@ -1,10 +1,13 @@
 /**
  * The dependency rule (ARCHITECTURE.md › Layer Map; CONTENT-MODULE-STRUCTURE.md › Rules):
  * domain imports nothing outside domain (plus the catalogue contract and the shared kernel/ports);
- * application imports domain; adapters import application and domain. Only content/public (and the
- * the entry points content/index.ts, server.ts and worker.ts) is visible outside the context.
+ * application imports domain; adapters import application and domain. Only a context's public/ (and
+ * its entry points index.ts, server.ts and worker.ts) is visible outside it. The same for Identity
+ * (IDENTITY-MODULE-STRUCTURE.md › Enforcing the boundaries in CI).
  */
 const CONTENT = "^packages/core/src/content/";
+const IDENTITY = "^packages/core/src/identity/";
+const TESTS = ["\\.test\\.ts$", "/test-support/", "\\.contract\\.ts$"];
 module.exports = {
   forbidden: [
     {
@@ -41,8 +44,62 @@ module.exports = {
     {
       name: "shared-depends-on-no-context",
       severity: "error",
-      from: { path: "^packages/core/src/shared/" },
-      to: { path: CONTENT },
+      from: { path: ["^packages/core/src/shared/", "^packages/core/src/usage-limits/", "/fixtures/shared/"] },
+      to: { path: [CONTENT, IDENTITY] },
+    },
+    {
+      name: "identity-domain-is-pure",
+      severity: "error",
+      comment: "Identity's domain imports only itself and the shared kernel.",
+      from: { path: `${IDENTITY}domain/`, pathNot: TESTS },
+      to: { pathNot: [`${IDENTITY}domain/`, "^packages/core/src/shared/kernel/"] },
+    },
+    {
+      name: "identity-application-does-not-import-adapters",
+      severity: "error",
+      from: { path: `${IDENTITY}(application|public)/`, pathNot: TESTS },
+      to: { path: [`${IDENTITY}adapters/`, "^packages/db/", "/adapters/", "/drizzle-", "node_modules/(drizzle-orm|better-auth|jose|pg|pg-boss)/"] },
+    },
+    {
+      name: "only-public-identity-outside-the-context",
+      severity: "error",
+      comment: "Outside packages/core/src/identity, import only @slaag/core/identity (and, where allowed, /server, /worker, /testing).",
+      from: { pathNot: [IDENTITY] },
+      to: { path: IDENTITY, pathNot: [`${IDENTITY}(index|server|worker)\\.ts$`, `${IDENTITY}adapters/outbound/fakes/index\\.ts$`] },
+    },
+    {
+      name: "identity-server-only-in-composition-roots",
+      severity: "error",
+      comment: "@slaag/core/identity/server is for the apps' composition roots only; its types may be named elsewhere in an app.",
+      from: { pathNot: [IDENTITY, "^apps/(web|backoffice)/src/server/composition\\.ts$", "^apps/worker/src/composition\\.ts$", "\\.test\\.ts$"] },
+      to: { path: `${IDENTITY}server\\.ts$`, dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "identity-worker-only-in-apps-worker",
+      severity: "error",
+      from: { pathNot: [IDENTITY, "^apps/worker/", "\\.test\\.ts$"] },
+      to: { path: `${IDENTITY}worker\\.ts$` },
+    },
+    {
+      name: "better-auth-only-in-the-sign-in-provider",
+      severity: "error",
+      comment: "One folder knows which sign-in library Slaag uses.",
+      from: { pathNot: `${IDENTITY}adapters/outbound/sign-in-provider/` },
+      to: { path: ["(^|/)node_modules/@?better-auth/", "^@?better-auth(/|$)"] },
+    },
+    {
+      name: "no-fakes-in-production",
+      severity: "error",
+      comment: "Fakes are for tests; packages/core's ./testing entries are the fakes themselves.",
+      from: { path: "^(packages|apps)/", pathNot: [...TESTS, "/fakes/"] },
+      to: { path: "/fakes/" },
+    },
+    {
+      name: "identity-uses-no-weak-random",
+      severity: "error",
+      comment: "Codes, tokens and challenges come from node:crypto (I14).",
+      from: { path: IDENTITY },
+      to: { path: "^packages/core/src/shared/(kernel|ports)/random\\.ts$" },
     },
     {
       name: "only-public-content-outside-the-context",
@@ -95,7 +152,8 @@ module.exports = {
   options: {
     doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true,
-    exclude: { path: ["node_modules", "\\.d\\.ts$", "dist", "\\.output"] },
+    // node_modules is not excluded, only not followed: rules about libraries need to see the import.
+    exclude: { path: ["^(packages|apps)/[^/]+/(dist|\\.output)/", "^(packages|apps|tools)/(?!.*node_modules).*\\.d\\.ts$"] },
     tsConfig: { fileName: "tsconfig.depcruise.json" },
   },
 };

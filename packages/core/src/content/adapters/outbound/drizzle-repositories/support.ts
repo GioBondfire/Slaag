@@ -1,17 +1,17 @@
 import { and as andOrUndefined, eq, type SQL, sql } from "@slaag/db/orm";
 import type { PgColumn, PgTable } from "@slaag/db/orm-pg";
 import type { Db } from "../../../../shared/adapters/drizzle/types.js";
-import type { ActorRef } from "../../../../shared/kernel/actor.js";
+import { type ActorRef, actorRefText } from "../../../../shared/kernel/actor.js";
 import { ConcurrencyConflict, NotFound } from "../../../../shared/kernel/errors.js";
 import type { Repository } from "../../../application/ports/repositories.js";
 import { inSequence } from "../../../../shared/kernel/in-sequence.js";
 
-export const actorText = (a: ActorRef): string => (a.kind === "system" ? `system:${a.process}` : `${a.kind}:${a.userId}`);
+export const actorText = actorRefText;
 export function actorRefOf(s: string): ActorRef {
   const i = s.indexOf(":");
   const kind = s.slice(0, i);
   const rest = s.slice(i + 1);
-  return kind === "system" ? { kind: "system", process: rest } : { kind: kind as "staff" | "customer", userId: rest };
+  return kind === "system" ? { kind: "system", process: rest } : { kind: kind as Exclude<ActorRef["kind"], "system">, userId: rest };
 }
 export const opt = <T, R>(v: T | null | undefined, f: (v: T) => R): R | null => (v === null || v === undefined ? null : f(v));
 /** Removes undefined-valued keys (optional properties stay absent, as in the domain state). */
