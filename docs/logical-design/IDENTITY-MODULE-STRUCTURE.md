@@ -373,6 +373,25 @@ Identity's limit `linkCode.failedRedemption` needs fixed-length windows, IP and 
 
 Tests: eleven attempts at once (at most ten lookups); a crash after the reservation (still counts); a correct tenth attempt (linked, count handed back); a block that survives the window rolling over.
 
+## Enforcing the boundaries in CI (review finding 12)
+
+When Identity's first code lands, the rules above become checks in `.dependency-cruiser.cjs` and `tools/boundary-check/` (today both cover Content only). Package exports decide what *can* be imported, not *who* may import it, so these checks are what keep the boundaries.
+
+| Rule | Enforced by |
+|---|---|
+| Ring rules (domain pure, application never imports adapters) for `packages/core/src/identity/` | `.dependency-cruiser.cjs`: Content's rules generalised to every context |
+| `packages/core/src/shared/` never imports any context | `.dependency-cruiser.cjs` (today: Content only) |
+| Outside Identity, only `packages/core/src/identity/index.ts`, `server.ts` and `worker.ts` may be imported | `.dependency-cruiser.cjs` |
+| `@slaag/core/identity/server` only from `apps/*/src/server/composition.ts` and `apps/worker/src/composition.ts`; `@slaag/core/identity/worker` only from `apps/worker/` | `.dependency-cruiser.cjs` |
+| `better-auth` only inside `packages/core/src/identity/adapters/outbound/sign-in-provider/` | `.dependency-cruiser.cjs` |
+| Nothing under `packages/core/src/identity/` imports the kernel's `Math.random` source (`packages/core/src/shared/ports/random.ts`) | `.dependency-cruiser.cjs` |
+| No direct `Math.random()` call under `packages/core/src/identity/` | ESLint `no-restricted-properties` (dependency rules only see imports) |
+| No fakes imported by production files | `.dependency-cruiser.cjs` |
+
+Fixtures in `tools/boundary-check/fixtures/`, checked by `tools/boundary-check/boundary.test.ts`:
+- **must fail:** Prep importing an Identity private file; a route importing `@slaag/core/identity/server`; shared code importing Identity; a `better-auth` import outside the sign-in-provider folder;
+- **must pass:** `apps/web/src/routes/api/auth/$.ts` importing its handler from `composition.ts`; a `composition.ts` building Identity; the worker registering Identity's jobs.
+
 ## Early build checks
 
 Four facts the design depends on can only be confirmed in code. Prove them first, each in a small spike against the real library:
