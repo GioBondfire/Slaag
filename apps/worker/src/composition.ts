@@ -1,4 +1,4 @@
-import { AnthropicContentAI, type ContentApplication, createContentApplication, DEFAULT_TYPICAL_USAGE, Pricing, postgresContentAdapters } from "@slaag/core/content/server";
+import { AnthropicContentAI, type ContentApplication, createContentApplication, DEFAULT_TYPICAL_USAGE, Pricing, createContentAdapters } from "@slaag/core/content/server";
 import { type Db, PgBossJobQueue } from "@slaag/core/shared/adapters";
 import { drizzle } from "@slaag/db/orm";
 import { Pool } from "pg";
@@ -24,7 +24,7 @@ export async function compose(env: NodeJS.ProcessEnv = process.env): Promise<Wor
   const boss = new PgBoss(url);
   await boss.start();
   const content = createContentApplication(
-    postgresContentAdapters({
+    createContentAdapters({
       db,
       // The Anthropic adapter is a stub in the first pass (CONTENT-IMPLEMENTATION.md).
       providers: [new AnthropicContentAI()],

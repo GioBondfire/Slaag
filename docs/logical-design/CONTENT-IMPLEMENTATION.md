@@ -86,7 +86,7 @@ Tests: 105 in memory (domain, use-case rules, flows, media, the ContentAI contra
 - **Lineage**: `MergeFacts` and `SplitFact` re-point questions in their own transaction (R6), through `application/services/lineage-questions.ts`.
 - **AI tasks** are queued inside the transaction, handed to ContentAI after commit, and collected by the worker every 5 s (`collectAiResults`, which returns at once when no task is outstanding), with the minute `content.collect-ai-results` schedule as a fallback. Each result is stored, acknowledged, then recorded by the recorder for its task kind.
 - **Drizzle repositories** (`adapters/outbound/drizzle-repositories/`): `rootRepository` covers a root row with optimistic revision checks, plus child tables. `versioned-support.ts` maps `Version<T>`, holds and transitions. `contentRepositories(tx)` binds all of them to one transaction.
-- **Composition**: `postgresContentAdapters({ db, providers, pricing })` builds Content's outbound adapters on PostgreSQL. Both apps' `composition.ts` call it.
+- **Composition**: `createContentAdapters({ db, providers, pricing })` builds all of Content's real outbound adapters (PostgreSQL, AI providers, clock, IDs, files; renamed from `postgresContentAdapters` on 2026-12-26, since most are not PostgreSQL). Both apps' `composition.ts` call it.
 
 ## Stubbed
 
@@ -184,7 +184,7 @@ Each entry gives the assumption, the reason, and **Review:** what to check.
 5. **`acknowledge()` on ContentAI.** Collected results are acknowledged only after they are stored, so a crash between collecting and storing loses nothing. **Review:** that this matches the provider batch semantics you expect.
 6. **AI tasks are queued in the transaction and dispatched after commit**, with a sweep in `collectAiResults` for queued tasks a crash left behind. Task IDs are deterministic (`kind:subjectKey:attempt`; shadows add `#shadow`), so recording is idempotent. **Review:** the at-least-once story in ARCHITECTURE.md.
 7. **Pipeline progression goes through outbox events.** The new event `PageVersionRendered` and the `AdvancePipeline` use case move a page to its next step. *Reason:* each step commits on its own, and a crashed worker resumes from the outbox. **Review:** the new event's name and payload.
-8. **A shared PostgreSQL composition helper** (`postgresContentAdapters`) is used by both apps. Each app still owns its `composition.ts`. *Reason:* both build exactly the same adapters. **Review:** acceptable, or should each app spell it out.
+8. **A shared composition helper** (`createContentAdapters`) is used by both apps. Each app still owns its `composition.ts`. *Reason:* both build exactly the same adapters. **Review:** acceptable, or should each app spell it out.
 9. **`apps/worker` was created as CONTENT-MODULE-STRUCTURE.md describes**, but the repository-layout row in TECH-STACK.md was not edited. **Review:** add `apps/worker` there.
     - The worker imports `@slaag/core/content/worker` for handlers and jobs and `/server` for composition. The back office imports `/server` only.
 10. **`JobHandler` returns `Promise<unknown>`** (was `Promise<void>`), so use cases can be registered as jobs directly. **Review:** none expected.

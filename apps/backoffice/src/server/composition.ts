@@ -1,4 +1,4 @@
-import { AnthropicContentAI, type ContentApplication, createContentApplication, DEFAULT_TYPICAL_USAGE, Pricing, postgresContentAdapters } from "@slaag/core/content/server";
+import { AnthropicContentAI, type ContentApplication, createContentApplication, DEFAULT_TYPICAL_USAGE, Pricing, createContentAdapters } from "@slaag/core/content/server";
 import type { Db } from "@slaag/core/shared/adapters";
 import { drizzle } from "@slaag/db/orm";
 import { Pool } from "pg";
@@ -21,7 +21,7 @@ export function getDeps(env: NodeJS.ProcessEnv = process.env): BackofficeDeps {
   const db = drizzle(new Pool({ connectionString: url, max: Number(env.DB_POOL_SIZE ?? 10) })) as unknown as Db;
   deps = {
     content: createContentApplication(
-      postgresContentAdapters({
+      createContentAdapters({
         db,
         providers: [new AnthropicContentAI()], // stub in the first pass
         pricing: new Pricing({}, DEFAULT_TYPICAL_USAGE),

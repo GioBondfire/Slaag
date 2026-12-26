@@ -17,11 +17,11 @@ import { unconfiguredMediaStore, unconfiguredPageRenderer, unconfiguredSourceRep
 import { contentEventOrderKey } from "../domain/events.js";
 
 /**
- * Content's outbound adapters on PostgreSQL, for the apps' composition roots (backoffice and
- * worker build the same set; each still owns its composition.ts). File adapters not built yet
- * default to `unconfigured*`.
+ * All of Content's real outbound adapters (PostgreSQL, AI providers, clock, IDs, files), for the
+ * apps' composition roots (backoffice and worker build the same set; each still owns its
+ * composition.ts). File adapters not built yet default to `unconfigured*`.
  */
-export function postgresContentAdapters(options: {
+export function createContentAdapters(options: {
   db: Db;
   providers: readonly ProviderAdapter[];
   pricing: Pricing;
