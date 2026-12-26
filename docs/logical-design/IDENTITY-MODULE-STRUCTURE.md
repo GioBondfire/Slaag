@@ -30,7 +30,8 @@ slaag/
 │   │   ├── usage-limits/            ← generic module; Identity's link-code limit (I14, I66) — see end
 │   │   └── shared/                  ← kernel (Actor, ids, Result) and shared ports — see end
 │   ├── db/src/schema/identity/      ← Drizzle tables for the identity schema (+ shared migrations/)
-│   └── contracts/src/identity/      ← Zod schemas for the mobile API and server functions (only what crosses HTTP)
+│   └── contracts/src/identity/      ← Zod schemas for the mobile API and server functions (only what crosses HTTP);
+│                                      test fixtures beside it, outside src/ (finding 14)
 ├── apps/
 │   ├── web/src/                     ← to be created: parent and child web app, mobile API, /api/auth/* per brand
 │   ├── backoffice/src/              ← staff sign-in (replaces today's dev-only staffAuth), staff server functions
@@ -365,6 +366,45 @@ backoffice/src/
 ## `apps/worker/src/`
 
 `composition.ts` (existing) builds Identity next to Content. `identity/bootstrap-admin.ts` is the operator's command for BootstrapFirstAdministrator (`pnpm --filter worker bootstrap-admin <email>`), built through the same `composition.ts`. `identity/register.ts` registers Identity's handlers from `@slaag/core/identity/worker`: `ChildRemoved`, `ParentRemoved`, `AccountErasureDue`, and the jobs PurgeExpiredSecrets (hourly) and RotateSigningKey.
+
+## `packages/contracts/src/identity/` (review finding 14)
+
+The wire contract both clients use. `packages/contracts/package.json` gains `"./identity": "./src/identity/index.ts"`.
+
+```
+packages/contracts/
+├── src/identity/
+│   ├── index.ts
+│   ├── linking.ts             ← issue and redeem link codes: requests, responses
+│   ├── device-sign-in.ts      ← sign-in challenge and background sign-in
+│   ├── hand-over.ts           ← hand-over and renewal
+│   └── outcomes.ts            ← the fixed typed outcomes and their localDataAction (below)
+└── test-fixtures/identity/    ← NOT under src/ and NOT in package exports: tests only
+    └── signed-payload-v1.json ← shared signing samples (below)
+```
+
+**Outcomes say exactly what to do with local data** (I57). A yes/no "delete" flag is not enough, so every outcome carries a typed `localDataAction`, applied **only to the affected child's** per-link local state (I64), never to siblings on the same device:
+
+| Outcome | `localDataAction` | Cached questions | Unsent answers |
+|---|---|---|---|
+| `unavailable` | `preserve` | keep | keep |
+| `suspended` | `clearQuestionsAfterSync` | delete | sync the eligible ones (from sessions accepted before the suspension), then delete the questions |
+| `notLinked` | `clearChildData` | delete | delete |
+| `codeNotValid` | `preserve` | keep | keep |
+| `tryAgain` | `preserve` | keep | keep |
+
+A timeout or lost connection is not an outcome: the client keeps everything and retries.
+
+**Shared signing samples** in `packages/contracts/test-fixtures/identity/signed-payload-v1.json`, so the server, the browser and Android agree on both acceptance and rejection (I65). Each sample holds the exact input values (label, challenge, link ID, brand, format version), the encoded bytes, the public key, a signature, and the expected verification outcome. Samples cover: a valid signature; an invalid signature; the wrong brand; the wrong link ID; tampered challenge bytes; an unsupported format version.
+
+**Contract consistency in CI:**
+- regenerate `openapi.json` from the Zod schemas and fail on any difference from the committed file;
+- regenerate the Kotlin client from it and check it matches and compiles;
+- run the shared signing samples in all three places: the server's tests (Node `crypto`), the browser's tests (WebCrypto) and the Android tests (Keystore-compatible JVM verification).
+
+The Kotlin checks start when the first Android app module lands (`android/` has only the design system today and no Gradle wrapper yet).
+
+**Tests:** the same domain cases run through the browser (cookie) routes and the Android (bearer) routes; two tabs switching siblings, where unlinking one child clears only that child's data.
 
 ## `packages/core/src/shared/` (changes)
 
