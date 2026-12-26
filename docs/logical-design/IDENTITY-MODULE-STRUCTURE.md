@@ -10,7 +10,7 @@ Every rule in [CONTENT-MODULE-STRUCTURE.md › Rules this layout enforces](CONTE
 
   | Import path | Contains | Who may import it |
   |---|---|---|
-  | `@slaag/core/identity` | `public/`: **types only** for the per-caller interfaces (`IdentityForResolver`, `IdentityForAccount`, `IdentityForParentScreens`, `IdentityForPrep`, `IdentityForNotifications`), `Principal`, the published events, and the pure `isFresh` | Any context, and each app's request-context resolver. Importing a type grants no power: a context can call only the interface object its app's `composition.ts` hands it (review finding 3) |
+  | `@slaag/core/identity` | `public/`: **types only** for the per-caller interfaces (`IdentityForResolver`, `IdentityForAccount`, `IdentityForParentScreens`, `IdentityForPrep`, `IdentityForNotifications`, `IdentityForBackOfficeResolver`), `Principal`, the published events, and the pure `isFresh` | Any context, and each app's request-context resolver. Importing a type grants no power: a context can call only the interface object its app's `composition.ts` hands it (review finding 3) |
   | `@slaag/core/identity/server` | `IdentityAdapters` (type), `createIdentityAdapters(options)`, `createIdentityApplication(adapters)`, `identityRepositories(tx)` | Only the apps' composition-root files (`apps/*/src/server/composition.ts`, `apps/worker/src/composition.ts`) |
   | `@slaag/core/identity/worker` | Identity's job and event-handler registrations | Only `apps/worker` |
 
@@ -54,6 +54,8 @@ identity/
 │   │                                           caller's own account's devices (I64)
 │   ├── for-prep.ts                           ← IdentityForPrep: isSignInMethodLive(childActor) (I55)
 │   ├── for-notifications.ts                  ← IdentityForNotifications: isEmailSecretLive(reference) only (I63)
+│   ├── for-back-office-resolver.ts           ← IdentityForBackOfficeResolver: authenticate(credentials, "backOffice"),
+│   │                                           getCurrentPermissions(userId), read fresh every request (finding 7)
 │   ├── principal.ts                          ← re-exports domain/contract/principal.ts
 │   ├── linked-device-summary.ts              ← stable link ID, child, label, platform, linked at/by, last seen (I64)
 │   ├── fresh-sign-in.ts                      ← re-exports isFresh from domain/contract/fresh-sign-in.ts
@@ -66,7 +68,8 @@ identity/
 │   │   │                                       removed marker for children (I58), erased-at
 │   │   ├── normalised-email.ts
 │   │   ├── staff-permission.ts               ← content curator | moderator | system administrator
-│   │   ├── administrator-rule.ts             ← at least one ACTIVE system administrator (I61)
+│   │   ├── administrator-rule.ts             ← at least one ACTIVE system administrator (I61): has the
+│   │   │                                       permission AND back_office_activated_at is set (review finding 7)
 │   │   ├── child-sign-in-policy.ts           ← which method kinds a child may hold (linked device); hand-over is
 │   │   │                                       borrowed access, not a method (I67)
 │   │   └── *.test.ts
@@ -115,7 +118,8 @@ identity/
 │   │                                           (as packages/core/src/content/application/deps.ts)
 │   ├── identity-application.ts               ← createIdentityApplication(adapters): binds every use case and query
 │   │                                           to the adapters; returns the per-caller objects forResolver,
-│   │                                           forAccount, forParentScreens, forPrep, forNotifications, plus the
+│   │                                           forAccount, forParentScreens, forPrep, forNotifications,
+│   │                                           forBackOfficeResolver, plus the
 │   │                                           back-office operations and providerHooks (see Composition)
 │   ├── use-cases/
 │   │   ├── sign-in/
@@ -147,7 +151,8 @@ identity/
 │   │   ├── staff/
 │   │   │   ├── invite-back-office-user.ts    ← with or without set-password link (I43)
 │   │   │   ├── change-back-office-permissions.ts
-│   │   │   ├── admit-back-office-user.ts
+│   │   │   ├── admit-back-office-user.ts     ← first verified back-office sign-in sets back_office_activated_at
+│   │   │   │                                   (kept after the sign-in expires; review finding 7)
 │   │   │   ├── bootstrap-first-administrator.ts
 │   │   │   └── permission-writer.ts          ← the one lock + audit path every permission write uses (I61)
 │   │   ├── erasure/
@@ -239,6 +244,8 @@ deps = { content: createContentApplication(createContentAdapters({ db, ... })), 
 
 `apps/backoffice/src/routes/api/auth/$.ts` imports `backOfficeAuthHandler` from that file and mounts it; server functions and `apps/backoffice/src/server/middleware/staff-auth.ts` call `getDeps().identity…`. Nothing outside the `composition.ts` files imports `@slaag/core/identity/server`.
 
+**Active administrators (review finding 7).** "Active" is a lasting record, `users.back_office_activated_at`, set by `AdmitBackOfficeUser` on the first verified back-office sign-in and kept after that sign-in expires. Removing all of a person's back-office permissions clears it; a re-invited person counts again only after signing in again. Every change goes through `permission-writer.ts`. Tests: a pending invitation does not count as the last administrator; removing the last active administrator is refused; an activated administrator still counts after their sign-in expires; a revoked permission is refused on the next request.
+
 **Better Auth actions that cut off child-mode access (review finding 6).** Email verification, a completed password reset and "sign out everywhere" happen inside Better Auth; their hooks call `ProveEmail` or `EndAllSignIns`, which set `users.sign_ins_ended_at`. Hand-overs issued before that time stop at their next renewal; linked devices are unaffected (I46). If Identity's write fails after Better Auth succeeded, the hook retries; the use cases are safe to repeat and the time only moves forward, so a replay never ends a newer valid sign-in. Backstop: `authenticate` and `RenewHandOverAccess` treat a hand-over as dead if Better Auth no longer has the parent sign-in it names. Tests: a failure between Better Auth finishing and Identity's write; an old hand-over after a reset (refused); a linked device after a reset (still works); a replay that does not end a later sign-in.
 
 **Scope and method per sign-in (review finding 5).** `authenticate` compares the sign-in's stored scope with the scope the route expects and refuses a mismatch. Tests: the same parent signed in with a password and with Google at once, each keeping its own method; an Android token sent to a web route (refused); an old web sign-in (no Android Google exception); only an Android Google sign-in gets the exception.
@@ -251,7 +258,7 @@ deps = { content: createContentApplication(createContentAdapters({ db, ... })), 
 
 Tests for renewal: a parent removed, and removed then re-joined; a child removed; an account suspended. Each runs with the child's access token already expired.
 
-**Each caller gets only its own interface (review finding 3).** The `composition.ts` files hand each context or edge the one object meant for it: Account receives `identity.forAccount`, Prep `identity.forPrep`, Notifications `identity.forNotifications`, each app's request-context resolver `identity.forResolver`, and `apps/web` server functions `identity.forParentScreens`. Tests: a parent from another account cannot list a link; Notifications can check a delivery but has no way to register a User or touch credentials.
+**Each caller gets only its own interface (review finding 3).** The `composition.ts` files hand each context or edge the one object meant for it: Account receives `identity.forAccount`, Prep `identity.forPrep`, Notifications `identity.forNotifications`, each app's request-context resolver `identity.forResolver` (the back office's staff check `identity.forBackOfficeResolver`), and `apps/web` server functions `identity.forParentScreens`. Tests: a parent from another account cannot list a link; Notifications can check a delivery but has no way to register a User or touch credentials.
 
 **Startup tests:** for each of `apps/web/src/server/composition.ts`, `apps/backoffice/src/server/composition.ts` and `apps/worker/src/composition.ts`, a test builds the app's deps on fakes and proves it starts using only allowed imports.
 
@@ -271,7 +278,8 @@ All tables live in the PostgreSQL schema **`identity`** (`pgSchema("identity")`)
 
 ```
 identity/
-├── users.ts               ← users (Slaag's own UserId; child marker; staff permissions as text[]; sign_in_profile_ref,
+├── users.ts               ← users (Slaag's own UserId; child marker; staff permissions as text[]; back_office_activated_at
+│                            (review finding 7); sign_in_profile_ref,
 │                            unique, null for children; sign_ins_ended_at; removed_at for children (I58); erased_at)
 ├── sign-in-provider.ts    ← Better Auth's tables, renamed: sign_in_profile (its user: own ID, email unique,
 │                            email_verified, name), sign_in_method (its account), sign_in (its session, plus scope
@@ -315,8 +323,9 @@ web/src/
 backoffice/src/
 ├── routes/api/auth/$.ts                 ← mounts the back-office auth handler, taken from server/composition.ts
 ├── server/composition.ts                ← existing file; adds Identity next to Content (see Composition)
-├── server/middleware/staff-auth.ts      ← replaced: the staff resolver (principal from the back-office sign-in,
-│                                          permissions from the User); the dev-only STAFF_AUTH_DEV stub goes
+├── server/middleware/staff-auth.ts      ← replaced: the staff resolver, using only identity.forBackOfficeResolver
+│                                          (principal from the back-office sign-in, permissions read fresh on
+│                                          every request, so a revocation applies on the next one); the dev-only STAFF_AUTH_DEV stub goes
 ├── server/identity/staff.functions.ts   ← InviteBackOfficeUser, ChangeBackOfficePermissions
 └── server/identity/support.functions.ts ← support user lookup, UnlinkDevice
 ```
