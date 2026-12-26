@@ -10,7 +10,7 @@ Every rule in [CONTENT-MODULE-STRUCTURE.md › Rules this layout enforces](CONTE
 
   | Import path | Contains | Who may import it |
   |---|---|---|
-  | `@slaag/core/identity` | `public/`: the published interface (`authenticate`, `isEmailVerified`, `getEmailAddress`, `getLinkedDevices`, `isSignInMethodLive`, `CreateChildUser`), `Principal`, the published events | Any context, and each app's request-context resolver |
+  | `@slaag/core/identity` | `public/`: **types only** for the per-caller interfaces (`IdentityForResolver`, `IdentityForAccount`, `IdentityForParentScreens`, `IdentityForPrep`, `IdentityForNotifications`), `Principal`, the published events, and the pure `isFresh` | Any context, and each app's request-context resolver. Importing a type grants no power: a context can call only the interface object its app's `composition.ts` hands it (review finding 3) |
   | `@slaag/core/identity/server` | `IdentityAdapters` (type), `createIdentityAdapters(options)`, `createIdentityApplication(adapters)`, `identityRepositories(tx)` | Only the apps' composition-root files (`apps/*/src/server/composition.ts`, `apps/worker/src/composition.ts`) |
   | `@slaag/core/identity/worker` | Identity's job and event-handler registrations | Only `apps/worker` |
 
@@ -48,8 +48,12 @@ identity/
 ├── worker.ts                                 ← @slaag/core/identity/worker: job and event-handler registrations
 │
 ├── public/                                   ← PUBLISHED INTERFACE (the only import path for other contexts)
-│   ├── identity-api.ts                       ← authenticate, isEmailVerified, getEmailAddress, getLinkedDevices,
-│   │                                           isSignInMethodLive(childActor), CreateChildUser (Account only)
+│   ├── for-resolver.ts                       ← IdentityForResolver: authenticate(credentials, expectedScope) (I48)
+│   ├── for-account.ts                        ← IdentityForAccount: createChildUser, isEmailVerified, getEmailAddress
+│   ├── for-parent-screens.ts                 ← IdentityForParentScreens: getLinkedDevices(parentActor), only the
+│   │                                           caller's own account's devices (I64)
+│   ├── for-prep.ts                           ← IdentityForPrep: isSignInMethodLive(childActor) (I55)
+│   ├── for-notifications.ts                  ← IdentityForNotifications: isEmailSecretLive(reference) only (I63)
 │   ├── principal.ts                          ← re-exports domain/contract/principal.ts
 │   ├── linked-device-summary.ts              ← stable link ID, child, label, platform, linked at/by, last seen (I64)
 │   ├── fresh-sign-in.ts                      ← re-exports isFresh from domain/contract/fresh-sign-in.ts
@@ -110,7 +114,9 @@ identity/
 │   ├── deps.ts                               ← IdentityAdapters: every port the use cases need, in one type
 │   │                                           (as packages/core/src/content/application/deps.ts)
 │   ├── identity-application.ts               ← createIdentityApplication(adapters): binds every use case and query
-│   │                                           to the adapters; also exposes providerHooks (see Composition)
+│   │                                           to the adapters; returns the per-caller objects forResolver,
+│   │                                           forAccount, forParentScreens, forPrep, forNotifications, plus the
+│   │                                           back-office operations and providerHooks (see Composition)
 │   ├── use-cases/
 │   │   ├── sign-in/
 │   │   │   ├── register-user.ts              ← own UserId, signInProfileRef, idempotent (I62)
@@ -215,6 +221,8 @@ deps = { content: createContentApplication(createContentAdapters({ db, ... })), 
 ```
 
 `apps/backoffice/src/routes/api/auth/$.ts` imports `backOfficeAuthHandler` from that file and mounts it; server functions and `apps/backoffice/src/server/middleware/staff-auth.ts` call `getDeps().identity…`. Nothing outside the `composition.ts` files imports `@slaag/core/identity/server`.
+
+**Each caller gets only its own interface (review finding 3).** The `composition.ts` files hand each context or edge the one object meant for it: Account receives `identity.forAccount`, Prep `identity.forPrep`, Notifications `identity.forNotifications`, each app's request-context resolver `identity.forResolver`, and `apps/web` server functions `identity.forParentScreens`. Tests: a parent from another account cannot list a link; Notifications can check a delivery but has no way to register a User or touch credentials.
 
 **Startup tests:** for each of `apps/web/src/server/composition.ts`, `apps/backoffice/src/server/composition.ts` and `apps/worker/src/composition.ts`, a test builds the app's deps on fakes and proves it starts using only allowed imports.
 
