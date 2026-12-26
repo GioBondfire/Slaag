@@ -1,0 +1,420 @@
+# Notifications Context
+
+Logical design only: technology-neutral. Components are named by role; technology choices live in [../TECH-STACK.md](../TECH-STACK.md) (*Push*, *Transactional email*). Requirements: [../PRD.md](../PRD.md) (AC-O1–O5, O7, O8, AC-P3, AC-E7a, E16, E18, E19, E25, AC-A14–A17, A22, A27, A38, A39, AC-X1, X4, X6, AC-B1, B6). Decisions and rationale: [ARCHITECTURE.md](ARCHITECTURE.md) (Bounded Contexts, Paths that must not race, Module Design S7, Decision Log). Source layout: [NOTIFICATIONS-MODULE-STRUCTURE.md](NOTIFICATIONS-MODULE-STRUCTURE.md).
+
+This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
+
+**Status: proposed (2026-12-26).** Nothing here has been confirmed by the owner yet. Decisions N1–N20 are in [section 11](#11-decisions-and-open-points); the ones that need the owner are listed there first.
+
+---
+
+## 0. Roles
+
+| Role | May do |
+|---|---|
+| **Parent** | See and change their own mutes, per alert type and channel; receive alerts, notices and the digest |
+| **Child** | Receive push on a linked Android device. No mutes, no email |
+| **System administrator** | Receive staff alerts; look up what was sent to a family; send a failed notice again; clear a blocked email address |
+| **Content curator** | Receive the staff alerts about content |
+| **Email provider** (system actor) | Reports what happened to an email |
+| **Scheduler** (system actor) | Plans due notices, sends due deliveries, starts the weekly digest, cleans up |
+
+## 1. Scope
+
+| In scope | Out of scope (other contexts) |
+|---|---|
+| Which event leads to which alert, for whom, on which channel; mutes; push registrations (which app installation reaches which User); sending push and email; retries, staleness and duplicates; the email instead of push rule (AC-O8); the weekly digest's timing and sending; blocked email addresses; the delivery log for support; email and push templates | **Whether something happened, and its facts:** Prep (sessions, results, digest figures), Billing (notices), Identity (sign-in emails and their links), Account (invitations, deletion). Message lookup, brand records and language rules (Platform Config). In-app reminders on the web: the page reads Prep directly (TECH-STACK › *In-app reminders*). Technical alarms such as a full dead-letter queue: the monitoring service. Marketing emails: none in year 1 |
+
+---
+
+## 2. Model at a glance
+
+Four ideas carry the design:
+
+1. **Producers say what happened; Notifications decides who hears about it.** Other contexts publish facts and know nothing about channels, devices or mutes. One table, the **alert catalogue** (section 4.3), holds the whole mapping. A new alert is a new row plus its texts.
+2. **A Notice is the thing to tell; a Delivery is one attempt to reach one address.** "Mia finished a session" is one Notice. An email to each parent and a push to each of their phones are its Deliveries. Each succeeds, fails or is dropped on its own.
+3. **Check again just before sending.** Minutes or days pass between planning and sending. The session may have been done, the alert muted, the parent removed, the link replaced. Every delivery is checked again at the last moment, and its content is **read then**, from the context that owns it. So Notifications stores no results, names, addresses or links.
+4. **The delivery table is the queue.** Notices and deliveries are rows with a due time. That makes a reminder for Thursday 16:00, a retry in 5 minutes and an urgent alert the same mechanism, and planning is one transaction.
+
+```
+ event from another context            scheduler (Sunday evening)
+            │                                    │
+            ▼                                    ▼
+        ┌─────────────── Notice ───────────────────┐      one per thing to tell
+        │ alert type · brand · account · subject   │
+        │ due at · stale after                     │
+        └───────────────────┬──────────────────────┘
+                            │ planned when due: recipients × channels − mutes
+             ┌──────────────┼───────────────┐
+             ▼              ▼               ▼
+         Delivery       Delivery        Delivery            one per address
+        parent 1       parent 1        parent 2
+        email          push, phone A   email (has no app: AC-O8)
+             │              │               │
+             └── check again + read content ┘
+                            │
+                   email or push provider ──► outcome, later feedback
+```
+
+---
+
+## 3. Layers and code shape
+
+The four rings from [ARCHITECTURE.md › Layer Map](ARCHITECTURE.md#layer-map--dependency-rule). Dependencies point inward only.
+
+```
+notifications/
+  domain/                 ← ring 1: no I/O, no framework
+    catalogue/            AlertType, the alert catalogue, audience, channel and staleness rules
+    notices/              Notice
+    deliveries/           Delivery, state machine, retry and duplicate rules
+    preferences/          NotificationPreferences (mutes)
+    push/                 PushRegistration
+    email-addresses/      BlockedAddress, feedback rules
+    contract/             types other contexts and apps compile against
+  application/            ← ring 2
+    use-cases/            one file per command (section 6)
+    content/              one loader per alert family: is it still worth sending, and what does it say
+    queries/              preferences, delivery history
+    ports/                EmailSender, PushSender, reads of other contexts, … (section 7)
+  adapters/               ← ring 3
+    inbound/              event handlers, jobs, email-feedback intake
+    outbound/             email and push providers, templates, repositories
+```
+
+---
+
+## 4. Domain layer
+
+### 4.1 Aggregates
+
+| Aggregate | Identity | Holds | Invariants |
+|---|---|---|---|
+| **Notice** | `NoticeId`; unique on **source key** (event ID + alert type, or digest week + account) | Alert type, brand (none for staff), account, subject IDs (child, session, assessment, …), due at, stale after, state | One source key gives one Notice, however often the event is delivered; planned at most once; holds IDs and plain values only, never a name, address, link or result |
+| **Delivery** | `DeliveryId`; unique on (notice, recipient, channel, address reference) | Recipient (User, invitation or sealed delivery), channel, push registration, lane, state, attempts, next attempt, why it was dropped | At most **one email per notice and recipient**; Sent, Dropped and Failed are final (only a system administrator can send a Failed one again); only one worker sends it at a time; never sent after its notice is stale |
+| **NotificationPreferences** | (User, brand) | Muted (alert type, channel) pairs | Only mutable types can be muted; no record means nothing is muted; belongs to the parent, not to the account |
+| **PushRegistration** | `PushRegistrationId`; unique on (installation, User, brand) | Provider address (token), the sign-in or linked device it came through, whether the phone allows notifications, last refreshed | Belongs to one User through one live sign-in or linked device; a phone used by a parent and two children holds three; a token moves with the installation when the provider replaces it |
+| **BlockedAddress** | Keyed hash of the email address | Reason (does not exist, complaint), since when | An address that does not exist gets nothing more until unblocked; after a complaint only essential emails are sent |
+
+### 4.2 Value objects
+
+| Value object | Meaning |
+|---|---|
+| `AlertType` | Stable key of a catalogue row, e.g. `sessionMissed` |
+| `AlertClass` | **Alert** (mutable) · **Digest** (mutable) · **Essential** (never muted: sign-in, billing, account) · **Staff** (never muted) |
+| `Channel` | Email · push |
+| `Lane` | **Urgent** (someone is waiting on the screen: sign-in emails, invitations) · **Standard** · **Push** · **Bulk** (digest) |
+| `Audience` | Who a type goes to: every parent of the account · the account owner · the child · a named User · staff with a permission · an address held by another context |
+| `DeliveryState` | Section 5 |
+| `DropReason` | Muted · stale · no longer true · recipient gone · no address · blocked address · no access · switched off |
+| `SendOutcome` | Accepted · try again (after) · refused for good · address gone · **unknown** |
+| `DigestWeek` | ISO week in the platform time zone (Africa/Johannesburg) |
+
+### 4.3 The alert catalogue
+
+The one place that knows which event leads to which message. **Mutable** types follow AC-O7. "Push + email" always means: push to each of the recipient's phones, plus one email. "Push" alone becomes one email for a parent without the app (N7).
+
+**Prep, to parents and children**
+
+| Alert type | Caused by | Audience | Channels | Stale after | Mutable |
+|---|---|---|---|---|---|
+| `testAdded` | `AssessmentAdded`, actor is a child | Parents | Push + email | 24 h | Yes |
+| `testChanged` | `AssessmentChanged`, actor is a child | Parents | Push + email | 24 h | Yes |
+| `sessionDue` | `SessionScheduled`; notice due at the session time | Parents | Push | **30 min** | Yes |
+| `sessionDueChild` | The same event | Child | Push only | **30 min** | — |
+| `sessionMissed` | `SessionMissed` | Parents | Push + email | 24 h | Yes |
+| `sessionCompleted` | `SessionCompleted` | Parents | Push + email | 24 h | Yes |
+| `portionCompleted` | `PortionCompleted` | Parents | Push + email | 24 h | Yes |
+| `strategySwitched` | `StrategySwitched`, by the child or by re-planning (AC-E18, E19) | Parents | Push + email | 24 h | Yes |
+| `strategySwitchSuggested` | *New:* a manual choice no longer fits (AC-E19) | Parents | Push + email | 24 h | Yes |
+| `notEnoughTime` | *New:* Core facts can't all be covered (AC-E7a) | Parents | Push + email | 24 h | Yes |
+| `weeklyDigest` | Scheduler, Sunday evening | Parents | Email, bulk lane | Monday 12:00 | Yes |
+
+**Identity, Account and Billing: essential**
+
+| Alert type | Caused by | Audience | Channels | Stale after |
+|---|---|---|---|---|
+| `verifyEmail`, `existingSignIn`, `googleSignIn`, `resetPassword`, `staffInvitation`, `staffInvitationExisting` | Identity's six email events, each with a `deliveryId` | The address Identity holds | Email, urgent lane | When Identity says so (`send: false`) |
+| `parentInvited` | *New:* `ParentInvited { invitationId }` (AC-A1c) | The invited address, held by Account | Email, urgent lane | When the invitation ends (7 days) |
+| `paymentOverdue`, `subscriptionSuspended`, `subscriptionReactivated`, `cancellationConfirmed`, `feeChanging`, `refundIssued` | `BillingNoticeDue { kind }` | **Account owner** (N8) | Email | 72 h |
+| `accountDeletionStarted` | `IdentityErasureCompleted { finalDeliveryId }` | The address Identity keeps for this | Email | 7 days |
+| `accountDeleted` | *New:* `AccountDeletionCompleted { finalDeliveryId }`, once every step is done (AC-A17) | The same address | Email | 7 days |
+
+**Staff: essential, email, brand-neutral**
+
+| Alert type | Caused by | Audience |
+|---|---|---|
+| `usageLimitReached` | `UsageLimitReached`, where the limit alerts staff (AC-E25) | System administrators |
+| `contentBudgetReached` | *New:* Content AI spend at 80% and 100% (R24) | System administrators |
+| `sourcePipelinePaused` | `SourcePipelinePaused` | Content curators |
+| `questionHeld` | `ProblemReportThresholdReached` | Content curators |
+
+Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "your textbook is now supported" (AC-C39, O-N5).
+
+### 4.4 Domain policies and rules
+
+| Policy / rule | Decides |
+|---|---|
+| **Audience** | Recipients are worked out **when the notice is planned**, not when the event arrives, so a parent added on Wednesday gets Thursday's reminder and a removed one doesn't |
+| **Mutes** (AC-O7) | Per User, brand, alert type and channel. A new parent starts with nothing muted. **A mute is final:** muting push for a type doesn't turn it into email, and muting email leaves push alone. A push-only type has **one** mute, which also covers the email a parent without the app gets instead |
+| **Email instead of push** (AC-O8) | A parent with no **usable** push registration (none, or the phone blocks notifications) gets email. If the type already sends email, they get that one email, not two. If every push fails because the addresses are gone, the email follows then. A child is never emailed; on the web the child sees in-app reminders |
+| **Still worth sending** | Asked just before every send. In order: not stale → type and lane not switched off → recipient still belongs (still a parent of the account, child still in it) → not muted since → address usable → the source context still stands by it (session still due, link still valid) |
+| **Access** | Prep alerts and the digest are sent only while the account has access. A suspended family isn't told to go and practise |
+| **Retry** | Email: back-off with jitter, up to 24 h or until stale. Push: at most 3 attempts within 10 min. A refusal for good is never retried |
+| **Unknown outcome** | A timeout or crash after the request left means nobody knows whether it was sent. **Most types send again:** a duplicate is harmless and a missing one isn't. **Billing notices wait** for the email provider's own report, because AC-A15 allows no second one (N6) |
+| **Staff alerts name IDs** | Never a child's name or a family's address: they link to the record in the back office |
+| `NotificationSettings` | Decided defaults in one place: lanes and their limits; retry delays; staleness per type; reminder spread 90 s; digest Sunday 18:00; feedback wait 2 min (billing 15 min); retention 90 days, billing 12 months; registrations unused for 90 days removed |
+
+### 4.5 Domain events
+
+Notifications is the end of the line: **nothing outside consumes its events in v1**, so it publishes none. A future need (e.g. showing a bounce in the parent app) is a query, not an event.
+
+---
+
+## 5. Lifecycles
+
+**Notice**
+```
+ Waiting ──(due)──► Planned
+    └──(stale, or its account is erased)──► Dropped
+```
+
+**Delivery**
+```
+                      ┌────────── try again ◄──────────┐
+                      ▼                                │
+                   Pending ──(claimed by a worker)──► Sending ──► Sent
+                      │                                │  │
+                      │                                │  ├──► Failed      refused for good, attempts used up
+                      └──► Dropped ◄──(check says no)──┘  │
+                           with a reason                  └──► Unconfirmed  outcome unknown
+                                                                 │
+                              provider reports it: Sent ◄────────┤
+                              no report in 2 min: Pending ◄──────┤ types that may repeat
+                              no report in 15 min: Failed + staff flag ◄─ billing notices
+```
+A claim is a lease. If a worker dies, the lease ends and the delivery counts as **Unconfirmed**, never as Pending.
+
+**Sent** means the provider accepted it. Later feedback is recorded beside it (delivered, bounced, complaint) and doesn't change the state.
+
+**Push registration**
+```
+ (none) ──(app opens, signed in)──► Active ──► removed: sign-out · unlinked · provider says the address is gone ·
+                                     ▲   │               sign-in no longer live · unused for 90 days · erasure
+                                     └───┘ refreshed at each app start
+```
+
+---
+
+## 6. Application layer: use cases
+
+Each loads aggregates, calls domain behaviour and saves. No provider is ever called inside a transaction.
+
+### 6.1 From an event to deliveries
+| Use case | Actor | Does |
+|---|---|---|
+| `RecordNotice(event)` | Event handler | Looks up the catalogue rows for this event and writes one Notice each, unless the source key exists. **Nothing else:** the outbox relay waits for its handlers, so no rendering, no reads of other contexts and no provider calls here |
+| `PlanDueNotices` | Scheduler, about every second | For notices that are due: recipients → channels → mutes → email instead of push → Deliveries, all in one transaction per notice. Session reminders get a random delay of up to 90 s to spread the burst |
+| `StartWeeklyDigest(week)` | Scheduler, Sunday 18:00 | One Notice per account with access, in pages; source key = week + account, so a restart continues where it stopped |
+
+### 6.2 Sending
+| Use case | Actor | Does |
+|---|---|---|
+| `SendDueDeliveries(lane)` | Scheduler, one loop per lane | Claims a few due deliveries → for each: still worth sending? → load the content → render → send → record the outcome. Claims and outcomes are short transactions of their own |
+| `ResolveUnconfirmed` | Scheduler, each minute | Applies the unknown-outcome rule |
+| `RecordEmailFeedback(entry)` | Job, from the feedback inbox | Matches the report by **our** delivery ID; confirms Unconfirmed deliveries; blocks an address after a permanent bounce or a complaint |
+
+### 6.3 Parents and devices
+| Use case | Actor | Does |
+|---|---|---|
+| `SetMute(alertType, channel, muted)` | Parent | Their own preferences in this brand; refuses a type that can't be muted |
+| `MuteFromEmail(token)` | Anyone holding the digest's unsubscribe link | Mutes only that type's email for that User and brand. The page acts on a button press or the mail program's own one-click request, never on opening the link |
+| `RegisterPush(installation, token, allowed)` | Parent or child, Android app | Creates or refreshes the registration for **the signed-in actor**; User and sign-in come from the actor, never from the request. A child in child mode on a parent's phone registers nothing: the parent's own registration already reaches that phone |
+| `UnregisterPush(installation)` | Parent or child, at sign-out | Removes that User's registration on that installation |
+
+### 6.4 Clean-up and erasure
+| Use case | Actor | Does |
+|---|---|---|
+| `RemovePushForDevice(DeviceRevoked \| LinkedDeviceDeleted)` | Event handler | Removes the registration that came through that linked device; a sibling's stays |
+| `EraseNotificationData(AccountErasureDue)` | Event handler, repeatable | Deletes the account's notices, deliveries, registrations and mutes **in that brand** (AC-A17). The two deletion emails are kept out of it: they start later and hold only the deletion ID and the delivery ID |
+| `EraseUserNotifications(UserErased)` | Event handler | Deletes everything still held for that User, in every brand |
+| `PurgeOldRecords` | Scheduler, daily | Applies the retention settings |
+
+### 6.5 Staff
+| Use case | Actor | Does |
+|---|---|---|
+| `SendAgain(delivery, reason)` | System administrator | A Failed essential delivery → Pending, after checking with the family that it never arrived |
+| `UnblockAddress(user, reason)` | System administrator | Lets email through again, after the parent confirms the address works |
+
+### 6.6 Queries
+| Query | Used by | Returns |
+|---|---|---|
+| `getPreferences()` | Parent's settings screen | Every mutable type with its state per channel; whether this parent has a phone that receives push; whether their email address is blocked |
+| `deliveryHistory(account)` | Back office, support | What was sent, to whom (User), when, on which channel, with the outcome or the reason it wasn't. Never the text or the address |
+| `failedEssentials()` | Back office | Essential deliveries that failed or were never confirmed, for staff to follow up |
+
+---
+
+## 7. Ports (owned by the application layer)
+
+| Port | Operations (in short) | Boundary |
+|---|---|---|
+| `EmailSender` | `send({ deliveryId, brand, to, subject, html, text, unsubscribe? }) → SendOutcome` | Partial |
+| `PushSender` | `send({ noticeId, brand, token, alertType, title, body, opens, expiresAt }) → SendOutcome` | Partial |
+| `MessageRenderer` | `email(type, content, { brand, language })`, `push(type, content, { brand, language })` | Partial: until Platform Config's `Messages` exists, this is where texts come from |
+| `EmailFeedbackTranslator` | `verify(raw) → Verified \| Rejected`; `translate(raw) → Feedback[]` | Anti-corruption |
+| `IdentityReads` | `takeDelivery`, `finishDelivery` (exist); `getEmailAddress`, `isPushHolderLive`, `getStaffWith(permission)` (new, section 9.2) | In-process |
+| `AccountReads` | Parents and owner of an account in a brand; is this child still in it; a child's first name; language; `takeInvitation` | In-process; Account isn't built |
+| `PrepReads` | `isSessionDue(session, scheduledAt)`; facts for each alert type; digest figures for an account and week | In-process; Prep isn't built |
+| `BillingReads` | `access(account, brand, product)` | In-process; Billing isn't built |
+| Repositories | Notices, deliveries, preferences, registrations, blocked addresses, feedback inbox | Full |
+| `AddressHasher`, `UnsubscribeTokens` | Keyed hash of an address; signed token naming User, brand and type | Partial |
+| `Clock`, `FeatureFlags`, `JobQueue` | As elsewhere; flags switch off a lane or an alert type | Shared |
+
+If a read port can't answer, the delivery goes back to Pending. It is never sent on a guess.
+
+## 8. Inbound adapters
+
+| Inbound adapter | Driven by | Calls |
+|---|---|---|
+| **Event handlers** | Outbox relay | `RecordNotice`, 6.4 |
+| **Sending and planning loops** | Worker | `PlanDueNotices`, `SendDueDeliveries` per lane |
+| **Jobs** | Job queue | `StartWeeklyDigest`, `ResolveUnconfirmed`, `RecordEmailFeedback`, `PurgeOldRecords` |
+| **Parent web server functions** | Parents | Preferences |
+| **Mobile API** | Android app | Preferences, `RegisterPush`, `UnregisterPush` |
+| **Email-feedback route** | Email provider | Verify → store in the inbox → acknowledge. Nothing else in the request |
+| **Unsubscribe route** | Email link, mail program | `MuteFromEmail` |
+| **Back-office server functions** | System administrators | `deliveryHistory`, `failedEssentials`, `SendAgain`, `UnblockAddress` |
+
+## 9. Outbound adapters and interfaces
+
+### 9.1 Adapters
+
+| Port | Current choice ([TECH-STACK.md](../TECH-STACK.md)) | What the adapter must do |
+|---|---|---|
+| `EmailSender` | Amazon SES, EU region, a verified domain per brand | Attach our `DeliveryId` as a message tag, so feedback can be matched without storing SES's own ID. Staff emails use a platform sender with no brand |
+| `EmailFeedbackTranslator` | SES events through SNS | Check the SNS signature and accept only our own topics. **Needs send and delivery events, not only bounces and complaints,** or an unknown outcome can't be settled |
+| `PushSender` | FCM HTTP v1, one Firebase project per brand | Use the notice ID as the notification's tag, so a repeat replaces the first on the phone. Set an expiry from the staleness rule. Hide the content on a locked screen |
+| `MessageRenderer` | React Email templates, Paraglide messages | HTML and plain text for every email |
+| Repositories | PostgreSQL schema `notifications` | Claims with row locks that skip locked rows |
+
+### 9.2 What Notifications needs from other contexts
+
+These are **requests to those contexts**, to settle when each is built.
+
+| Context | Needs | State |
+|---|---|---|
+| **Identity** | In `IdentityForNotifications`, next to `takeDelivery` and `finishDelivery`: `getEmailAddress(user)` (only a proven address), `isPushHolderLive(signIn \| linkedDevice)`, `getStaffWith(permission)` (active staff only) | Small addition to built code |
+| **Usage Limits** | Publish `UsageLimitReached` on the first breach. The design promises it; the code doesn't publish it yet | Gap in built code |
+| **Content** | An event at 80% and 100% of the monthly AI budget | Small addition |
+| **Account** | `AccountForNotifications` (reads in section 7); `ParentInvited { invitationId, brand, language }`, with the address collected at send time as for Identity; `AccountDeletionCompleted { deletionId, finalDeliveryId, brand, language }` | Account not designed yet |
+| **Prep** | `PrepForNotifications` (reads in section 7); events `StrategySwitchSuggested` and `NotEnoughTime`; `SessionScheduled { session, child, account, brand, scheduledAt }` again whenever the time changes | Prep not designed yet |
+| **Billing** | `BillingNoticeDue` as designed | Ready |
+
+### 9.3 The published interface
+
+One object per kind of caller, as Identity does:
+
+```
+NotificationsForParentScreens   getPreferences(actor), setMute(actor, …)
+NotificationsForDevices         registerPush(actor, …), unregisterPush(actor, …)
+NotificationsForEmailLinks      muteFromEmail(token), receiveFeedback(raw)
+NotificationsForBackOffice      deliveryHistory(actor, account), failedEssentials(actor),
+                                sendAgain(actor, …), unblockAddress(actor, …)
+NotificationsForWorker          the loops, jobs and event handlers
+```
+
+**No `notify()` for other contexts** (N2). They publish events.
+
+---
+
+## 10. End-to-end flows
+
+**A parent verifies their address** (the first flow to build)
+1. Identity stores the link encrypted and publishes `EmailVerificationRequested { deliveryId, … }`.
+2. `RecordNotice` → `PlanDueNotices` → one Delivery in the urgent lane, holding only Identity's `deliveryId`.
+3. Just before sending, `takeDelivery` returns the address and link, or `send: false` if a newer link replaced it → Dropped (no longer true).
+4. Rendered in memory, sent, `finishDelivery(sent)`. The link and address were never stored, logged or queued by Notifications.
+5. If the worker dies between 4's send and its record, the delivery is Unconfirmed. After the wait it is taken again: still there → sent again (harmless); gone → Dropped.
+
+**A session reminder**
+1. `SessionScheduled` for Thursday 16:00 → two waiting Notices, due then, for the parents and the child.
+2. The child practises at 14:00. At 16:00 `isSessionDue` says no → Dropped. Nobody is reminded of a finished session (AC-O3).
+3. If the session moves to 17:00, a second Notice exists for 17:00, and the 16:00 one is dropped because the scheduled time no longer matches.
+4. Otherwise: push to the child's linked phone and the parents' phones; one email to a parent without the app. Anything not sent by 16:30 is dropped.
+
+**A payment fails**
+1. Billing writes `BillingNoticeDue { paymentOverdue }` once per failure episode (invariant 5).
+2. One Notice, one email to the account owner. Redelivery of the event finds the source key and does nothing.
+3. If the email provider times out, the delivery waits up to 15 min for the provider's report. Reported → Sent. Not reported → Failed and listed for staff (`failedEssentials`), who can send it again knowingly.
+
+**An account is deleted**
+1. `AccountErasureDue` → everything held for that account and brand is deleted. Memberships ended first, so a late Prep event finds no recipients.
+2. `IdentityErasureCompleted { finalDeliveryId }` → "your account is being deleted" to the address Identity kept. `finishDelivery` is **not** called: the address is still needed.
+3. When every step is done, including Marketing's audience removal, Account publishes `AccountDeletionCompleted` → "your account has been deleted" → `finishDelivery`, and the last copy of the address goes.
+4. If the steps take longer than 7 days, Identity has already deleted the address. The last email can't be sent, and Account's staff flag covers it.
+
+---
+
+## 11. Decisions and open points
+
+### Needs the owner's decision
+
+Each has a default, so building can start.
+
+| # | Question | Recommendation (used in this design) |
+|---|---|---|
+| O-N1 | **How much about a child goes in a push?** It passes through Google and can show on a phone's screen. AC-O4 asks for score, weak topics and next step in "push + email" | First name and score in the push; weak topics and next step in the email and in the app when tapped. TECH-STACK's processor list and the privacy notice must then say that Google handles this text, not only device tokens |
+| O-N2 | **Who gets billing emails** when there are two parents? | Only the **account owner**: only they can pay, update the card or cancel (AC-A1c) |
+| O-N3 | **Quiet hours?** A session set for 19:30 and missed gives an alert at 21:30 | None in v1. Parents can mute; AC-O1 and O4 promise 5 minutes |
+| O-N4 | **A parent without the app gets an email at every session time** (AC-O2 with O8). That can be several a week per child | Follow the PRD; the type can be muted. Watch the mute rate during early access |
+| O-N5 | **The "notify me" list for unsupported textbooks** (AC-C39) has no owner | Account keeps the list, Content announces a supported textbook, Notifications sends. Not in v1 of this context |
+| O-N6 | **A child who edits a test five times** causes five alerts | Send each in v1. If it annoys, wait 2 minutes and merge unsent changes to the same test |
+
+### Decisions proposed here
+
+| # | Decision | Why | Rejected |
+|---|---|---|---|
+| N1 | One **alert catalogue** maps events to messages (S7) | A new alert touches one table and its texts | Producers naming recipients and channels |
+| N2 | **No `notify()` for other contexts**; ARCHITECTURE listed one | With events only, a producer can't bypass audience, mutes or duplicate checks | A public `notify(recipient, …)`, which hands the audience decision back to producers |
+| N3 | **Notice and Delivery are separate** | One phone failing must not repeat the email or the other phone | One record per message with a list of outcomes |
+| N4 | **Notifications' own tables are the queue**; the job queue only runs scheduled jobs. TECH-STACK says pg-boss jobs send | Planning is one transaction; reminders can wait days and be dropped; support sees the queue; the shared `JobQueue.enqueue` doesn't join the caller's transaction today. Content collects AI results in the same way | One queue job per message, kept in step with a delivery row |
+| N5 | **Content is read at send time**; notices hold IDs | Nothing to erase but IDs; texts are never out of date; one rule covers secrets and results | Copying names and results into the payload |
+| N6 | **Unknown outcome:** send again, except billing notices, which wait for feedback | No email provider promise makes "exactly once" possible; the choice is which mistake is worse for each type | Always retry (breaks AC-A15); never retry (loses alerts) |
+| N7 | **Email instead of push is decided per person**, also when the phone blocks notifications or all addresses are gone | AC-O8 exists so that nobody misses an alert | Only when no registration exists |
+| N8 | **Alerts go to every parent, billing only to the owner** | Both may manage children; only one can pay | — (O-N2) |
+| N9 | **Mutes belong to the person**, per brand | Two parents may want different things | Per account |
+| N10 | **Recipients are resolved when due**, and checked at sending | Memberships change between Monday's event and Thursday's reminder | Resolving when the event arrives |
+| N11 | **No Prep alerts without access** | Reminding a suspended child who can't get in is unkind and pointless | Leaving it to Prep's schedule |
+| N12 | **Email addresses are never stored**: read from Identity for each send, blocked ones kept as a keyed hash | One home for personal details; an address change works at once | A copy per recipient |
+| N13 | **Push registrations belong to Notifications**, tied to a sign-in or linked device | Tokens are a sending detail; unlinking a device must also silence it | Tokens on Identity's linked devices |
+| N14 | **One registration per User and installation** | Siblings share phones; unlinking one must not silence the other | One per phone |
+| N15 | **Four lanes with their own limits** | A slow digest must not delay a verification email or a reminder | One queue with priorities |
+| N16 | **Digest per account, one email per parent, covering all children** | One Sunday email, not three | One per child |
+| N17 | **Unsubscribe link in the digest only**; other alerts link to the settings screen | It is the only bulk email; a forwarded alert shouldn't let others mute it | A link in every email |
+| N18 | **Two deletion emails from one kept address** (section 10) | AC-A17 asks for both, and Marketing needs the address in between | Finishing after the first, which would also break the audience removal |
+| N19 | **Email templates in their own package**, with their own gallery | Emails can't use CSS variables or Mantine; the core stays free of React | Templates inside `packages/core` |
+| N20 | **Staff alerts for business events only**; technical alarms stay with monitoring | An alarm about failing email can't depend on email | Everything through Notifications |
+
+### No-race rules (for ARCHITECTURE › Paths that must not race)
+
+| Rule | Race | Enforcement |
+|---|---|---|
+| One Notice per event and alert type | The event is delivered twice | Unique source key |
+| One email per notice and recipient | Two phones fail at once, each asking for the replacement email | Unique (notice, recipient, channel, address reference) |
+| A delivery is sent by one worker at a time | Two workers pick the same row | Conditional claim with a lease; the outcome is accepted only from the lease holder |
+| A finished delivery never changes | Late feedback after a retry | Conditional update from Unconfirmed only |
+
+---
+
+## 12. Build order
+
+Each step works on its own.
+
+| Step | Delivers | Needs |
+|---|---|---|
+| **1. Sign-in emails** | Notices, deliveries, urgent lane, email sending and feedback, templates for Identity's six emails | Identity only. **Unblocks every parent sign-up** ([IDENTITY-BUILD.md › Left to do](IDENTITY-BUILD.md#left-to-do)) |
+| **2. Billing, invitations, deletion** | Essential notices, unknown-outcome rule for billing | Account, Billing |
+| **3. Push and Prep alerts** | Registrations, push lane, mutes, email instead of push, reminders. With Prep this completes the tracer bullet | Prep, Account, the Android app |
+| **4. Staff alerts** | Usage limits, Content | Small additions to both |
+| **5. Weekly digest** | Bulk lane, unsubscribe | Prep; due at launch (February 2027) |
