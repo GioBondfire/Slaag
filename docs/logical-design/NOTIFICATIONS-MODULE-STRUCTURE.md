@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N31), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N32), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -226,7 +226,7 @@ notification-templates/
 
 - **Colours and sizes** come from `packages/brands/dist/slaag.email.ts`, generated from `slaag.json`, because mail programs don't support CSS variables. The lint rules against raw hex and `px` cover this package too.
 - **Texts** come only from `packages/i18n/messages`. Same rules as the apps: both languages, no hard-coded text, no pronoun for Snippie. `tools/i18n-check` is extended to it.
-- **Links** carry any token after `#`, and pages act only on a button press (as Identity's do).
+- **Links** carry any token after `#`, and pages act only on a button press (as Identity's do). The one exception is the one-click unsubscribe address in the digest's headers, which no person opens (N32).
 
 ## `packages/db/src/schema/notifications/`
 
@@ -262,7 +262,8 @@ There is no column for an email address, a name, a link or a message text.
 ```
 web/src/
 ├── routes/api/email-feedback.ts             ← SNS → forEmailLinks.receiveFeedback ①
-├── routes/api/email/unsubscribe.ts          ← the mail program's one-click POST
+├── routes/api/email/unsubscribe.ts          ← the mail program's one-click POST; token in the address, removed from logs;
+│                                              GET changes nothing (N32)
 ├── routes/…/kennisgewings.tsx               ← settings screen and unsubscribe page (@slaag/ui only)
 ├── routes/api/mobile/v1/notifications/      ← preferences, register, unregister (bearer only)
 └── server/notifications/*.functions.ts
@@ -336,6 +337,7 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | A sending loop stops while pg-boss is healthy | The alarm goes off (N30) |
 | A prep session moves from 16:00 to 17:00 and back | One reminder at 16:00 (N31) |
 | Each row of NOTIFICATIONS-CONTEXT.md 9.2a, against Prep's fake now and the real Prep later | As the table |
+| Unsubscribe: a scanner opens either link; the one-click POST twice; a forwarded link; the logs searched for the token | Nothing changes; muted once; only that User's digest email in that brand; not found (N32) |
 | Account deleted, then a late Prep event or a replayed invitation; the erasure racing the planner; the erasure repeated | Nothing is created or sent, except the two deletion emails (N27) |
 | A parent of two accounts in one brand, also in a second brand; one account is deleted | Their mutes, phones and the other account's deliveries stay, in both brands (N27) |
 | Contract suite per port, fake and real (provider sandbox) | TESTING.md › Adapter contract tests |

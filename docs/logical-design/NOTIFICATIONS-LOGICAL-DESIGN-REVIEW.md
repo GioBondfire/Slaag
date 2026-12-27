@@ -131,6 +131,7 @@ Specify an opaque session reference, brand routing and a fresh parent authorisat
 
 **Settled.** Finding 10, 2026-12-27 (N30): accepted; the clock starts when the server learns of the event.
 Finding 11, 2026-12-27 (N31): accepted, as requirements for Prep's design.
+Finding 12, 2026-12-27 (N32): accepted; a forwarded digest can unsubscribe the parent, which is harmless and undoable.
 
 ## Decisions and release evidence
 

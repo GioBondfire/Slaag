@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N31 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N32 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -238,7 +238,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | Use case | Actor | Does |
 |---|---|---|
 | `SetMute(alertType, channel, muted)` | Parent | Their own preferences in this brand; refuses a type that can't be muted |
-| `MuteFromEmail(token)` | Anyone holding the digest's unsubscribe link | Mutes only that type's email for that User and brand. The page acts on a button press or the mail program's own one-click request, never on opening the link |
+| `MuteFromEmail(token)` | Anyone holding the digest's unsubscribe link | Mutes only that type's email for that User and brand. Two links (N32): the one **in the email** opens a page, keeps its token after `#` and acts on a button press; the one **in the email's headers** is for the mail program's one-click POST and carries its token in the address, where the server can read it. Opening either (GET) changes nothing; repeating is harmless |
 | `RegisterPush(installation, token, allowed)` | Parent or child, Android app | Creates or refreshes the registration for **the signed-in actor**; User and sign-in come from the actor, never from the request. A child in child mode on a parent's phone registers nothing: the parent's own registration already reaches that phone |
 | `UnregisterPush(installation)` | Parent or child, at sign-out | Removes that User's registration on that installation |
 
@@ -453,6 +453,7 @@ All accepted by the owner, 2026-12-27.
 | N29 | **An alert grants nothing: every tap checks access again** (section 9.1a) ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 9; owner, 2026-12-27) | A push stays on a phone after a parent leaves the account, signs out or hands the phone to a child | Trusting the link; recalling old pushes, which can't be guaranteed |
 | N30 | **Five-minute alerts go before reminders in the push lane, and the five minutes are measured** per channel, from the server learning of the event ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 10; owner, 2026-12-27) | About 9,000 reminders can fall due in the same minutes; a 24 h staleness limit says nothing about five minutes | A lane of its own for these alerts: more to run, for the same effect |
 | N31 | **Each move of a prep session gets a new revision, and only the latest can remind.** Prep decides due and missed (section 9.2a); a missed alert for an offline prep session is corrected after the sync ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 11; owner, 2026-12-27) | Comparing times would send two reminders when a prep session moves away and back | Comparing the scheduled time; waiting longer before every missed alert |
+| N32 | **Separate links for people and for mail programs** to unsubscribe. Both tokens can only stop one User's digest email in one brand. The header link's token is removed from every log. **Accepted:** whoever gets a forwarded digest could unsubscribe the parent, who can undo it in settings ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 12; owner, 2026-12-27) | A mail program's request leaves out everything after `#`, so one link can't serve both | One link for both; acting on opening, which link scanners would trigger |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
