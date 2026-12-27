@@ -54,8 +54,8 @@ Source-code dependencies point inward only. Nothing in an inner ring names anyth
 | Ring (inner → outer) | Contains | May depend on |
 |---|---|---|
 | 1. Domain | Entities and pure policies per module (e.g. `Assessment`, `PrepPlan` with its `PrepStrategy` plug-ins, `Importance`, `Mastery`, `Marking`) | Nothing outside the domain |
-| 2. Application | One use case per operation (e.g. `AddAssessment`, `RecalculateRunway`); request/response models; **ports** owned by the use case (repositories, gateways, `Clock`, `Notifier`, event publisher) | Domain |
-| 3. Adapters | **Inbound adapters** (the outside calling in): web, mobile-API-per-version and back-office endpoints with their presenters; job, event and scheduled-trigger handlers. **Outbound adapters** (use cases calling out): repository implementations; provider gateways and translators; `MediaStore`, `Notifier` and publisher implementations | Application, Domain |
+| 2. Application | One use case per operation (e.g. `AddAssessment`, `RecalculateRunway`); request/response models; **ports** owned by the use case (repositories, gateways, `Clock`, event publisher) | Domain |
+| 3. Adapters | **Inbound adapters** (the outside calling in): web, mobile-API-per-version and back-office endpoints with their presenters; job, event and scheduled-trigger handlers. **Outbound adapters** (use cases calling out): repository implementations; provider gateways and translators; `MediaStore`, email, push and publisher implementations | Application, Domain |
 | 4. Drivers | Frameworks, the data store, provider SDKs, the job runner; the **composition root** that wires every concrete implementation | Everything |
 
 **Data crossing boundaries.** Plain request/response models only. The data store's records, provider payloads and channel request objects never cross inward. Use cases return **message keys**, never text; presenters localise them to the account's language and brand.
@@ -75,7 +75,7 @@ Source-code dependencies point inward only. Nothing in an inner ring names anyth
 | Ad platform (Meta) | Full + anti-corruption translators: `AdInsightsSource` (inbound import), `ConversionSink` (outbound events), `AudienceSink` (outbound customer lists) | API versions change often; Meta's terms (ad set, fbclid, event names) must never pass into Marketing's model; a second ad platform must be an adapter, not a redesign |
 | AI content provider | Full: `ContentAI` port | Models and providers change fast; expensive work |
 | LLM grader | Full: `AnswerEvaluator` port with two steps | Cost cap and "close" fallback; the core engine depends on it |
-| Email + push | Partial: one `Notifier` port, a strategy per channel | Simple; a new channel must not touch business rules |
+| Email + push | Partial: one port per channel (`EmailSender`, `PushSender`), inside Notifications only | Simple; a new channel must not touch business rules |
 | Sign-in / identity provider | Partial: the identity module exposes only `UserId` | The provider's sign-in flow stays at the edge |
 | Object storage | Partial: `MediaStore` port | Used only by Content |
 | Clock, scheduled triggers | Partial: `Clock` port + trigger adapter | All date logic testable |
@@ -113,7 +113,7 @@ PRD AC-P1–P4, P9–P10, C11, E13–E14, O1.
 | **Marketing** | **Marketing campaigns** per school term with phases and budgets, **partners** and landing links (codes, QR codes), **touchpoints** and attribution, ad-platform integration (spend import, conversion and lifecycle events, audiences), marketing and sales-ops reporting. Internal packages: **Campaigns**, **Acquisition**, **Ad platforms**, **Reporting** | Supporting (ad platforms are generic, behind translation layers) |
 | **Identity & Access** | **Users** (sign-in identity shared across brands; a child is a User whose only sign-in method in year 1 is a linked device), identity linking, staff permissions (**content curator**, **moderator**, **system administrator**), device-link codes, linked devices. Inventory (draft): [IDENTITY-CONTEXT.md](IDENTITY-CONTEXT.md) | Generic; device linking is supporting |
 | **Rewards** | Credit ledger, levels, badges, cosmetics, streaks, parent reward goals | Supporting |
-| **Notifications** | Alert preferences (mutes per type and channel), push and email delivery, weekly digest | Generic |
+| **Notifications** | Alert preferences (mutes per type and channel), push and email delivery, weekly digest. Inventory: [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) | Generic |
 | **Platform Config** | Brands, allowed and default languages, language resolution, message catalogues | Supporting |
 
 Parent dashboard, readiness views, partner and marketing reports and content coverage are **read models** built from these contexts, not contexts of their own (Phase 4).
@@ -590,7 +590,7 @@ Each context exposes one small published interface that hides a lot behind it; p
 | Marketing | record touchpoint, attribute sign-up, campaign/partner/landing-link management (back office), reporting queries; handlers for Billing and Account events; scheduled spend import and audience sync | Ad-platform APIs and terms, hashing, delivery retries, attribution rules |
 | Identity & Access | sign-in flows, issue/redeem link code, refresh device access token, revoke device, authenticate request | Provider sign-in, credentials, token issuing and verification, rate limits |
 | Account | register, add member (Parent or Child), enrol subject, set consent, directory queries | Consent, memberships, roles, schools |
-| Notifications | `notify(recipient, alertType, payload)` + event handlers, set mutes | Channels, devices, templates, digest |
+| Notifications | Event handlers only: other contexts publish events and never call it (NOTIFICATIONS-CONTEXT.md N2). For the apps: mutes, push registrations, delivery history | Channels, devices, templates, digest |
 | Rewards | event handlers, set goal, balance/goal queries | Credit table, levels, streaks |
 | Platform Config | resolve brand, resolve language, `Messages.render(messageKey, params, {brand, language})` | Brand records, fallback rules, message catalogues |
 | Usage Limits *(generic module, any context)* | `consume(subject, limitKey, amount) → Allowed \| LimitReached{firstBreach}`, `status(subject)`, staff: `clearFlag`, `setOverride` | Limit definitions, counters per window, flags, `UsageLimitReached` event |
@@ -604,7 +604,7 @@ Each context exposes one small published interface that hides a lot behind it; p
 | S4 | Fact-link semantics re-implemented in several places | Prep | Hidden inside one **`Mastery`** module (`record`, `estimate`, `readiness`); Content only stores typed links |
 | S5 | One port per need between contexts → thin pass-throughs | All contexts | **One published interface per context** (table above); `LearnerTuning` internal to Prep |
 | S6 | Brand/language lookup and fallback repeated in every channel | All channels | One **`Messages`** module (Platform Config) used by every presenter and template |
-| S7 | Alert routing spread across producers | Notifications | One **`notify()`**; the event-to-alert mapping lives only in Notifications |
+| S7 | Alert routing spread across producers | Notifications | One **alert catalogue**; the event-to-alert mapping lives only in Notifications |
 | S8 | Provider statuses interpreted in both the webhook translator and the aggregates | Billing | The translator and the **collection check** emit only **provider-neutral facts** (`MandateActivated`, `PaymentSucceeded`, `PaymentFailed`, `MandatePaused`, `MandateEndedByProvider`, `MandateEndConfirmed`, `AmountConfirmed`); every lifecycle decision lives only in `BillingAccount` and `Subscription` |
 | S9 | "May this request proceed?" spanning three contexts, checked differently per endpoint | Edge | One **request-context resolver**: brand, language, actor and access worked out once per request, before any use case |
 | S10 | Draft → review → approve → publish → hide built separately for each content item type | Content | One general **`Review & Versioning`** module for any content item; Gate 1 and Gate 2 are policies on it |
@@ -654,7 +654,7 @@ Adopted 2026-11-16 (Phase 5); apply in every code review.
 | `AnswerEvaluator` (LLM step of `Marking`) | Prep | 1 (riskiest; used by the grader spike) |
 | `ContentAI` (reading, extraction, generation) | Content | 1 |
 | `PaymentGateway` + provider-event translator | Billing | 1 |
-| `PushSender`, `EmailSender` (behind `notify`) | Notifications | 2 (tracer bullet) |
+| `PushSender`, `EmailSender` | Notifications | 2 (tracer bullet) |
 | `Clock`, `EventPublisher` (outbox), `FeatureFlags` | All | 2 (tracer bullet) |
 | `IdentityProvider` (social sign-in) | Identity & Access | 2 |
 | `MediaStore` | Content | 3 |
@@ -875,3 +875,4 @@ Deliberately deferred work (Phase 8, 2026-11-16). Each keeps its seam from day 1
 | 2026-12-21 | **Link-code attempt limit** ([IDENTITY-CONTEXT.md](IDENTITY-CONTEXT.md) I66, review finding 19): slots reserved atomically before lookup (hard ceiling of ten), blocks keep their own end time, Cloudflare client IP trusted only from Cloudflare, every unusable code counts, counters unavailable means refuse; Better Auth rate limits stored in the database. Usage Limits module needs reserve-and-refund. |
 | 2026-12-21 | **Identity review completed** ([IDENTITY-LOGICAL-DESIGN-REVIEW.md](IDENTITY-LOGICAL-DESIGN-REVIEW.md)): all 20 findings settled with the owner as I48–I67. Early build checks: Better Auth exposes Google's `auth_time` (I49), its hooks' transaction boundary (I62) and database-backed rate limits (I66). |
 | 2026-12-26 | **Schema ownership separated from grants** (Identity module-structure review finding 13): the migration role owns all schemas and tables; context roles only receive grants; pg-boss and the outbox relay will need their own role when roles are switched on (Content's `0001_context_roles.sql` checked: correct grants, those two gaps noted). |
+| 2026-12-26 | **Notifications design** ([NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) N1–N20, [NOTIFICATIONS-MODULE-STRUCTURE.md](NOTIFICATIONS-MODULE-STRUCTURE.md)). Accepted by the owner 2026-12-27. It changes two earlier decisions, here and in TECH-STACK: other contexts only publish events and there is **no published `notify()`** (N2; Published interfaces, S7), and **Notifications' own tables are the sending queue**, with pg-boss only for scheduled jobs (N4). Decided by the owner 2026-12-27: a push carries only the child's first name and score (O-N1); billing emails only to the account owner (O-N2); no quiet hours in v1 (O-N3); no email at the prep session time (O-N4). Open for the owner: O-N5, O-N6. |
