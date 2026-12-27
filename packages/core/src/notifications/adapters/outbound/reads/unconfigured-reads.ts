@@ -13,6 +13,6 @@ const account = fail("Account");
 const prep = fail("Prep");
 const billing = fail("Billing");
 
-export const unconfiguredAccountReads: AccountReads = { parentsOf: account, ownerOf: account, isChildOf: account, firstNameOf: account, languageOf: account, takeInvitation: account, memberships: account };
+export const unconfiguredAccountReads: AccountReads = { parentsOf: account, isParentInBrand: account, ownerOf: account, isChildOf: account, firstNameOf: account, languageOf: account, takeInvitation: account, memberships: account };
 export const unconfiguredPrepReads: PrepReads = { isSessionDue: prep, sessionFacts: prep, testFacts: prep, portionFacts: prep, strategyFacts: prep, digestFigures: prep };
 export const unconfiguredBillingReads: BillingReads = { hasAccess: billing, isNoticeStillTrue: billing };

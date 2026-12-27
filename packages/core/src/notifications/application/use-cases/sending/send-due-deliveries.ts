@@ -111,14 +111,25 @@ async function attempt(deps: Deps, claim: Claim): Promise<void> {
     const now = deps.clock.now();
     if (!d?.isHeldBy(claim.token, now)) return "lost";
     if (await settleKnownAcceptance(ctx, d, now)) return "settled";
+    // The reads and the rendering took time too.
+    if (notice.isStale(now)) {
+      d.drop("stale", now);
+      await saveDelivery(ctx, d);
+      return "stale";
+    }
     d.markDispatching(claim.token, now);
     await saveDelivery(ctx, d);
     return d.attempts;
   });
   if (marked === "lost") return;
   if (marked === "settled") return finishAddress(deps, delivery.id);
+  if (marked === "stale") {
+    deps.metrics.notSent({ alertType: notice.alertType, channel: delivery.channel, lane: delivery.lane, reason: "stale" });
+    return finishAddress(deps, delivery.id);
+  }
 
-  if (deps.steadyClock.now() - before > NotificationSettings.lease - NotificationSettings.minimumTimeToSend) {
+  // Too little of the lease left, or stale by now: back in the queue, where the next check drops a stale one.
+  if (deps.steadyClock.now() - before > NotificationSettings.lease - NotificationSettings.minimumTimeToSend || notice.isStale(deps.clock.now())) {
     return whileHeld(deps, claim, (d, now) => d.undoDispatch(now));
   }
   const outcome = await send(marked).catch((err): SendOutcome => {
@@ -164,13 +175,40 @@ async function whileHeld(deps: Deps, { deliveryId, token }: Claim, change: (d: D
   });
 }
 
-/** Billing emails follow the ownership, unless the old owner may already have one: then staff decide (N33). */
+/**
+ * Billing emails follow the ownership, unless the old owner may already have one, or nobody can get it:
+ * then it fails, which staff see and Billing hears of (N24, N33).
+ */
 async function followOwner(deps: Deps, claim: Claim, notice: Notice, newOwner: string | null): Promise<void> {
-  await whileHeld(deps, claim, async (d, now, ctx) => {
-    if (d.maybeSent) return d.fail("ownerChanged", now);
-    d.drop("recipientGone", now, { replaced: newOwner !== null });
-    if (newOwner !== null) await ctx.repos.notifications.deliveries.add(newDelivery(deps, notice, { recipient: { kind: "user", ref: newOwner }, channel: "email", pushRegistrationId: null }, now));
+  const { accountId, brandId } = notice;
+  await deps.uow.run(async (ctx) => {
+    const { deletedAccounts, deliveries } = ctx.repos.notifications;
+    // This touches two deliveries of the account, so not while an erasure works through them.
+    if (accountId !== null && brandId !== null) await deletedAccounts.lock(accountId, brandId);
+    const d = await deliveries.lock(claim.deliveryId);
+    const now = deps.clock.now();
+    if (!d?.isHeldBy(claim.token, now)) return;
+    if (d.maybeSent) d.fail("ownerChanged", now);
+    else if (newOwner === null) d.fail("noOwner", now);
+    else if (await handOver(deps, ctx, notice, newOwner, now)) d.drop("recipientGone", now, { replaced: true });
+    else d.fail("ownerChanged", now);
+    await saveDelivery(ctx, d);
   });
+}
+
+/** Whether the owner now has a delivery of their own: a new one, or the one they had before the account changed hands. */
+async function handOver(deps: Deps, ctx: Ctx, notice: Notice, owner: string, now: Date): Promise<boolean> {
+  const { deliveries } = ctx.repos.notifications;
+  const theirs = (await deliveries.ofNotice(notice.id)).find((x) => x.recipient.ref === owner && x.channel === "email");
+  if (!theirs) return deliveries.add(newDelivery(deps, notice, { recipient: { kind: "user", ref: owner }, channel: "email", pushRegistrationId: null }, now));
+  const earlier = await deliveries.lock(theirs.id);
+  if (!earlier) return false;
+  // They got it after all while they were the owner.
+  if (await settleKnownAcceptance(ctx, earlier, now)) return true;
+  if (earlier.stateName !== "dropped" || earlier.dropReason !== "recipientGone" || earlier.maybeSent) return false;
+  earlier.reopen(now);
+  await saveDelivery(ctx, earlier);
+  return true;
 }
 
 /** Everything that can be done before the message may be sent. The result holds secrets, in memory only. */

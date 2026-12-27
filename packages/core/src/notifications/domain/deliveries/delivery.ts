@@ -183,6 +183,14 @@ export class Delivery extends AggregateRoot<DeliveryState> {
     this.state.dropReason = reason;
     if (!options.replaced) this.reportProof(now, now);
   }
+  /** Its recipient holds the role again, after a successor took its place: it waits as if new (N33). */
+  reopen(now: Date): void {
+    invariant(this.state.state === "dropped" && this.state.dropReason === "recipientGone" && !this.state.acceptedAt && !this.state.maybeSent, "error.notification.final");
+    this.state.dropReason = null;
+    this.state.readFailures = 0;
+    this.state.retryWindowStart = now;
+    this.toPending(now);
+  }
   /** A read of another context failed. */
   readFailed(now: Date, random: number): void {
     this.state.readFailures++;

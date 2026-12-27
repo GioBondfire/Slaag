@@ -106,16 +106,96 @@ describe.skipIf(!process.env.DATABASE_URL)("Notifications on PostgreSQL", () => 
   it("siblings registering one phone at once both keep it, with the last token; a used-up token goes for both", async () => {
     const t = await world();
     const sibling = "user_sibling" as UserId;
-    const register = (deviceId: string, who: UserId, token: string) => t.app.forDevices.registerPush({ actor: childOn(deviceId, who), installationId: "shared-phone", token, allowed: true });
+    const register = (deviceId: string, who: UserId, token: string, previousToken?: string, brandId = BRAND) =>
+      t.app.forDevices.registerPush({ actor: { ...childOn(deviceId, who), brandId }, installationId: "shared-phone", token, allowed: true, ...(previousToken ? { previousToken } : {}) });
     await Promise.all([register("ld_1", CHILD, "one"), register("ld_2", sibling, "one"), register("ld_1", CHILD, "one"), register("ld_2", sibling, "one")]);
-    await register("ld_1", CHILD, "two");
-    const rows = () => pool.query("select user_id, token from notifications.push_registrations order by user_id").then((r) => r.rows);
+    await register("ld_3", CHILD, "other-brand", undefined, "ander");
+    await register("ld_4", "user_stranger" as UserId, "theirs", "a guess");
+    await register("ld_1", CHILD, "two", "one");
+    expect((await pool.query("select token from notifications.push_registrations where brand_id = 'ander' or user_id = 'user_stranger' order by token")).rows).toEqual([{ token: "other-brand" }, { token: "theirs" }]);
+    const rows = () => pool.query("select user_id, token from notifications.push_registrations where brand_id = $1 and user_id <> 'user_stranger' order by user_id", [BRAND]).then((r) => r.rows);
     expect(await rows()).toEqual([
       { user_id: CHILD, token: "two" },
       { user_id: sibling, token: "two" },
     ]);
     await t.app.forWorker.removePushForDevice({ actor: system, linkedDeviceId: "ld_2" });
     expect(await rows()).toHaveLength(1);
+  });
+
+  it.each([
+    ["the bounce", "doesNotExist", "complaint"],
+    ["the complaint", "complaint", "doesNotExist"],
+  ] as const)("reports about one address applied at the same moment, %s committing first: it stays blocked, for the full time", async (_, first, second) => {
+    const t = await world();
+    const early = new Date("2027-01-01T08:00:00Z");
+    const late = new Date("2027-01-05T08:00:00Z");
+    for (const [a, b] of [[early, late], [late, early]] as const) {
+      await pool.query("truncate notifications.blocked_addresses");
+      let commit = () => {};
+      const mayCommit = new Promise<void>((resolve) => (commit = resolve));
+      let written = () => {};
+      const hasWritten = new Promise<void>((resolve) => (written = resolve));
+      const one = t.adapters.uow.run(async ({ repos }) => {
+        await repos.notifications.blockedAddresses.block("hash", first, a);
+        written();
+        await mayCommit;
+      });
+      await hasWritten;
+      // Reads the table before the first commits, then waits for its row.
+      const two = t.adapters.uow.run(({ repos }) => repos.notifications.blockedAddresses.block("hash", second, b));
+      await vi.waitFor(async () => expect((await pool.query("select 1 from pg_locks where not granted")).rows).not.toEqual([]));
+      commit();
+      await Promise.all([one, two]);
+      expect((await pool.query("select reason, since, last_reported_at from notifications.blocked_addresses")).rows).toEqual([{ reason: "doesNotExist", since: early, last_reported_at: late }]);
+    }
+  });
+
+  it("two reports about one address through two workers at once, however they interleave", async () => {
+    const t = await world();
+    for (let round = 0; round < 20; round++) {
+      const at = t.clock.now();
+      const entry = { attempt: 1, reason: null, occurredAt: at, addressHash: `hash_${round}` };
+      await t.adapters.uow.run(async ({ repos }) => {
+        await repos.notifications.feedback.add({ ...entry, reportId: `b_${round}`, deliveryId: `x_${round}`, kind: "permanentBounce" });
+        await repos.notifications.feedback.add({ ...entry, reportId: `c_${round}`, deliveryId: `y_${round}`, kind: "complaint" });
+      });
+      await Promise.all([1, 2].map(() => t.app.forWorker.recordEmailFeedback({ actor: system })));
+    }
+    expect((await pool.query("select reason, count(*)::int as n from notifications.blocked_addresses group by reason")).rows).toEqual([{ reason: "doesNotExist", n: 20 }]);
+  });
+
+  it("an owner who got the account back gets the billing email, once", async () => {
+    const t = await world();
+    await t.billing("fee_1", "feeChanging");
+    await t.plan();
+    for (const owner of [PARTNER, OWNER]) {
+      t.account.families[0]!.owner = owner;
+      await t.send("standard");
+    }
+    await t.send("standard");
+    expect(t.emailSender.calls.map((c) => c.recipient)).toEqual(["owner@example.test"]);
+    expect((await states()).sort()).toEqual(["dropped:recipientGone", "sent"]);
+    expect((await pool.query("select payload->>'outcome' as outcome from system.outbox")).rows).toEqual([{ outcome: "accepted" }]);
+    expect(t.problems).toEqual([]);
+  });
+
+  it("an old digest link racing the removal of its User leaves no mute", async () => {
+    const t = await world();
+    const token = t.adapters.unsubscribeTokens.sign({ userId: OWNER, brandId: BRAND, alertType: "weeklyDigest" });
+    const leave = () => t.app.forWorker.eraseNotificationData({ actor: system, accountId: ACCOUNT, brandId: BRAND, membersLeavingBrand: [OWNER, PARTNER] });
+    const erase = () => t.app.forWorker.eraseUserNotifications({ actor: system, userId: OWNER });
+    for (let round = 0; round < 20; round++) {
+      const remove = round % 2 ? leave : erase;
+      // Account committed the removal's cause before its event; an answer from before that may still be under way.
+      let removing: Promise<void> | undefined;
+      t.account.onRead = () => void (removing = remove());
+      expect(await t.app.forEmailLinks.muteFromEmail(token)).toBe("muted");
+      await removing;
+      expect(await count("muted_alerts")).toBe(0);
+    }
+    t.account.onRead = () => {};
+    await t.app.forEmailLinks.muteFromEmail(token);
+    expect(await count("muted_alerts")).toBe(1);
   });
 
   it("reports, blocking, history, the staff list, resending and purging, as on the fakes", async () => {

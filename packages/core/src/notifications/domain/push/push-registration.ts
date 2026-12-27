@@ -3,7 +3,7 @@ export interface PushRegistration {
   id: string;
   userId: string;
   brandId: string;
-  /** The app's own ID for this installation; siblings and a parent on one phone share it. */
+  /** The app's own ID for this installation; siblings and a parent on one phone share it. Not a secret, and not proof. */
   installationId: string;
   /** The push provider's address of the installation. */
   token: string;

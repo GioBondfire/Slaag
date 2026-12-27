@@ -45,6 +45,8 @@ export const NotificationSettings = {
     deletedAccountMarkers: 90 * DAY,
     unusedRegistrations: 90 * DAY,
     blockedAddresses: 365 * DAY,
+    /** Longer than any request can take. */
+    departures: DAY,
   },
   /** Staff alerts have no brand to take a language from. */
   staffLanguage: "af",

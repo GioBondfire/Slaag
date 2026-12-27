@@ -1438,6 +1438,12 @@
                     "maxLength": 4096,
                     "description": "The FCM registration token"
                   },
+                  "previousToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "After a token change: the token this installation last registered successfully. The others signed in on this phone get the new token only if it is right"
+                  },
                   "allowed": {
                     "type": "boolean",
                     "description": "Whether the phone lets the app show notifications"

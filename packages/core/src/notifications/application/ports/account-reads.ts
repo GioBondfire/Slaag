@@ -5,6 +5,8 @@ export type TakenInvitation = { send: true; recipient: string; link: string; bra
 export interface AccountReads {
   /** User IDs of the account's parents in this brand. */
   parentsOf(accountId: string, brandId: string): Promise<string[]>;
+  /** Whether this User is a parent in any account of this brand. */
+  isParentInBrand(userId: string, brandId: string): Promise<boolean>;
   ownerOf(accountId: string, brandId: string): Promise<string | null>;
   isChildOf(childId: string, accountId: string, brandId: string): Promise<boolean>;
   firstNameOf(childId: string): Promise<string | null>;

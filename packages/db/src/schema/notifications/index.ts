@@ -2,6 +2,7 @@ export * from "./blocked-addresses.js";
 export * from "./common.js";
 export * from "./deleted-accounts.js";
 export * from "./deliveries.js";
+export * from "./departures.js";
 export * from "./email-feedback.js";
 export * from "./muted-alerts.js";
 export * from "./notices.js";
