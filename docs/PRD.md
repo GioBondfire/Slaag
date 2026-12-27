@@ -46,7 +46,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 
 ## Constraints
 **Platform & tech**
-- Two client surfaces: a **web app**, responsive for laptop and mobile browsers, and an **Android app on Google Play** with the same features for parents and children, **except:** checkout and account and subscription management are **web only** (AC-A13), and push notifications are **Android only**, with email for everyone else (AC-O8). Technology and framework choices are defined in a separate architecture document. **No iOS app in year 1**: iPhone and iPad users, parents and children alike, use the web app in their browser, which must work well on mobile and desktop.
+- Two client surfaces: a **web app**, responsive for laptop and mobile browsers, and an **Android app on Google Play** with the same features for parents and children, **except:** checkout and account and subscription management are **web only** (AC-A13), and push notifications are **Android only**, with email for parents without the app, except for the reminder at the prep session time (AC-O2, O8). Technology and framework choices are defined in a separate architecture document. **No iOS app in year 1**: iPhone and iPad users, parents and children alike, use the web app in their browser, which must work well on mobile and desktop.
 - Push notifications to parents and children come through the Android app; parents also get email. Web-only users (e.g. iPhone) receive **email** (parents) and in-app reminders when they open the web app. **No WhatsApp.**
 - Runs smoothly on 2 GB RAM Android phones (measured as in AC-G7); a 15-min session uses < 5 MB of data (AC-G8).
 - **Hosting may be in South Africa or international** (no South African data-residency requirement). If personal information, including children's data, is stored or processed outside South Africa, the transfer must meet POPIA's cross-border conditions (section 72): the hosting provider is bound by adequate data-protection law (e.g. GDPR) or a binding agreement (a data processing agreement), and the privacy notice says where data is held and lists the processors.
@@ -310,13 +310,13 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 
 ### Parent Oversight & Alerts
 - [ ] AC-O1: Push + email **within 5 minutes** when a child adds or edits a test or exam.
-- [ ] AC-O2: At the scheduled session time, a push goes to the child and the parent.
+- [ ] AC-O2: At the scheduled prep session time, a push goes to the child and the parent. There is no email version: a parent without the Android app gets no reminder at that moment, but still gets the emails for completed and missed prep sessions (AC-O3, O4). A child on the web sees an in-app reminder when opening Slaag.
 - [ ] AC-O3: If no session is started within **2 hours** of the scheduled time, it is logged as **missed** and the parent is alerted. A **full system session** completed on the scheduled day (started manually or early) satisfies the slot and cancels its reminder and missed alert; an ad-hoc session on part of the scope doesn't.
 - [ ] AC-O4: Push + email **within 5 minutes** when a session is completed, with the score, weak topics and the suggested next step.
 - [ ] AC-O5: A weekly digest email is sent every Sunday evening.
 - [ ] AC-O6: The per-child dashboard shows upcoming tests and exams, readiness % per test (importance-weighted, AC-E23), weak topics and weak keywords, credits and reward goal, and a full log of planned, missed, completed and ad-hoc sessions.
 - [ ] AC-O7: The parent can mute any alert type for each channel (email/push), including portion-progress and strategy-switch alerts.
-- [ ] AC-O8: Wherever a criterion says **push**, a user without the Android app (web-only, including iPhone) gets **email** instead.
+- [ ] AC-O8: Wherever a criterion says **push**, a parent without the Android app (web-only, including iPhone) gets **email** instead, **except** for the reminder at the prep session time (AC-O2). Children are never emailed.
 
 ### Child Experience & Gamification
 - [ ] AC-G1: All child-facing text is in Afrikaans, at a reading level suitable for Grade 4.
@@ -568,6 +568,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-26 | **Google parents cannot add a password** (Identity module-structure review finding 6, IDENTITY-CONTEXT.md I51): AC-A1b no longer promises the reverse link. |
 | 2026-12-19 | **No step-up for Android Google sign-ins** (Identity & Access design, IDENTITY-CONTEXT.md I42): AC-A1d no longer applies to a parent signed in with Google in the Android app; the emailed re-authentication code is dropped, and AC-A17 refers to AC-A1d. |
 | 2026-12-19 | **Device removal timing** (Identity & Access design, IDENTITY-CONTEXT.md I20): AC-A12 now says removal takes effect within 30 minutes and a removed device can't start a new prep session, matching the architecture's 30-minute access tokens. |
+| 2026-12-27 | **No email at the prep session time** (Notifications design, NOTIFICATIONS-CONTEXT.md O-N4): the reminder in AC-O2 is push only, as an exception to AC-O8. An email at that moment is often read after the prep session, and several a week per child would teach parents to ignore Slaag's emails. |
 
 ## Interview Transcript
 <details>

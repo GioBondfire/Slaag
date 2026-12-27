@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: proposed (2026-12-26).** Nothing here has been confirmed by the owner yet. Decisions N1–N20 are in [section 11](#11-decisions-and-open-points); the ones that need the owner are listed there first.
+**Status: proposed (2026-12-26).** The owner has confirmed only O-N4 so far (2026-12-27). Decisions N1–N20 are in [section 11](#11-decisions-and-open-points); the ones that need the owner are listed there first.
 
 ---
 
@@ -23,7 +23,7 @@ This document is the **inventory** of the Notifications context: from something 
 
 | In scope | Out of scope (other contexts) |
 |---|---|
-| Which event leads to which alert, for whom, on which channel; mutes; push registrations (which app installation reaches which User); sending push and email; retries, staleness and duplicates; the email instead of push rule (AC-O8); the weekly digest's timing and sending; blocked email addresses; the delivery log for support; email and push templates | **Whether something happened, and its facts:** Prep (prep sessions, results, digest figures), Billing (notices), Identity (sign-in emails and their links), Account (invitations, deletion). Message lookup, brand records and language rules (Platform Config). In-app reminders on the web: the page reads Prep directly (TECH-STACK › *In-app reminders*). Technical alarms such as a full dead-letter queue: the monitoring service. Marketing emails: none in year 1 |
+| Which event leads to which alert, for whom, on which channel; mutes; push registrations (which app installation reaches which User); sending push and email; retries, staleness and duplicates; the weekly digest's timing and sending; blocked email addresses; the delivery log for support; email and push templates | **Whether something happened, and its facts:** Prep (prep sessions, results, digest figures), Billing (notices), Identity (sign-in emails and their links), Account (invitations, deletion). Message lookup, brand records and language rules (Platform Config). In-app reminders on the web: the page reads Prep directly (TECH-STACK › *In-app reminders*). Technical alarms such as a full dead-letter queue: the monitoring service. Marketing emails: none in year 1 |
 
 ---
 
@@ -49,7 +49,7 @@ Four ideas carry the design:
              ▼              ▼               ▼
          Delivery       Delivery        Delivery            one per address
         parent 1       parent 1        parent 2
-        email          push, phone A   email (has no app: AC-O8)
+        email          push, phone A   email (has no app)
              │              │               │
              └── check again + read content ┘
                             │
@@ -112,7 +112,7 @@ notifications/
 
 ### 4.3 The alert catalogue
 
-The one place that knows which event leads to which message. **Mutable** types follow AC-O7. "Push + email" always means: push to each of the recipient's phones, plus one email. "Push" alone becomes one email for a parent without the app (N7).
+The one place that knows which event leads to which message. **Mutable** types follow AC-O7. "Push + email" always means: push to each of the recipient's phones, plus one email; a parent without the app gets just the email (AC-O8). "Push" alone has no email version (N7).
 
 **Prep, to parents and children**
 
@@ -156,8 +156,8 @@ Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "
 | Policy / rule | Decides |
 |---|---|
 | **Audience** | Recipients are worked out **when the notice is planned**, not when the event arrives, so a parent added on Wednesday gets Thursday's reminder and a removed one doesn't |
-| **Mutes** (AC-O7) | Per User, brand, alert type and channel. A new parent starts with nothing muted. **A mute is final:** muting push for a type doesn't turn it into email, and muting email leaves push alone. A push-only type has **one** mute, which also covers the email a parent without the app gets instead |
-| **Email instead of push** (AC-O8) | A parent with no **usable** push registration (none, or the phone blocks notifications) gets email. If the type already sends email, they get that one email, not two. If every push fails because the addresses are gone, the email follows then. A child is never emailed; on the web the child sees in-app reminders |
+| **Mutes** (AC-O7) | Per User, brand, alert type and channel. A new parent starts with nothing muted. **A mute is final:** muting push for a type doesn't turn it into email, and muting email leaves push alone. |
+| **Parents without the app** (AC-O8) | Every alert to parents also goes out by email, so they miss none, **except the reminder at the prep session time** (AC-O2), which is push only. No replacement email is ever worked out. A child is never emailed; on the web the child sees in-app reminders |
 | **Still worth sending** | Asked just before every send. In order: not stale → type and lane not switched off → recipient still belongs (still a parent of the account, child still in it) → not muted since → address usable → the source context still stands by it (prep session still due, link still valid) |
 | **Access** | Prep alerts and the digest are sent only while the account has access. A suspended family isn't told to go and practise |
 | **Retry** | Email: back-off with jitter, up to 24 h or until stale. Push: at most 3 attempts within 10 min. A refusal for good is never retried |
@@ -214,7 +214,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | Use case | Actor | Does |
 |---|---|---|
 | `RecordNotice(event)` | Event handler | Looks up the catalogue rows for this event and writes one Notice each, unless the source key exists. **Nothing else:** the outbox relay waits for its handlers, so no rendering, no reads of other contexts and no provider calls here |
-| `PlanDueNotices` | Scheduler, about every second | For notices that are due: recipients → channels → mutes → email instead of push → Deliveries, all in one transaction per notice. Prep session reminders get a random delay of up to 90 s to spread the burst |
+| `PlanDueNotices` | Scheduler, about every second | For notices that are due: recipients → channels → mutes → Deliveries, all in one transaction per notice. Prep session reminders get a random delay of up to 90 s to spread the burst |
 | `StartWeeklyDigest(week)` | Scheduler, Sunday 18:00 | One Notice per account with access, in pages; source key = week + account, so a restart continues where it stopped |
 
 ### 6.2 Sending
@@ -341,7 +341,7 @@ NotificationsForWorker          the loops, jobs and event handlers
 1. `SessionScheduled` for Thursday 16:00 → two waiting Notices, due then, for the parents and the child.
 2. The child practises at 14:00. At 16:00 `isSessionDue` says no → Dropped. Nobody is reminded of a finished prep session (AC-O3).
 3. If the prep session moves to 17:00, a second Notice exists for 17:00, and the 16:00 one is dropped because the scheduled time no longer matches.
-4. Otherwise: push to the child's linked phone and the parents' phones; one email to a parent without the app. Anything not sent by 16:30 is dropped.
+4. Otherwise: push to the child's linked phone and the parents' phones. A parent without the app gets nothing now, and the completed or missed email later (AC-O2). Anything not sent by 16:30 is dropped.
 
 **A payment fails**
 1. Billing writes `BillingNoticeDue { paymentOverdue }` once per failure episode (invariant 5).
@@ -367,9 +367,14 @@ Each has a default, so building can start.
 | O-N1 | **How much about a child goes in a push?** It passes through Google and can show on a phone's screen. AC-O4 asks for score, weak topics and next step in "push + email" | First name and score in the push; weak topics and next step in the email and in the app when tapped. TECH-STACK's processor list and the privacy notice must then say that Google handles this text, not only device tokens |
 | O-N2 | **Who gets billing emails** when there are two parents? | Only the **account owner**: only they can pay, update the card or cancel (AC-A1c) |
 | O-N3 | **Quiet hours?** A prep session set for 19:30 and missed gives an alert at 21:30 | None in v1. Parents can mute; AC-O1 and O4 promise 5 minutes |
-| O-N4 | **A parent without the app gets an email at every prep session time** (AC-O2 with O8). That can be several a week per child | Follow the PRD; the type can be muted. Watch the mute rate during early access |
 | O-N5 | **The "notify me" list for unsupported textbooks** (AC-C39) has no owner | Account keeps the list, Content announces a supported textbook, Notifications sends. Not in v1 of this context |
 | O-N6 | **A child who edits a test five times** causes five alerts | Send each in v1. If it annoys, wait 2 minutes and merge unsent changes to the same test |
+
+### Decided by the owner
+
+| # | Question | Decision |
+|---|---|---|
+| O-N4 | Should a parent without the app get an email at every prep session time (AC-O2 with O8)? | **No** (owner, 2026-12-27). The reminder is push only; these parents still get the completed and missed emails. Rejected: an email each time (often read too late, several a week per child); one morning email with the day's prep sessions (a new kind of message; can be added if parents ask) |
 
 ### Decisions proposed here
 
@@ -381,7 +386,7 @@ Each has a default, so building can start.
 | N4 | **Notifications' own tables are the queue**; the job queue only runs scheduled jobs. TECH-STACK says pg-boss jobs send | Planning is one transaction; reminders can wait days and be dropped; support sees the queue; the shared `JobQueue.enqueue` doesn't join the caller's transaction today. Content collects AI results in the same way | One queue job per message, kept in step with a delivery row |
 | N5 | **Content is read at send time**; notices hold IDs | Nothing to erase but IDs; texts are never out of date; one rule covers secrets and results | Copying names and results into the payload |
 | N6 | **Unknown outcome:** send again, except billing notices, which wait for feedback | No email provider promise makes "exactly once" possible; the choice is which mistake is worse for each type | Always retry (breaks AC-A15); never retry (loses alerts) |
-| N7 | **Email instead of push is decided per person**, also when the phone blocks notifications or all addresses are gone | AC-O8 exists so that nobody misses an alert | Only when no registration exists |
+| N7 | **No replacement emails:** a type either sends email or it doesn't. Only the prep session reminder doesn't (O-N4) | Every other alert already sends email to every parent, so nothing is left to replace | Working out per person whether push would arrive |
 | N8 | **Alerts go to every parent, billing only to the owner** | Both may manage children; only one can pay | — (O-N2) |
 | N9 | **Mutes belong to the person**, per brand | Two parents may want different things | Per account |
 | N10 | **Recipients are resolved when due**, and checked at sending | Memberships change between Monday's event and Thursday's reminder | Resolving when the event arrives |
@@ -401,7 +406,7 @@ Each has a default, so building can start.
 | Rule | Race | Enforcement |
 |---|---|---|
 | One Notice per event and alert type | The event is delivered twice | Unique source key |
-| One email per notice and recipient | Two phones fail at once, each asking for the replacement email | Unique (notice, recipient, channel, address reference) |
+| One email per notice and recipient | A crash or a second worker plans the same notice again | Unique (notice, recipient, channel, address reference) |
 | A delivery is sent by one worker at a time | Two workers pick the same row | Conditional claim with a lease; the outcome is accepted only from the lease holder |
 | A finished delivery never changes | Late feedback after a retry | Conditional update from Unconfirmed only |
 
@@ -415,6 +420,6 @@ Each step works on its own.
 |---|---|---|
 | **1. Sign-in emails** | Notices, deliveries, urgent lane, email sending and feedback, templates for Identity's six emails | Identity only. **Unblocks every parent sign-up** ([IDENTITY-BUILD.md › Left to do](IDENTITY-BUILD.md#left-to-do)) |
 | **2. Billing, invitations, deletion** | Essential notices, unknown-outcome rule for billing | Account, Billing |
-| **3. Push and Prep alerts** | Registrations, push lane, mutes, email instead of push, reminders. With Prep this completes the tracer bullet | Prep, Account, the Android app |
+| **3. Push and Prep alerts** | Registrations, push lane, mutes, reminders. With Prep this completes the tracer bullet | Prep, Account, the Android app |
 | **4. Staff alerts** | Usage limits, Content | Small additions to both |
 | **5. Weekly digest** | Bulk lane, unsubscribe | Prep; due at launch (February 2027) |

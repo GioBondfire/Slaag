@@ -65,7 +65,7 @@ notifications/
 │   │   │                                      what to do on an unknown outcome (N1) ①
 │   │   ├── event-triggers.ts                ← event type → alert types, due time, source key, subject IDs ①
 │   │   ├── audience.ts                      ← every parent | owner | child | user | staff | held address ①
-│   │   ├── channel-plan.ts                  ← channels − mutes, then email instead of push (N7, N9)
+│   │   ├── channel-plan.ts                  ← channels − mutes (N7, N9)
 │   │   └── *.test.ts                        ← every row and every combination, as tables
 │   ├── notices/
 │   │   ├── notice.ts                        ← Waiting → Planned | Dropped ①
@@ -291,7 +291,7 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 
 | Test | Proves |
 |---|---|
-| Catalogue table test: every type × audience × (app, no app, blocked phone) × mutes | The right people, one email at most (AC-O7, O8) |
+| Catalogue table test: every type × audience × (app, no app) × mutes | The right people, one email at most, and no email for the prep session reminder (AC-O2, O7, O8) |
 | Every alert type has a trigger, a loader, a template and texts in both languages | AC-X1, X6 |
 | Same event delivered twice; two planners at once (PostgreSQL) | One notice, one set of deliveries |
 | Two workers, one lane, 500 rows (PostgreSQL) | Each sent once |
