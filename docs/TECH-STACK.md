@@ -94,7 +94,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Android | SDK levels & low-RAM targets | minSdk 26, targetSdk 36, compileSdk 37; baseline profiles; tested on a real 2 GB device | decided |
 | Android | Dependency injection | Hilt | decided |
 | Android | Local storage & async answer sync | Room (prefetched questions + answer outbox) + WorkManager sync; DataStore for settings | decided |
-| Android | Push | FCM HTTP v1 sent from pg-boss jobs; one Firebase project per brand; localized server-side templates | decided |
+| Android | Push | FCM HTTP v1 sent by the worker from Notifications' own queue; one Firebase project per brand; localized server-side templates | decided |
 | Android | Per-brand build flavors | `brand` product flavor dimension × debug/release | decided |
 | Android | QR scanning | Google code scanner (Play Services, no camera permission) + manual code entry | decided |
 | Android | Crash reporting & performance | Sentry (EU region), shared with web and backend | decided |
@@ -105,7 +105,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Integrations | AI: content pipeline ◆ | Candidate extraction: Claude Sonnet 5.5 (`claude-sonnet-5-5`), semantic analysis once per unit; question generation: Claude Opus 5.5 (`claude-opus-5-5`); Batch API, real-time for curator-initiated runs | decided |
 | Integrations | AI: content providers | Multi-provider behind one `ContentAI` routing adapter; route per task kind (provider, model, prompt version) switched freely by a system administrator and judged by people from production signals (no evaluation gate, 2026-12-10); optional side-by-side samples from a second route. Anthropic is the initial route for every task; other providers are added as needed, each first added to the processor list | decided |
 | Integrations | AI: grader | Claude Haiku 5.5 (`claude-haiku-5-5`) primary, Claude Sonnet 5.5 (`claude-sonnet-5-5`) escalation, real-time | decided |
-| Integrations | Transactional email | Amazon SES (EU region) + React Email templates rendered in pg-boss jobs; per-brand verified domains | decided |
+| Integrations | Transactional email | Amazon SES (EU region) + React Email templates, rendered and sent by the worker from Notifications' own queue; per-brand verified domains | decided |
 | Integrations | Payments | PayFast (fixed by PRD) | decided |
 | Back office | Approach | Separate TanStack Start + Mantine app `apps/backoffice` on its own subdomain; staff sign-in with the same methods as parents (Google or email/password), allowed only by invitation-based staff permissions | decided |
 | Hosting | Provider & region ◆ | Hetzner Cloud, EU (Germany; Helsinki fallback) | decided |
@@ -424,9 +424,9 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Push
-- **Choice:** Firebase Cloud Messaging (HTTP v1 API), sent by the backend from pg-boss jobs (session reminders, missed-session alerts, digests). One Firebase project per brand (K7); notification text rendered server-side from per-language templates (K8). Android notification channels per notification type.
+- **Choice:** Firebase Cloud Messaging (HTTP v1 API), sent by the worker from Notifications' own delivery table, not from pg-boss jobs (2026-12-27, NOTIFICATIONS-CONTEXT.md N4): prep session reminders and alerts. One Firebase project per brand (K7); notification text rendered server-side from per-language templates (K8). Android notification channels per notification type.
 - **Category:** Integrate
-- **Why:** FCM is the delivery path on Play devices; sending from pg-boss keeps scheduling in one place and adds no processor beyond Google.
+- **Why:** FCM is the delivery path on Play devices; sending from our own worker adds no processor beyond Google.
 - **Alternatives rejected:** OneSignal / Novu — another processor holding children's device tokens, for features year 1 doesn't need.
 - **Status:** decided
 
@@ -496,7 +496,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Transactional email
-- **Choice:** Amazon SES in an EU region, sending from per-brand verified domains (SPF, DKIM, DMARC). Templates written with React Email (TSX) using Paraglide messages, rendered and sent by pg-boss jobs. Bounces and complaints come back through SNS to a webhook inbox.
+- **Choice:** Amazon SES in an EU region, sending from per-brand verified domains (SPF, DKIM, DMARC). Templates written with React Email (TSX) using Paraglide messages, rendered and sent by the worker from Notifications' own delivery table (2026-12-27, NOTIFICATIONS-CONTEXT.md N4). Send, delivery, bounce and complaint events come back through SNS to a webhook inbox.
 - **Category:** Buy
 - **Why:** lowest cost at volume (about $0.10 per 1,000 emails); EU region consistent with EU hosting; templates stay in TypeScript.
 - **Alternatives rejected:** Postmark — better out-of-the-box deliverability but costs more; Resend — younger company, data region to verify.
@@ -624,7 +624,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | K7 Multi-brand | Brand records in Postgres; Android product flavors; brand token JSON; per-brand OAuth, Firebase, SES domains, PayFast merchants; cross-brand sign-in decided: one shared identity, a separate sign-in per brand (IDENTITY-CONTEXT.md I47) |
 | K8 Language-driven | Paraglide + inlang files as single source → Android strings.xml, emails, push; CI fails on missing keys |
 | K9 AI pipeline + grader | Sonnet 5.5 page reading and candidate extraction, Opus 5.5 question generation; Haiku 5.5 grader with Sonnet 5.5 escalation. **Open:** Afrikaans accuracy (research) |
-| K10 Push, email, in-app | FCM via pg-boss; SES + React Email; in-app reminders on web open |
+| K10 Push, email, in-app | FCM and SES + React Email from Notifications' own queue; in-app reminders on web open |
 | K11 Back office | `apps/backoffice` (TanStack Start + Mantine); Google Drive source repository |
 | K12 Engine + scheduled work | `packages/core` services; pg-boss schedules (missed sessions, digests) |
 

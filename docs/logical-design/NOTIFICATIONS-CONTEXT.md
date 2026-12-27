@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: proposed (2026-12-26).** The owner has decided O-N1–O-N4 (2026-12-27); the rest is not confirmed yet. Decisions N1–N20 are in [section 11](#11-decisions-and-open-points); the ones that need the owner are listed there first.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N20 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -376,14 +376,16 @@ Each has a default, so building can start.
 | O-N3 | Quiet hours? | **None in v1** (owner, 2026-12-27). A prep session set for 19:30 and missed gives an alert at 21:30; parents can mute it |
 | O-N4 | Should a parent without the app get an email at every prep session time (AC-O2 with O8)? | **No** (owner, 2026-12-27). The reminder is push only; these parents still get the completed and missed emails. Rejected: an email each time (often read too late, several a week per child); one morning email with the day's prep sessions (a new kind of message; can be added if parents ask) |
 
-### Decisions proposed here
+### Design decisions
+
+All accepted by the owner, 2026-12-27.
 
 | # | Decision | Why | Rejected |
 |---|---|---|---|
 | N1 | One **alert catalogue** maps events to messages (S7) | A new alert touches one table and its texts | Producers naming recipients and channels |
-| N2 | **No `notify()` for other contexts**; ARCHITECTURE listed one | With events only, a producer can't bypass audience, mutes or duplicate checks | A public `notify(recipient, …)`, which hands the audience decision back to producers |
+| N2 | **No `notify()` for other contexts**; ARCHITECTURE listed one until then | With events only, a producer can't bypass audience, mutes or duplicate checks | A public `notify(recipient, …)`, which hands the audience decision back to producers |
 | N3 | **Notice and Delivery are separate** | One phone failing must not repeat the email or the other phone | One record per message with a list of outcomes |
-| N4 | **Notifications' own tables are the queue**; the job queue only runs scheduled jobs. TECH-STACK says pg-boss jobs send | Planning is one transaction; reminders can wait days and be dropped; support sees the queue; the shared `JobQueue.enqueue` doesn't join the caller's transaction today. Content collects AI results in the same way | One queue job per message, kept in step with a delivery row |
+| N4 | **Notifications' own tables are the queue**; the job queue only runs scheduled jobs (TECH-STACK had pg-boss jobs send) | Planning is one transaction; reminders can wait days and be dropped; support sees the queue; the shared `JobQueue.enqueue` doesn't join the caller's transaction today. Content collects AI results in the same way | One queue job per message, kept in step with a delivery row |
 | N5 | **Content is read at send time**; notices hold IDs | Nothing to erase but IDs; texts are never out of date; one rule covers secrets and results | Copying names and results into the payload |
 | N6 | **Unknown outcome:** send again, except billing notices, which wait for feedback | No email provider promise makes "exactly once" possible; the choice is which mistake is worse for each type | Always retry (breaks AC-A15); never retry (loses alerts) |
 | N7 | **No replacement emails:** a type either sends email or it doesn't. Only the prep session reminder doesn't (O-N4) | Every other alert already sends email to every parent, so nothing is left to replace | Working out per person whether push would arrive |
