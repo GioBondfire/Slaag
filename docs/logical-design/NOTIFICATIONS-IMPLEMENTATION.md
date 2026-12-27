@@ -13,7 +13,7 @@ Sources of truth: [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (N1–N34
 | Build step ([order](NOTIFICATIONS-CONTEXT.md#12-build-order)) | State |
 |---|---|
 | 1. Sign-in emails | Done, apart from a real SES account |
-| 2. Billing, invitations, deletion | Logic, templates and tests done. **Off** until Account and Billing exist |
+| 2. Billing, invitations, deletion | Logic, templates and tests done. Billing emails are **off** until Account and Billing exist, invitations until Account does. Deletion emails are **on**, because they need only Identity, but none go out until Account can start a deletion |
 | 3. Push and Prep alerts | Logic, texts, Firebase sender and phone registration done. **Off** until Prep, Account, Billing and the Android app exist |
 | 4. Staff alerts | Content's `SourcePipelinePaused` and `QuestionHeld` work. `UsageLimitReached` and `ContentBudgetReached` are handled, but **nothing publishes them yet** |
 | 5. Weekly digest | Logic, template and unsubscribe done. **Off** until Prep, Account and Billing exist |
