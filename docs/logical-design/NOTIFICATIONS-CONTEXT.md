@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N29 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N30 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -161,6 +161,7 @@ Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "
 | **Still worth sending** | Asked just before every send. In order: not stale → type and lane not switched off → recipient still belongs (still a parent of the account, child still in it) → not muted since → address usable → the source context still stands by it (prep session still due, link still valid) |
 | **Access** | Prep alerts and the digest are sent only while the account has access. A suspended family isn't told to go and practise |
 | **Retry** | Email: back-off with jitter, up to 24 h or until stale. Push: at most 3 attempts within 10 min. A refusal for good is never retried |
+| **Five-minute target** (AC-O1, O4; N30) | Alerts about something that just happened are claimed **before** prep session reminders in the push lane. The clock runs from when Slaag's server learns of it (a prep session finished offline counts from the sync; the text gives the time it really finished) to the provider accepting it. A missed target is measured, never a reason to drop: the alert still goes out until it is stale |
 | **Unknown outcome** | A timeout or crash after the request left means nobody knows whether it was sent. **Most types send again:** a duplicate is harmless and a missing one isn't. **Billing notices wait** for the email provider's own report, because AC-A15 allows no automatic second one (N6). After that only an administrator can send it again (N25) |
 | **Billing deadlines** (N24) | The payment problem email is due within a day **of the failed payment**, not of our finding out: `BillingNoticeDue` carries that deadline. A late email is still sent while it isn't stale, and the missed deadline is listed for staff. For a fee change email, every outcome is reported to Billing, which charges nobody the new fee without proof |
 | **Staff alerts name IDs** | Never a child's name or a family's address: they link to the record in the back office |
@@ -434,6 +435,7 @@ All accepted by the owner, 2026-12-27.
 | N27 | **A deleted account leaves a marker, and a person's settings outlive an account they leave** while they belong to another one in that brand. The marker holds the account ID and brand for 90 days ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 7; owner, 2026-12-27) | A late event would bring back records of a deleted account; mutes and phones are kept per person and brand, so deleting them with one account would silence another family | Relying on there being no parents left to tell |
 | N28 | **The digest belongs to one brand and one week.** Access, children, figures, language, sender, links and mutes all come from that brand; the week runs Sunday 18:00 to Sunday 18:00; all sent by 20:00, late until Monday 12:00 ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 8; owner, 2026-12-27) | Accounts are shared across brands but figures aren't (AC-B5a, B6): one key per account would let one brand block another | One digest per account across brands |
 | N29 | **An alert grants nothing: every tap checks access again** (section 9.1a) ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 9; owner, 2026-12-27) | A push stays on a phone after a parent leaves the account, signs out or hands the phone to a child | Trusting the link; recalling old pushes, which can't be guaranteed |
+| N30 | **Five-minute alerts go before reminders in the push lane, and the five minutes are measured** per channel, from the server learning of the event ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 10; owner, 2026-12-27) | About 9,000 reminders can fall due in the same minutes; a 24 h staleness limit says nothing about five minutes | A lane of its own for these alerts: more to run, for the same effect |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 

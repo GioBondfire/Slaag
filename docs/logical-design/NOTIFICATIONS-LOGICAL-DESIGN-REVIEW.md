@@ -129,6 +129,8 @@ Specify an opaque session reference, brand routing and a fresh parent authorisat
 | **13. Staff and device authority can change.** Context 96, 161, 232–238 and 307, Module 235–236, 301. | Recheck the specific audience at send time, including owner status and active staff permission. Rotate a token shared by siblings, deliver a delayed invalid-token result for the old value and revoke one link. Keep the other current registration. Test a removed curator and a parent who remains a member but lacks billing authority. |
 | **14. Support cannot explain every omission.** Context 217, 246–254, Module 225–239. Planning subtracts mutes before creating a Delivery. A blocked essential can be Dropped and absent from failedEssentials. | Define minimal planning outcomes and which blocked or stale essential messages require intervention. Record operator, reason and outcome for resend and unblock. Test a muted channel, no eligible address and a bounced verification followed by support recovery. Keep history free of message text and secrets. |
 
+**Settled.** Finding 10, 2026-12-27 (N30): accepted; the clock starts when the server learns of the event.
+
 ## Decisions and release evidence
 
 - **Before step 1**, add the crash and privacy tests above to Module 307–326. Confirm SES production access, rate, event tags and feedback latency. Run the real Identity verification flow with PostgreSQL, a fake sender and the SES sandbox.

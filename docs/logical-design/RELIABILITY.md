@@ -57,12 +57,13 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 |---|---|
 | Submit answer latency | p95 < 500 ms without the LLM; p99 < 5 s with it |
 | Submit answer errors | < 0.5% |
-| Alert delivery (child adds/edits a test; session completed) | 99% within 5 min (AC-O1, O4) |
+| Alert delivery (child adds/edits a test; session completed) | 99% within 5 min (AC-O1, O4), per channel, from the server learning of the event to the push or email provider accepting it |
 | Availability | 99.5% monthly |
 
 **Symptom-based alerts**
 - Error-budget burn rate too high
 - Oldest queue message older than 5 min
+- Oldest due notification in any lane overdue by more than 5 min (digest lane: not all sent by 20:00 on Sunday), or no heartbeat from a planning or sending loop (NOTIFICATIONS-CONTEXT.md N30)
 - Webhook in the inbox unprocessed for more than 15 min
 - Collection checks not completed by 12:00 on the day after a billing date
 - A circuit breaker **stays** open for more than 10 min (opening alone is expected behaviour)
@@ -84,6 +85,7 @@ All values below are **starting budgets** (2026-11-16), to be tuned from pilot m
 
 ### Capacity & failure testing before the pilot
 - [ ] Load test to **3× the session-due burst (~600 req/s)**; document the first resource to saturate. A large textbook ingestion runs **during** the simulated learner peak; the test passes only if learner response times stay within target (Content design review R24). (Owner: team, due: before Jan 2027 pilot, P1)
+- [ ] Notifications burst: 9,000 reminders over 90 s with alerts, sign-in emails and the digest at the same time; the 5-minute target holds (N30). (Owner: team, due: before the first pushes go to families, P1)
 - [ ] 24-hour soak test at ~80% of the tested capacity, to catch leaks. (Owner: team, due: before pilot, P1)
 - [ ] One **GameDay**, run by the team on a non-production environment with approved tooling: LLM grader down, payment webhooks delayed, restore from backup within RTO. (Owner: team, due: before pilot, P1)
 - No failure injection in production in year 1.
