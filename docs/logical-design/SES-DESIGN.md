@@ -35,7 +35,7 @@ Email templates, retries, blocked addresses and unsubscribing stay in the app.
 
 | # | Decision | Why | Instead of |
 |---|---|---|---|
-| E1 | **Region `eu-central-1`** (Frankfurt) | Nearest to the server in Germany. Production access and domains are per region, so moving later means starting again | `eu-west-1` (Ireland) |
+| E1 | **Region `eu-central-1`** (Frankfurt) | Nearest to the server in Germany. Production access and domains are per region, so moving later means starting again | Cape Town (`af-south-1`) has SES too, but the server and all data are in Germany, so each email and report would travel there and back for nothing. Ireland: no advantage |
 | E2 | **Send from `mail.slaag.co.za`**, not `slaag.co.za` | Its reputation and DMARC policy stay separate from the staff's normal mailboxes | The root domain: a nicer address, but problems spread both ways |
 | E3 | **CloudFormation, run by a script** | AWS keeps the state and rolls back a failed change | Terraform: one more tool, and a state file to store |
 | E4 | **One stack per environment and one per domain** | A new brand is one line in the config | One stack for everything |
@@ -46,6 +46,7 @@ Email templates, retries, blocked addresses and unsubscribing stay in the app.
 | E9 | **Staging may email only listed addresses**, enforced by AWS | Both environments share one account and its reputation | A second AWS account: stronger, more to manage. Possible later, as the config names its account |
 | E10 | **DMARC starts at `none`**, then `quarantine`, then `reject` | A mistake in the first weeks must not lose emails | `reject` from day one |
 | E11 | **Shared IP addresses** | A dedicated one needs far more volume to earn a reputation | Dedicated IPs, for a monthly fee |
+| E12 | **Missed reports stay in the queue for 14 days**, encrypted (owner, 2026-12-27) | Time to repair a fault. **Accepted exception to N21:** they name email addresses, and deleting an account doesn't clear them | A shorter time |
 
 ## Setting it up
 
@@ -129,6 +130,5 @@ About $0.10 per 1,000 emails. At this volume the rest should cost less than $1 a
 
 ## Open points
 
-1. **The queue keeps email addresses for up to 14 days**, encrypted, and deleting an account doesn't clear it. N21 says original reports are never stored. That still holds in our database, but this is an exception to it. The alternative is a shorter time in the queue, with less time to repair a fault.
-2. **Not tried on real AWS:** whether a missed report can be replayed with its signature intact. If not, the app refuses it and it stays in the queue.
-3. **With few emails the bounce alarm is jumpy:** one bounce in 50 is already 2%.
+1. **Not tried on real AWS:** whether a missed report can be replayed with its signature intact. If not, the app refuses it and it stays in the queue.
+2. **With few emails the bounce alarm is jumpy:** one bounce in 50 is already 2%.
