@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N33 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N34 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -224,7 +224,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | Use case | Actor | Does |
 |---|---|---|
 | `RecordNotice(event)` | Event handler | Looks up the catalogue rows for this event and writes one Notice each, unless the source key exists or the account is marked deleted in that brand (N27; the two deletion emails are exempt). **Nothing else:** the outbox relay waits for its handlers, so no rendering, no reads of other contexts and no provider calls here |
-| `PlanDueNotices` | Scheduler, about every second | For notices that are due: recipients → channels → mutes → Deliveries, all in one transaction per notice. Prep session reminders get a random delay of up to 90 s to spread the burst |
+| `PlanDueNotices` | Scheduler, about every second | For notices that are due: recipients → channels → mutes → Deliveries, all in one transaction per notice. **Whatever is left out is saved too**, with its reason: muted, no phone registered, no usable address, no access (N34). Prep session reminders get a random delay of up to 90 s to spread the burst |
 | `StartWeeklyDigest(week)` | Scheduler, Sunday 18:00 | One Notice per account **and brand** with access in that brand, in pages; source key = week + account + brand, so a restart continues where it stopped. Target: all sent by 20:00; retries until Monday 12:00 count as late and are counted for staff; then skipped (N28) |
 
 ### 6.2 Sending
@@ -255,14 +255,14 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | Use case | Actor | Does |
 |---|---|---|
 | `SendAgain(delivery, reason)` | System administrator | Refused if the provider is known to have accepted it. Otherwise a Failed essential delivery → Pending. If the first outcome is unknown, the screen warns that the parent may get it twice, and the administrator confirms with a reason (N25). Who, when, why and the outcome are kept. The send still checks that the email is true |
-| `UnblockAddress(user, reason)` | System administrator | Lets email through again, after the parent confirms the address works |
+| `UnblockAddress(user, reason)` | System administrator | Lets email through again, after the parent confirms the address works. Who, when, why and the outcome are kept. It doesn't resend an expired link: the parent asks for a new one (N34) |
 
 ### 6.6 Queries
 | Query | Used by | Returns |
 |---|---|---|
 | `getPreferences()` | Parent's settings screen | Every mutable type with its state per channel; whether this parent has a phone that receives push; whether their email address is blocked |
-| `deliveryHistory(account)` | Back office, support | What was sent, to whom (User), when, on which channel, with the outcome or the reason it wasn't. Never the text or the address |
-| `failedEssentials()` | Back office | Essential deliveries that failed or were never confirmed, for staff to follow up |
+| `deliveryHistory(account)` | Back office, support | What was sent, to whom (User), when, on which channel, with the outcome or the reason it wasn't, **including what planning left out**, and staff actions on it (N34). Never the text, the address or a link |
+| `failedEssentials()` | Back office | Essential messages (sign-in, billing, invitation, deletion) that need someone: failed, never confirmed, **bounced after acceptance**, or not sent because the address is blocked or missing or it was too late. Not those that were no longer true (N34) |
 
 ---
 
@@ -456,6 +456,7 @@ All accepted by the owner, 2026-12-27.
 | N31 | **Each move of a prep session gets a new revision, and only the latest can remind.** Prep decides due and missed (section 9.2a); a missed alert for an offline prep session is corrected after the sync ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 11; owner, 2026-12-27) | Comparing times would send two reminders when a prep session moves away and back | Comparing the scheduled time; waiting longer before every missed alert |
 | N32 | **Separate links for people and for mail programs** to unsubscribe. Both tokens can only stop one User's digest email in one brand. The header link's token is removed from every log. **Accepted:** whoever gets a forwarded digest could unsubscribe the parent, who can undo it in settings ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 12; owner, 2026-12-27) | A mail program's request leaves out everything after `#`, so one link can't serve both | One link for both; acting on opening, which link scanners would trigger |
 | N33 | **The exact role is checked just before sending**, and a waiting billing email follows the ownership. **A push token belongs to the installation:** renewed for all its Users at once, removed only if the refusal is about the current one ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 13; owner, 2026-12-27) | Being a member isn't being the owner or still being staff; siblings share one token | Checking membership only |
+| N34 | **Every message that isn't sent leaves a reason**, and unsent essential messages that need someone are listed for staff; staff actions are recorded ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 14; owner, 2026-12-27) | "Why didn't I get it?" must have an answer, and a blocked address would otherwise hide a parent who can't sign up | Recording only what was sent or failed |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 

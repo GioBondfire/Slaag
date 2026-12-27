@@ -1,5 +1,7 @@
 # Notifications logical design review
 
+> **Status 2026-12-27: all 14 findings settled with the owner** as N21–N34 in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md#11-decisions-and-open-points) (Billing: B15, B16). Each finding notes its outcome. Nothing is built or tested yet.
+
 **Recommendation — proceed with the catalogue and queue design. Resolve findings 1–3 before building the sign-in email path.** The first release depends on a verification link surviving worker failure without exposing the recipient or replaying an obsolete message. Billing and deletion need additional agreements between contexts before step 2.
 
 This is a functional and technical review of the proposed design at `6abc5f4`. References below use line numbers in that revision. The proposed tests are acceptance criteria. No provider behaviour or running implementation was tested.
@@ -133,6 +135,7 @@ Specify an opaque session reference, brand routing and a fresh parent authorisat
 Finding 11, 2026-12-27 (N31): accepted, as requirements for Prep's design.
 Finding 12, 2026-12-27 (N32): accepted; a forwarded digest can unsubscribe the parent, which is harmless and undoable.
 Finding 13, 2026-12-27 (N33): accepted; a waiting billing email goes to the new owner.
+Finding 14, 2026-12-27 (N34): accepted.
 
 ## Decisions and release evidence
 

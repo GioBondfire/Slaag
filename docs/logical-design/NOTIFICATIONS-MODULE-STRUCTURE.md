@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N33), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N34), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -244,6 +244,10 @@ notifications/
 │                              UNIQUE NULLS NOT DISTINCT (notice_id, recipient_kind, recipient_ref, channel,
 │                              push_registration_id)
 │                              partial index (lane, next_attempt_at) WHERE state = 'pending'
+├── planning-omissions.ts    ← notice_id, user_id (null: nobody to tell), channel, reason; no text, address or name;
+│                              kept as long as the notice (N34) ①
+├── staff-actions.ts         ← delivery_id or user_id, action (sendAgain | unblockAddress), staff_user_id, reason, at,
+│                              outcome; kept 12 months (N34)
 ├── deleted-accounts.ts      ← account_id, brand_id, deleted_at; nothing else; kept 90 days (N27)
 ├── muted-alerts.ts          ← user_id, brand_id, alert_type, channel; a row means muted
 ├── push-registrations.ts    ← user_id, brand_id, installation_id, token, via sign_in | linked_device + its ID,
@@ -340,6 +344,9 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | Unsubscribe: a scanner opens either link; the one-click POST twice; a forwarded link; the logs searched for the token | Nothing changes; muted once; only that User's digest email in that brand; not found (N32) |
 | The owner changes, a curator leaves, a parent stays without billing rights, all while a message waits | To the new owner; dropped; no billing email (N33) |
 | Siblings on one phone: token renewed, then a late refusal for the old one; then one is unlinked | Both keep getting pushes; only the unlinked one stops (N33) |
+| Support asks why: a muted channel; no phone; no usable address | The history shows each reason, without text, address or link (N34) |
+| A verification email bounces; the address is unblocked; the parent asks for a new link | Listed for staff; the action is recorded; the new email goes out (N34) |
+| A payment email dropped because the payment succeeded | In the history, not on the staff list (N34) |
 | Account deleted, then a late Prep event or a replayed invitation; the erasure racing the planner; the erasure repeated | Nothing is created or sent, except the two deletion emails (N27) |
 | A parent of two accounts in one brand, also in a second brand; one account is deleted | Their mutes, phones and the other account's deliveries stay, in both brands (N27) |
 | Contract suite per port, fake and real (provider sandbox) | TESTING.md › Adapter contract tests |
