@@ -65,6 +65,8 @@ Carry the failure time and deadline. Agree what counts as emailed, how Billing o
 
 **Acceptance test.** Delay the overdue check by 23 hours. Report a missed deadline instead of treating a further day as available. Schedule a fee change exactly 30 days ahead, then delay, block or lose the email. No affected account should be charged early.
 
+**Settled 2026-12-27 (N24, Billing B15):** accepted, with fee change emails at least 37 days ahead and the old fee kept until there is proof.
+
 ### 5. A unique Notice cannot guarantee a single billing email
 
 AC-A14–A15 and Architecture invariant 5 (540) require one overdue and one suspension email per episode. Event IDs protect against relay replay. They do not cover two distinct events for the same episode or a manual resend after lost feedback. Context 246, 347–349 and N6 permit the latter. Module 299 promises more than the proposed sender can prove. The only Billing read is access, which cannot distinguish Overdue from recovered Active for a queued reminder (Context 269).

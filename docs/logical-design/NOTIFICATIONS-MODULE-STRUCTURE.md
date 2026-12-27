@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N23), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N24), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -18,7 +18,7 @@ Every rule in [CONTENT-MODULE-STRUCTURE.md › Rules this layout enforces](CONTE
 
   There is also `@slaag/core/notifications/testing` (the fakes), for tests only, as for Content and Identity.
 
-- **No other context imports Notifications.** They publish events (N2). The dependency rules refuse any import from `content/`, `identity/` and later contexts.
+- **No other context imports Notifications.** They publish events (N2). The dependency rules refuse any import from `content/`, `identity/` and later contexts. **One exception:** Billing may import the event type `FeeChangeNoticeOutcome` from the public entry point, and nothing else (N24).
 - **One file knows each provider.** Only `adapters/outbound/email-sender/` imports the SES library, only `push-sender/` the FCM one, and only `email-feedback/` knows SNS. Provider IDs never leave them.
 - **Secrets and addresses live only in memory, only while sending.** `application/content/` returns them and `adapters/outbound/` uses them. They are never saved, logged, put in an error message or passed to a job. The type that holds them (`ReadyEmail`) refuses to be serialised, and a test searches tables and logs for them.
 - **No provider call inside a transaction**, and no provider call, rendering or read of another context in an event handler: the outbox relay holds its rows while handlers run (`packages/core/src/shared/adapters/drizzle/outbox-relay.ts`).
@@ -57,6 +57,7 @@ notifications/
 │   ├── for-parent-screens.ts                ← NotificationsForParentScreens
 │   ├── for-devices.ts                       ← NotificationsForDevices
 │   ├── alert-types.ts                       ← re-exports domain/contract/alert-types.ts
+│   ├── events.ts                            ← re-exports domain/contract/events.ts (N24)
 │   └── index.ts
 │
 ├── domain/                                  ← RING 1: pure; no I/O, no framework
@@ -85,7 +86,9 @@ notifications/
 │   │   ├── blocked-address.ts ①
 │   │   └── feedback-rule.ts                 ← permanent bounce blocks all; complaint leaves essential ①
 │   ├── notification-settings.ts             ← every decided default, in one place ①
-│   └── contract/alert-types.ts              ← the published keys, defined once ①
+│   └── contract/
+│       ├── alert-types.ts                   ← the published keys, defined once ①
+│       └── events.ts                        ← FeeChangeNoticeOutcome, the only published event (N24)
 │
 ├── application/                             ← RING 2: use cases, content, queries, ports
 │   ├── deps.ts                              ← NotificationsAdapters: every port, in one type ①
@@ -225,13 +228,13 @@ notification-templates/
 
 ## `packages/db/src/schema/notifications/`
 
-Schema **`notifications`**, fully relational, in the next migration (0013) with a role `slaag_notifications`, like `packages/db/migrations/0011_identity_roles.sql`. The role reads and writes its own schema and nothing else: it publishes no events, so it gets no rights on the outbox. `packages/db/drizzle.config.ts` gains the schema.
+Schema **`notifications`**, fully relational, in the next migration (0013) with a role `slaag_notifications`, like `packages/db/migrations/0011_identity_roles.sql`. The role reads and writes its own schema and nothing else: in step 1 it publishes no events, so it gets no rights on the outbox; step 2 adds the right to insert there, for `FeeChangeNoticeOutcome` (N24). `packages/db/drizzle.config.ts` gains the schema.
 
 ```
 notifications/
 ├── notices.ts               ← notices: alert_type, source_key UNIQUE, brand_id (null: staff), account_id (null: staff,
 │                              sign-in and deletion emails), subject IDs in named columns, language where the event
-│                              gives it, data for billing figures (amount in cents, date), due_at, stale_after, state ①
+│                              gives it, data for billing figures (amount in cents, date), due_at, deadline (payment problem only, N24), stale_after, state ①
 ├── deliveries.ts            ← deliveries: notice_id, recipient_kind + recipient_ref (user | heldDelivery |
 │                              invitation), channel, push_registration_id, lane, state, attempts, next_attempt_at,
 │                              lease_until, lease_token, drop_reason, sent_at, accepted_at + accepted_attempt,
@@ -309,6 +312,8 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | Identity unavailable until a verification email is stale | Growing pauses, never sent, listed for staff |
 | The report arrives before the send returns, then the worker dies before tx 3 | One provider call, Sent, Identity's copy cleaned up (N22) |
 | The report arrives after the billing wait ended | Failed → Sent; a staff resend is refused (N22) |
+| A payment failure found 23 hours late | The deadline is still one day after the failure; sent late → listed for staff as missed (N24) |
+| A fee change email that is accepted, dropped, unconfirmed, or bounces after acceptance | One `FeeChangeNoticeOutcome` per change of outcome, in the same transaction as the delivery (N24) |
 | Billing notice with a timeout: feedback arrives, or doesn't | Never a second email (AC-A15) |
 | Prep session done, moved or account suspended before the reminder | Dropped with the right reason (AC-O3) |
 | Sibling unlinked on a shared phone | Only that child's push stops |

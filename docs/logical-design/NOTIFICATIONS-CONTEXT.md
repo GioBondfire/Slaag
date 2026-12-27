@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N23 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N24 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -162,12 +162,19 @@ Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "
 | **Access** | Prep alerts and the digest are sent only while the account has access. A suspended family isn't told to go and practise |
 | **Retry** | Email: back-off with jitter, up to 24 h or until stale. Push: at most 3 attempts within 10 min. A refusal for good is never retried |
 | **Unknown outcome** | A timeout or crash after the request left means nobody knows whether it was sent. **Most types send again:** a duplicate is harmless and a missing one isn't. **Billing notices wait** for the email provider's own report, because AC-A15 allows no second one (N6) |
+| **Billing deadlines** (N24) | The payment problem email is due within a day **of the failed payment**, not of our finding out: `BillingNoticeDue` carries that deadline. A late email is still sent while it isn't stale, and the missed deadline is listed for staff. For a fee change email, every outcome is reported to Billing, which charges nobody the new fee without proof |
 | **Staff alerts name IDs** | Never a child's name or a family's address: they link to the record in the back office |
 | `NotificationSettings` | Decided defaults in one place: lanes and their limits; retry delays; staleness per type; reminder spread 90 s; digest Sunday 18:00; feedback wait 2 min (billing 15 min); retention 90 days, billing 12 months; registrations unused for 90 days removed; feedback reports 30 days; blocked addresses 12 months after the last report |
 
 ### 4.5 Domain events
 
-Notifications is the end of the line: **nothing outside consumes its events in v1**, so it publishes none. A future need (e.g. showing a bounce in the parent app) is a query, not an event.
+Notifications is the end of the line, with **one exception** (N24):
+
+| Event | Meaning | Consumer |
+|---|---|---|
+| `FeeChangeNoticeOutcome { noticeId, outcome, at }` | What happened to one fee change email. `accepted`: the email provider took it, and when. `notDelivered`: dropped, failed, unconfirmed after the wait, or bounced. A later fact replaces an earlier one: a late acceptance after `notDelivered`, a bounce after `accepted` | Billing only |
+
+It names no address and no parent. Any other future need (e.g. showing a bounce in the parent app) is a query, not an event.
 
 ---
 
@@ -311,7 +318,7 @@ These are **requests to those contexts**, to settle when each is built.
 | **Content** | An event at 80% and 100% of the monthly AI budget | Small addition |
 | **Account** | `AccountForNotifications` (reads in section 7); `ParentInvited { invitationId, brand, language }`, with the address collected at send time as for Identity; `AccountDeletionCompleted { deletionId, finalDeliveryId, brand, language }` | Account not designed yet |
 | **Prep** | `PrepForNotifications` (reads in section 7); events `StrategySwitchSuggested` and `NotEnoughTime`; `SessionScheduled { session, child, account, brand, scheduledAt }` again whenever the time changes | Prep not designed yet |
-| **Billing** | `BillingNoticeDue` as designed | Ready |
+| **Billing** | `BillingNoticeDue` with `noticeId` and, for a payment problem, `deadline`; handles `FeeChangeNoticeOutcome` (N24) | Designed; Billing isn't built |
 
 ### 9.3 The published interface
 
@@ -326,7 +333,7 @@ NotificationsForBackOffice      deliveryHistory(actor, account), failedEssential
 NotificationsForWorker          the loops, jobs and event handlers
 ```
 
-**No `notify()` for other contexts** (N2). They publish events.
+**No `notify()` for other contexts** (N2). They publish events. Billing alone also handles one event from here (section 4.5).
 
 ---
 
@@ -407,6 +414,7 @@ All accepted by the owner, 2026-12-27.
 | N21 | **Provider reports are reduced to the fields we need on arrival**; a blocked address is hashed from the address in the report, not the User's current one; repeats are recognised by report ID; hashes go after 12 months ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 1; owner, 2026-12-27) | Keeping the full report would store addresses past an account deletion (AC-A17) and break N12 | Keeping the raw report for 30 days |
 | N22 | **A provider's acceptance is saved whenever it arrives and checked before any repeat**; acceptance and non-delivery are separate facts; Identity's `finishDelivery` also runs when the outcome is learned from a report, except after the first deletion email (N18) ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 2; owner, 2026-12-27) | A report can overtake the worker's own result; ignoring it would send a billing email twice | Using reports only for Unconfirmed deliveries |
 | N23 | **Prepare first, then mark "dispatching", then send**; the mark needs a live claim with enough time left. **Accepted remainder:** a worker frozen between its last check and the send can still cause a duplicate; no call to an outside service can rule that out ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 3; owner, 2026-12-27) | Tells "certainly not sent" from "maybe sent", so only real doubts wait for a report or for staff | One lease over the whole attempt |
+| N24 | **Billing emails are measured from the right moment, and a fee change needs proof.** The payment problem deadline counts from the failed payment. Notifications reports every fee change email's outcome to Billing; "sent" means accepted by the email provider and not bounced ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 4; owner, 2026-12-27) | AC-A39 promises 30 days counted from the email, and only Notifications knows when, or whether, it went out | Billing assuming the email went out when it scheduled the change |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
@@ -426,7 +434,7 @@ Each step works on its own.
 | Step | Delivers | Needs |
 |---|---|---|
 | **1. Sign-in emails** | Notices, deliveries, urgent lane, email sending and feedback, templates for Identity's six emails | Identity only. **Unblocks every parent sign-up** ([IDENTITY-BUILD.md › Left to do](IDENTITY-BUILD.md#left-to-do)) |
-| **2. Billing, invitations, deletion** | Essential notices, unknown-outcome rule for billing | Account, Billing |
+| **2. Billing, invitations, deletion** | Essential notices, unknown-outcome rule for billing, deadlines and `FeeChangeNoticeOutcome` | Account, Billing |
 | **3. Push and Prep alerts** | Registrations, push lane, mutes, reminders. With Prep this completes the tracer bullet | Prep, Account, the Android app |
 | **4. Staff alerts** | Usage limits, Content | Small additions to both |
 | **5. Weekly digest** | Bulk lane, unsubscribe | Prep; due at launch (February 2027) |

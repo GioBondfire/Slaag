@@ -82,7 +82,7 @@ The **published contract** (`Access`, lifecycle events, billing-notice events) i
 
 | Aggregate | Identity | Holds | Invariants |
 |---|---|---|---|
-| **Product** | `ProductId` (stable key, e.g. `prep`) per brand | Name message key, **standard fee history** (amount, currency, effective from billing date), active flag | At most one standard fee in force on any date; a new fee takes effect only on a billing date at least the notice period (30 days) after it is scheduled |
+| **Product** | `ProductId` (stable key, e.g. `prep`) per brand | Name message key, **standard fee history** (amount, currency, effective from billing date), active flag | At most one standard fee in force on any date; a new fee is scheduled at least 37 days before the billing date it starts on; an account pays it only once its own notice is proven (B15), so accounts can move on different dates |
 | **BillingAccount** | `BillingAccountId`; unique on (account, brand) | Account, brand, billing day (setting, the **2nd**), **mandates** (one live at most, plus past ones), **payment standing**, the open **failure episode**, pending **amount change**, staff flags | At most one live mandate (a second activation is ended and refunded and staff are flagged); standing moves only through the rules in section 5; at most **one overdue notice and one suspension notice per failure episode**; each provider fact applied at most once (fact ID recorded in the same transaction) and a fact older than the last one applied for the same mandate and cycle never moves the state backwards |
 | **PaymentMandate** *(entity inside BillingAccount)* | `PaymentMandateId` | Opaque provider reference (the provider's own token lives only in the adapter's mapping table), checkout reference, state (Pending → Live → Paused → Ended, or Pending → Abandoned), initial amount, **recurring amount**, next collection date and **collections completed** as last seen at the provider, created/ended reasons. No card details: the provider doesn't share them (spike, 2026-12-01) | Ended and Abandoned are final; only a Live or Paused mandate can be charged, updated or ended at the provider; Slaag never pauses a mandate itself (a provider pause skips a collection) |
 | **Subscription** | `SubscriptionId`; unique on (billing account, product) | Product, status (section 5), **fee terms** (standard fee or, after launch, offer discount with months remaining), **paid-through date**, "has started" flag, status history with triggering fact or actor and reason, cancellation reason, suspension and cancellation dates (retention, D4) | One per billing account and product, for ever; `SubscriptionStarted` published **once** (first activation), later activations publish `SubscriptionReactivated`; Access only in Active or Cancelling; at most one offer discount per account, brand and product (after launch) |
@@ -102,7 +102,7 @@ The **published contract** (`Access`, lifecycle events, billing-notice events) i
 | `PaymentStanding` | Good · Overdue · Suspended (no standing before the first live mandate) |
 | `FailureEpisode` | Opened by the first failed collection on a Good standing; closed by a successful payment, by suspension ending in reactivation, or by cancellation; records whether its overdue and suspension notices went out |
 | `FeeTerms` | Standard (follows the product's fee) or discounted (offer, discount, months remaining; after launch) |
-| `AmountChange` | New recurring amount, effective billing date, reason (fee change, offer ended, subscription added or ended), state (Scheduled → Requested → Confirmed, or Unconfirmed → flagged) |
+| `AmountChange` | New recurring amount, effective billing date, for a fee change its `noticeId` and the notice's outcome, reason (fee change, offer ended, subscription added or ended), state (Scheduled → Requested → Confirmed, or Unconfirmed → flagged) |
 | `CancellationReason` | Not being used · not getting the benefit I expected · can't afford it · other (free text) · cooling-off refund · account deleted · provider cancelled |
 | `ProviderFact` | Provider-neutral fact from the translator (section 4.4) |
 | `CollectionCheck` | What the provider reports for a mandate after its run date: collections completed, next run date, status. Compared with the last values seen to tell a successful, failed or skipped collection |
@@ -118,9 +118,9 @@ The **published contract** (`Access`, lifecycle events, billing-notice events) i
 | **Cancellation effect** | If paid-through is in the future → **Cancelling** until then, then **Cancelled**; otherwise (e.g. while Overdue or Suspended) → **Cancelled** at once. Cancelling the last subscription ends the live mandate at the provider **immediately** (decision 2026-11-26); cancelling one of several lowers the recurring amount (D9) |
 | **Cooling-off** (AC-A38) | Within **7 days** of a subscription's first charge, a system administrator can refund that charge in full; the subscription is **Cancelled** at once (reason: cooling-off refund) and Access ends. Later refunds are a staff decision, recorded the same way, with no automatic status change |
 | **Recurring amount** | Sum of the active subscriptions' current fees (after any discount) on the effective billing date. Any change goes through one **AmountChange** process (section 5) |
-| **Standard fee change** (AC-A39) | Applies to **every** subscription on standard fee terms, from the first billing date at least 30 days after the notice; each affected billing account gets a notice and an amount change. Discounted subscriptions keep their discount, which after launch is calculated on the new standard fee (O-B7) |
+| **Standard fee change** (AC-A39) | Applies to **every** subscription on standard fee terms; each affected billing account gets a notice and an amount change. It is scheduled **at least 37 days** before the billing date, and **takes effect only with proof** (B15): the email for that date was accepted at least 30 days before it and didn't bounce. Without proof the account keeps the old fee, its change moves to the next billing date that fits, and a new notice with the new date goes out. Discounted subscriptions keep their discount, which after launch is calculated on the new standard fee (O-B7) |
 | **Allocation** | A charge is split into lines per subscription by each subscription's fee for that period; a difference becomes an unallocated line and a staff flag |
-| `BillingSettings` | Decided defaults in one place: billing day 2; cooling-off 7 days; fee-change notice 30 days; checkout expiry 60 min; amount-change lead time 5 days before the billing date; reconciliation daily at 03:00 (Africa/Johannesburg); retention 12 months; provider minimum amount |
+| `BillingSettings` | Decided defaults in one place: billing day 2; cooling-off 7 days; fee-change notice 30 days, scheduled at least 37 days ahead; checkout expiry 60 min; amount-change lead time 5 days before the billing date; reconciliation daily at 03:00 (Africa/Johannesburg); retention 12 months; provider minimum amount |
 
 ### 4.4 Provider facts (the translator's only output)
 
@@ -155,7 +155,7 @@ Two sources feed **provider-neutral facts** into the aggregates (consolidation S
 | `SubscriptionSuspended { … }` | Subscription moves to Suspended | Marketing, Notifications |
 | `SubscriptionCancelled { …, reason }` | Subscription moves to **Cancelling**, or straight to Cancelled | Marketing, Notifications |
 | `AccessChanged { account, brand, product, granted }` | Access flips | Read models, caches that must drop (none in year 1; Access is read live) |
-| `BillingNoticeDue { billingAccount, account, brand, kind, data }` | A notice a Parent should get; `kind` ∈ payment overdue · suspended (with reactivation deep link) · reactivated · cancellation confirmed · fee changing (amount, date) · refund issued · discount ending (D8) | Notifications only |
+| `BillingNoticeDue { noticeId, billingAccount, account, brand, kind, data, deadline? }` | A notice a Parent should get; `deadline` for payment overdue only: one day after the failed attempt; `kind` ∈ payment overdue · suspended (with reactivation deep link) · reactivated · cancellation confirmed · fee changing (amount, date) · refund issued · discount ending (D8) | Notifications only |
 
 Billing notices are a separate event from the lifecycle facts: they say *what to tell the parent*, never *what state the subscription is in*. The state machine stays private.
 
@@ -244,8 +244,10 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | Use case | Actor | Does |
 |---|---|---|
 | `EndMandate(mandate, reason)` | Job | `PaymentGateway.endMandate`; ≤6 attempts over ~24 h, then staff flag. Used for cancellation, replaced mandates (reactivation), a second live mandate and account deletion |
-| `ScheduleStandardFeeChange(product, amount, effectiveFrom)` | System administrator | Checks the notice period; creates an amount change on every affected billing account; `BillingNoticeDue(fee changing)` |
-| `RequestAmountChanges` | Scheduler, daily | Amount changes due within the lead time → `PaymentGateway.changeAmount` |
+| `ScheduleStandardFeeChange(product, amount, effectiveFrom)` | System administrator | Checks the 37 days; creates an amount change on every affected billing account; `BillingNoticeDue(fee changing)` |
+| `RecordFeeChangeNoticeOutcome(FeeChangeNoticeOutcome)` | Event handler | Saves the outcome on the amount change with that `noticeId`. `notDelivered` → staff flag, so staff can contact the parent. After the new amount was already requested at the provider → the old amount is requested again (B15) |
+| `PostponeUnprovenFeeChanges` | Scheduler, daily | Fee changes 30 days or less before their billing date without proof → moved to the next billing date at least 37 days away, with a new `BillingNoticeDue(fee changing)` and a staff flag |
+| `RequestAmountChanges` | Scheduler, daily | Amount changes due within the lead time, and for a fee change only with proof → `PaymentGateway.changeAmount` |
 | `FlagUnconfirmedAmountChanges` | Scheduler, daily | Unconfirmed the day before the billing date → staff flag (AC-A33) |
 
 ### 6.5 Staff (back office)
@@ -288,8 +290,8 @@ The merchant credentials per brand, the provider's tokens, field names and statu
 |---|---|---|
 | **Parent web server functions** (web only; the Android app never calls checkout, AC-A13) | Parents | 6.1 starts, 6.3 actions, `billingOverview` |
 | **Provider-notification route** | Payment provider | `ReceiveProviderNotification` |
-| **Job handlers** | Job queue | `ApplyProviderFacts`, `ExpireCheckouts`, `CheckCollections`, `CompleteCancellations`, `EndMandate`, `RequestAmountChanges`, `FlagUnconfirmedAmountChanges` |
-| **Domain event handlers** | Outbox events | `ApplyStandingToSubscriptions`, `EraseBillingData` |
+| **Job handlers** | Job queue | `ApplyProviderFacts`, `ExpireCheckouts`, `CheckCollections`, `CompleteCancellations`, `EndMandate`, `PostponeUnprovenFeeChanges`, `RequestAmountChanges`, `FlagUnconfirmedAmountChanges` |
+| **Domain event handlers** | Outbox events | `ApplyStandingToSubscriptions`, `RecordFeeChangeNoticeOutcome`, `EraseBillingData` |
 | **Back-office server functions** | System administrators | 6.5, fee schedule, timelines |
 | **Published interface** (in-process) | Request-context resolver, Account, read models | `access`, `billingOverview` |
 
@@ -334,7 +336,8 @@ plus the events in section 4.5. Never mandate references, provider statuses, pay
 
 **Standard fee change**
 1. Administrator schedules R169 from 2 April on 20 February → every billing account on standard terms gets an amount change and a notice.
-2. Five days before 2 April: `changeAmount` → the collection check shows the new amount → confirmed; anything unconfirmed on 1 April → staff flag.
+2. Notifications reports each email's outcome. An account whose email wasn't accepted by 3 March, or bounced, stays on the old fee and gets a new notice for a later billing date.
+3. Five days before 2 April, for the proven ones: `changeAmount` → the collection check shows the new amount → confirmed; anything unconfirmed on 1 April → staff flag.
 
 **Second product (later, D9)**
 1. Parent adds product B on the 15th and confirms the new monthly total → subscription B Active at once, **free until the next 2nd** → amount change on the live mandate: recurring = A + B from the next 2nd → one charge with two lines from then on. No once-off charge: an ad-hoc charge on a subscription mandate always takes the recurring amount (spike). Once-off purchases go through their own checkout.
@@ -351,7 +354,7 @@ plus the events in section 4.5. Never mandate references, provider statuses, pay
 | B3 | Room for more products, billed together | **Split from day 1:** `Subscription` per product, `BillingAccount` per account and brand with the mandate and payment standing, `Charge` with one line per subscription; one product at launch; second products and multi-line charges deferred (D9) |
 | B4 | Undo a cancellation while Cancelling | The mandate is **ended at the provider at once**; resuming is a new checkout with the first collection on the next billing date |
 | B5 | Refunds and invoices | **7-day cooling-off refund** of the first charge by a system administrator (subscription cancelled at once); other refunds at staff discretion; **no Slaag invoices** in year 1, the provider's receipt is the parent's record |
-| B6 | Standard fee changes | **Everyone moves** to the new fee from a billing date at least **30 days** after a notice; one amount-change process shared with offer reversion |
+| B6 | Standard fee changes | **Everyone moves** to the new fee from a billing date at least **30 days** after a notice that is proven sent (B15); one amount-change process shared with offer reversion |
 | B7 | Arrears on reactivation | Not collected; reactivation is a new pro-rata start |
 | B8 | Who may act on billing | Any Parent member of the account; staff actions by system administrators in year 1 |
 | B9 | Provider behaviour (spike O-B1, 2026-12-01) | Confirmed in the sandbox: onsite/redirect subscription checkout, ITNs with signature/source/validation, `fetch` status, amount change, pause/unpause, cancel by API with a `CANCELLED` ITN, R0 initial amount, R5 minimum. **Not available or not confirmed:** card details, card-expiry signal, failure and final-retry notifications, card-update notification. Design follows what was confirmed (decision 2026-12-02: no follow-up with the provider). Details: [PAYFAST-SANDBOX-SPIKE.md](../spikes/PAYFAST-SANDBOX-SPIKE.md#7-findings) |
@@ -360,6 +363,7 @@ plus the events in section 4.5. Never mandate references, provider statuses, pay
 | B12 | Second product mid-month (O-B2) | **No once-off charge:** the new product is free until the next billing date, then the recurring amount becomes the sum of the subscriptions (amount change). Ad-hoc charges on a subscription mandate always take the recurring amount |
 | B13 | Once-off purchases | Always through their **own checkout** (card entered each time). **No tokenisation agreements** (decision 2026-12-02) |
 | B14 | Mandate without an initial amount (O-B3) and first periods under the minimum (O-B4) | **R0.00 initial amount**, first collection on the next billing date (confirmed); minimum for any charge **R5.00** |
+| B15 | Proof of notice and deadlines (Notifications [review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 4, 2026-12-27) | **No proof, no increase:** a fee change applies to an account only if its email was accepted at least 30 days before the billing date and didn't bounce; scheduled at least 37 days ahead, leaving a week to fix problems. The overdue notice's deadline counts from the failed attempt; the provider gives no time for it, so it is taken as the **end of the billing day** |
 
 ### Still open
 | # | Open point | Suggested direction |
