@@ -15,6 +15,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "The hand-over token of child mode"
+      },
+      "child": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A child's access token"
       }
     },
     "schemas": {},
@@ -1147,6 +1152,407 @@
                         "localDataAction"
                       ]
                     }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/notifications/preferences": {
+      "post": {
+        "operationId": "preferences",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "alertType": {
+                            "type": "string",
+                            "enum": [
+                              "testAdded",
+                              "testChanged",
+                              "sessionDue",
+                              "sessionMissed",
+                              "sessionCompleted",
+                              "portionCompleted",
+                              "strategySwitched",
+                              "strategySwitchSuggested",
+                              "notEnoughTime",
+                              "weeklyDigest"
+                            ]
+                          },
+                          "channels": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "channel": {
+                                  "type": "string",
+                                  "enum": [
+                                    "email",
+                                    "push"
+                                  ]
+                                },
+                                "muted": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "channel",
+                                "muted"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "alertType",
+                          "channels"
+                        ]
+                      }
+                    },
+                    "hasPhone": {
+                      "type": "boolean"
+                    },
+                    "emailBlocked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "alerts",
+                    "hasPhone",
+                    "emailBlocked"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/notifications/set-mute": {
+      "post": {
+        "operationId": "setMute",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "alertType": {
+                    "type": "string",
+                    "enum": [
+                      "testAdded",
+                      "testChanged",
+                      "sessionDue",
+                      "sessionMissed",
+                      "sessionCompleted",
+                      "portionCompleted",
+                      "strategySwitched",
+                      "strategySwitchSuggested",
+                      "notEnoughTime",
+                      "weeklyDigest"
+                    ]
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "push"
+                    ]
+                  },
+                  "muted": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "alertType",
+                  "channel",
+                  "muted"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "saved"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/notifications/register-push": {
+      "post": {
+        "operationId": "registerPush",
+        "security": [
+          {
+            "parent": []
+          },
+          {
+            "child": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "installationId": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 200,
+                    "description": "The app's own random ID for this installation"
+                  },
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "The FCM registration token"
+                  },
+                  "allowed": {
+                    "type": "boolean",
+                    "description": "Whether the phone lets the app show notifications"
+                  }
+                },
+                "required": [
+                  "installationId",
+                  "token",
+                  "allowed"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "registered",
+                        "notNeeded"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/v1/notifications/unregister-push": {
+      "post": {
+        "operationId": "unregisterPush",
+        "security": [
+          {
+            "parent": []
+          },
+          {
+            "child": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "installationId": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 200,
+                    "description": "The app's own random ID for this installation"
+                  }
+                },
+                "required": [
+                  "installationId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "removed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
                   ]
                 }
               }

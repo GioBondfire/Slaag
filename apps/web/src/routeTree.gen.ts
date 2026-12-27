@@ -10,18 +10,31 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiEmailFeedbackRouteImport } from './routes/api/email-feedback'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiEmailUnsubscribeRouteImport } from './routes/api/email/unsubscribe'
 import { Route as ApiMobileV1AuthSplatRouteImport } from './routes/api/mobile/v1/auth/$'
 import { Route as ApiMobileV1IdentitySplatRouteImport } from './routes/api/mobile/v1/identity/$'
+import { Route as ApiMobileV1NotificationsSplatRouteImport } from './routes/api/mobile/v1/notifications/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEmailFeedbackRoute = ApiEmailFeedbackRouteImport.update({
+  id: '/api/email-feedback',
+  path: '/api/email-feedback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEmailUnsubscribeRoute = ApiEmailUnsubscribeRouteImport.update({
+  id: '/api/email/unsubscribe',
+  path: '/api/email/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMobileV1AuthSplatRoute = ApiMobileV1AuthSplatRouteImport.update({
@@ -35,46 +48,79 @@ const ApiMobileV1IdentitySplatRoute =
     path: '/api/mobile/v1/identity/$',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiMobileV1NotificationsSplatRoute =
+  ApiMobileV1NotificationsSplatRouteImport.update({
+    id: '/api/mobile/v1/notifications/$',
+    path: '/api/mobile/v1/notifications/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/email-feedback': typeof ApiEmailFeedbackRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/mobile/v1/auth/$': typeof ApiMobileV1AuthSplatRoute
   '/api/mobile/v1/identity/$': typeof ApiMobileV1IdentitySplatRoute
+  '/api/mobile/v1/notifications/$': typeof ApiMobileV1NotificationsSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/email-feedback': typeof ApiEmailFeedbackRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/mobile/v1/auth/$': typeof ApiMobileV1AuthSplatRoute
   '/api/mobile/v1/identity/$': typeof ApiMobileV1IdentitySplatRoute
+  '/api/mobile/v1/notifications/$': typeof ApiMobileV1NotificationsSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/email-feedback': typeof ApiEmailFeedbackRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/mobile/v1/auth/$': typeof ApiMobileV1AuthSplatRoute
   '/api/mobile/v1/identity/$': typeof ApiMobileV1IdentitySplatRoute
+  '/api/mobile/v1/notifications/$': typeof ApiMobileV1NotificationsSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/api/auth/$' | '/api/mobile/v1/auth/$' | '/api/mobile/v1/identity/$'
+    | '/'
+    | '/api/email-feedback'
+    | '/api/auth/$'
+    | '/api/email/unsubscribe'
+    | '/api/mobile/v1/auth/$'
+    | '/api/mobile/v1/identity/$'
+    | '/api/mobile/v1/notifications/$'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/api/auth/$' | '/api/mobile/v1/auth/$' | '/api/mobile/v1/identity/$'
+    | '/'
+    | '/api/email-feedback'
+    | '/api/auth/$'
+    | '/api/email/unsubscribe'
+    | '/api/mobile/v1/auth/$'
+    | '/api/mobile/v1/identity/$'
+    | '/api/mobile/v1/notifications/$'
   id:
     | '__root__'
     | '/'
+    | '/api/email-feedback'
     | '/api/auth/$'
+    | '/api/email/unsubscribe'
     | '/api/mobile/v1/auth/$'
     | '/api/mobile/v1/identity/$'
+    | '/api/mobile/v1/notifications/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiEmailFeedbackRoute: typeof ApiEmailFeedbackRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiEmailUnsubscribeRoute: typeof ApiEmailUnsubscribeRoute
   ApiMobileV1AuthSplatRoute: typeof ApiMobileV1AuthSplatRoute
   ApiMobileV1IdentitySplatRoute: typeof ApiMobileV1IdentitySplatRoute
+  ApiMobileV1NotificationsSplatRoute: typeof ApiMobileV1NotificationsSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -86,11 +132,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/email-feedback': {
+      id: '/api/email-feedback'
+      path: '/api/email-feedback'
+      fullPath: '/api/email-feedback'
+      preLoaderRoute: typeof ApiEmailFeedbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/email/unsubscribe': {
+      id: '/api/email/unsubscribe'
+      path: '/api/email/unsubscribe'
+      fullPath: '/api/email/unsubscribe'
+      preLoaderRoute: typeof ApiEmailUnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mobile/v1/auth/$': {
@@ -107,14 +167,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMobileV1IdentitySplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mobile/v1/notifications/$': {
+      id: '/api/mobile/v1/notifications/$'
+      path: '/api/mobile/v1/notifications/$'
+      fullPath: '/api/mobile/v1/notifications/$'
+      preLoaderRoute: typeof ApiMobileV1NotificationsSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiEmailFeedbackRoute: ApiEmailFeedbackRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiEmailUnsubscribeRoute: ApiEmailUnsubscribeRoute,
   ApiMobileV1AuthSplatRoute: ApiMobileV1AuthSplatRoute,
   ApiMobileV1IdentitySplatRoute: ApiMobileV1IdentitySplatRoute,
+  ApiMobileV1NotificationsSplatRoute: ApiMobileV1NotificationsSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

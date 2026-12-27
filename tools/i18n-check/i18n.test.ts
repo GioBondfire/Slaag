@@ -14,10 +14,10 @@ function uiSources(dir: string): string[] {
 }
 
 describe("AC-X1: no hard-coded user-facing text", () => {
-  it("finds none in the apps' UI source", () => {
+  it("finds none in the apps' UI source or the email layout", () => {
     const apps = readdirSync(join(ROOT, "apps"), { withFileTypes: true }).filter((e) => e.isDirectory());
-    const found = apps
-      .flatMap((app) => uiSources(join(ROOT, "apps", app.name, "src")))
+    const found = [...apps.map((app) => join(ROOT, "apps", app.name, "src")), join(ROOT, "packages/notification-templates/src")]
+      .flatMap(uiSources)
       .flatMap((file) => findHardCodedText(readFileSync(file, "utf8"), relative(ROOT, file)))
       .map((f) => `${f.file}:${f.line} ${JSON.stringify(f.text)}`);
     expect(found).toEqual([]);

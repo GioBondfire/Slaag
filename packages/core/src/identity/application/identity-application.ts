@@ -7,9 +7,11 @@ import type { IdentityForResolver } from "../public/for-resolver.js";
 import type { IdentityAdapters } from "./deps.js";
 import { createProviderHooks } from "./provider-hooks.js";
 import { authenticate } from "./queries/authenticate.js";
-import { getEmailAddress, isEmailVerified } from "./queries/email-of-user.js";
+import { getEmailAddress, getProvenEmailAddress, isEmailVerified } from "./queries/email-of-user.js";
 import { getCurrentPermissions } from "./queries/get-current-permissions.js";
 import { getLinkedDevices } from "./queries/get-linked-devices.js";
+import { getStaffWith } from "./queries/get-staff-with.js";
+import { isPushHolderLive } from "./queries/is-push-holder-live.js";
 import { isSignInMethodLive } from "./queries/is-sign-in-method-live.js";
 import { supportUserLookup } from "./queries/support-user-lookup.js";
 import { takeDelivery } from "./queries/take-delivery.js";
@@ -46,7 +48,14 @@ export function createIdentityApplication(deps: IdentityAdapters) {
   const forAccount: IdentityForAccount = { createChildUser: createChildUser(deps), isEmailVerified: isEmailVerified(deps), getEmailAddress: getEmailAddress(deps) };
   const forParentScreens: IdentityForParentScreens = { getLinkedDevices: getLinkedDevices(deps) };
   const forPrep: IdentityForPrep = { isSignInMethodLive: isSignInMethodLive(deps) };
-  const forNotifications: IdentityForNotifications = { takeDelivery: takeDelivery(deps), finishDelivery: finishDelivery(deps) };
+  const forNotifications: IdentityForNotifications = {
+    takeDelivery: takeDelivery(deps),
+    finishDelivery: finishDelivery(deps),
+    getEmailAddress: getProvenEmailAddress(deps),
+    getUnprovenEmailAddress: getEmailAddress(deps),
+    isPushHolderLive: isPushHolderLive(deps),
+    getStaffWith: getStaffWith(deps),
+  };
 
   return {
     forResolver,

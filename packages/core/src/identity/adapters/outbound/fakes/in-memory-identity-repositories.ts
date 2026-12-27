@@ -46,6 +46,7 @@ export function inMemoryIdentityRepositories(tables: InMemoryTables, usage: Usag
       },
       lockStaffPermissions: async () => {},
       countActiveAdministrators: async (except) => (await users.filter((u) => u.id !== except)).filter((u) => u.isActiveAdministrator).length,
+      activeStaffWith: async (permission) => (await users.filter((u) => u.staffPermissions.includes(permission) && u.backOfficeActivatedAt !== null && u.erasedAt === null)).map((u) => u.id),
     },
     linkCodes: {
       async save(code) {

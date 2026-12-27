@@ -1,4 +1,4 @@
-// Token lint for UI code (apps/web, apps/backoffice, packages/ui): colours and sizes come from the brand tokens
+// Token lint for UI code (apps/web, apps/backoffice, packages/ui, packages/notification-templates): colours and sizes come from the brand tokens
 // (packages/brands/slaag.json → generated CSS variables and Mantine theme), never from literals.
 // Run: pnpm lint:ui.
 import tseslint from "typescript-eslint";
@@ -11,7 +11,7 @@ const message = "Use a brand token (a var(--…) CSS variable or a @slaag/ui com
 export default tseslint.config(
   { ignores: ["**/node_modules/**", "**/dist/**", "**/*.gen.ts", "**/paraglide/**"] },
   {
-    files: ["apps/web/**/*.{ts,tsx}", "apps/backoffice/src/**/*.{ts,tsx}", "packages/ui/**/*.{ts,tsx}"],
+    files: ["apps/web/**/*.{ts,tsx}", "apps/backoffice/src/**/*.{ts,tsx}", "packages/ui/**/*.{ts,tsx}", "packages/notification-templates/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     rules: {

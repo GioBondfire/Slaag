@@ -9,6 +9,7 @@ const env = {
   IDENTITY_SEAL_KEY: key32(),
   IDENTITY_SIGN_IN_SECRET: key32(),
   IDENTITY_SIGNING_KEYS: JSON.stringify([{ id: "k", state: "current", since: new Date().toISOString(), privateJwk: generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" }) }]),
+  NOTIFICATIONS_HASH_KEY: key32(),
   IDENTITY_SITES: JSON.stringify({ brands: {}, backOffice: { origin: "https://office.test/" } }),
 } as unknown as NodeJS.ProcessEnv;
 
@@ -19,7 +20,7 @@ describe("the back office's composition", () => {
     expect(identity.origin).toBe("https://office.test");
     expect(identity.hasGoogle).toBe(false);
     // Only what the back office may do: nothing here registers children or hands over apps.
-    expect(Object.keys(identity).sort()).toEqual(["forBackOffice", "forBackOfficeResolver", "hasGoogle", "origin", "signIn", "trustedProxyHops"]);
+    expect(Object.keys(identity).sort()).toEqual(["forBackOffice", "forBackOfficeResolver", "hasGoogle", "notifications", "origin", "signIn", "trustedProxyHops"]);
     expect(getDeps(env).content).toBeDefined();
   });
 });

@@ -1,6 +1,6 @@
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, getOAuthState } from "better-auth/api";
+import { APIError, createEmailVerificationToken, getOAuthState } from "better-auth/api";
 import { bearer } from "better-auth/plugins/bearer";
 import type { Db } from "../../../../shared/adapters/drizzle/types.js";
 import { DomainError } from "../../../../shared/kernel/errors.js";
@@ -26,6 +26,8 @@ export interface InstanceOptions {
   origin: string;
   /** Signs this instance's cookies and links. Different for every scope. */
   secret: string;
+  /** Signs verification links: the secret of the brand's web site, where every such link opens. */
+  verificationLinkSecret: string;
   google: GoogleClient | null;
   /** Read when a hook runs: the hooks exist only after the application is built. */
   hooks: () => ProviderHooks;
@@ -129,8 +131,11 @@ export function createBetterAuth(o: InstanceOptions) {
       sendOnSignUp: true,
       autoSignInAfterVerification: true,
       expiresIn: seconds(IdentitySettings.verificationLinkLifetime),
-      sendVerificationEmail: ({ user, token }) =>
-        hooks().emailRequested({ profileRef: user.id, kind: "verifyEmail", link: linkTo(o.origin, "verifyEmail", token), scope, language: currentFlow().language }),
+      async sendVerificationEmail({ user }) {
+        // The library's own token is signed for this app; one from Android would fail on the web page.
+        const token = await createEmailVerificationToken(o.verificationLinkSecret, user.email, undefined, seconds(IdentitySettings.verificationLinkLifetime), { userId: user.id });
+        await hooks().emailRequested({ profileRef: user.id, kind: "verifyEmail", link: linkTo(o.origin, "verifyEmail", token), scope, language: currentFlow().language });
+      },
       afterEmailVerification: (user) => hooks().emailProven({ profileRef: user.id, scope, at: new Date() }),
     },
     socialProviders: o.google ? { google: { ...o.google, disableSignUp: staff, includeGrantedScopes: false } } : {},

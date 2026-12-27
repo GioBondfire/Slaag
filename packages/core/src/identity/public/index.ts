@@ -2,6 +2,7 @@
 export * from "../domain/contract/events.js";
 export { FRESH_SIGN_IN_MS, isFresh, requireFreshSignIn } from "../domain/contract/fresh-sign-in.js";
 export { parseLinkCode } from "../domain/devices/link-code.js";
+export type { PushHolder } from "../domain/contract/push-holder.js";
 export type { LinkedDeviceSummary } from "../domain/contract/linked-device-summary.js";
 export type { Principal, RequestCredentials, SignInScope } from "../domain/contract/principal.js";
 export type { EmailKind, TakenDelivery } from "../domain/contract/taken-delivery.js";

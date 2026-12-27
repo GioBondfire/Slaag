@@ -7,7 +7,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "start": "tsx src/main.ts",
     "bootstrap-admin": "tsx src/identity/bootstrap-admin.ts",
-    "identity-secrets": "tsx src/identity/new-secrets.ts"
+    "identity-secrets": "tsx src/identity/new-secrets.ts",
+    "notifications-secrets": "tsx src/notifications/new-secrets.ts"
   },
   "dependencies": {
     "@slaag/core": "workspace:*",

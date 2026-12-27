@@ -75,6 +75,14 @@ function users(tx: Db): Users {
         .where(and(sql`'system_administrator' = any(${u.staffPermissions})`, sql`${u.backOfficeActivatedAt} is not null`, isNull(u.erasedAt), except ? ne(u.id, except) : undefined));
       return row?.n ?? 0;
     },
+    activeStaffWith: async (permission) =>
+      (
+        await tx
+          .select({ id: u.id })
+          .from(u)
+          .where(and(sql`${permission} = any(${u.staffPermissions})`, sql`${u.backOfficeActivatedAt} is not null`, isNull(u.erasedAt)))
+          .orderBy(u.id)
+      ).map((r) => r.id as UserId),
   };
 }
 

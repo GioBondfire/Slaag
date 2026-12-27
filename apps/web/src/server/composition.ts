@@ -9,6 +9,7 @@ import {
   type SignInHandler,
 } from "@slaag/core/identity/server";
 import type { SignInScope } from "@slaag/core/identity";
+import { createNotificationsAdapters, createNotificationsApplication, type NotificationsApplication, readNotificationsSecrets } from "@slaag/core/notifications/server";
 import type { Db } from "@slaag/core/shared/adapters";
 import { drizzle } from "@slaag/db/orm";
 import { Pool } from "pg";
@@ -22,6 +23,8 @@ export interface WebDeps {
   signIn(scope: SignInScope): SignInHandler;
   accounts: AccountDirectory;
   billing: BillingAccess;
+  /** Only what this app may do: it never sends. */
+  notifications: Pick<NotificationsApplication, "forParentScreens" | "forDevices" | "forEmailLinks">;
   /** Proxies in front of this server that append to X-Forwarded-For (TRUSTED_PROXY_HOPS). */
   trustedProxyHops: number;
 }
@@ -44,11 +47,14 @@ export async function compose(env: NodeJS.ProcessEnv, reads: { accounts: Account
   // Read first: a wrong setting stops the start before anything connects.
   const secrets = readIdentitySecrets(env);
   const sites = readIdentitySites(env);
+  const notificationsSecrets = readNotificationsSecrets(env);
   const db = drizzle(new Pool({ connectionString: url, max: Number(env.DB_POOL_SIZE ?? 10) })) as unknown as Db;
   const adapters = await createIdentityAdapters({ db, secrets, sites, account: reads.accounts, billing: reads.billing });
   const identity = createIdentityApplication(adapters);
+  const { forParentScreens, forDevices, forEmailLinks } = createNotificationsApplication(await createNotificationsAdapters({ db, secrets: notificationsSecrets, identity: identity.forNotifications }));
   return {
     identity,
+    notifications: { forParentScreens, forDevices, forEmailLinks },
     sites,
     signIn: handlersFor((scope) => adapters.signInHandlerFor(scope, identity.providerHooks)),
     ...reads,

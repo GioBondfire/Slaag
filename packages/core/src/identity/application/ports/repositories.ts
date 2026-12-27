@@ -18,6 +18,8 @@ export interface Users {
   /** One writer of staff permissions at a time, until the transaction ends (I61). */
   lockStaffPermissions(): Promise<void>;
   countActiveAdministrators(except?: UserId): Promise<number>;
+  /** Staff who hold exactly this permission, have signed in to the back office and aren't erased. */
+  activeStaffWith(permission: StaffPermission): Promise<UserId[]>;
 }
 
 export interface DeviceLinkCodes {

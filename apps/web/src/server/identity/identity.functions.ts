@@ -10,29 +10,14 @@ import {
   UnlinkDeviceRequest,
 } from "@slaag/contracts/identity";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
-import { getRequest, setResponseHeader, setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { getDeps, type WebDeps } from "../composition.js";
-import { toRefusal } from "../errors.js";
+import { respond } from "../respond.js";
 import type { RequestOf, ResponseOf } from "./operations.js";
 import { runOnWeb, startGoogleReauthentication } from "./web.js";
 
 // Every one is a POST: they change something or answer with somebody's data, and only a POST always
 // carries the Origin that web.ts checks (I53).
 
-const respond = createServerOnlyFn(async <T>(work: (deps: WebDeps, request: Request) => Promise<{ body: T; cookies: string[] }>): Promise<T> => {
-  try {
-    const { body, cookies } = await work(await getDeps(), getRequest());
-    if (cookies.length > 0) setResponseHeader("set-cookie", cookies);
-    return body;
-  } catch (err) {
-    const refusal = toRefusal(err);
-    setResponseStatus(refusal.status);
-    if (refusal.cookies.length > 0) setResponseHeader("set-cookie", [...refusal.cookies]);
-    // The client gets the message key and nothing else.
-    throw new Error(refusal.key);
-  }
-});
 const run = createServerOnlyFn(<N extends MobileIdentityOperation>(name: N, input: RequestOf<N>): Promise<ResponseOf<N>> => respond((deps, request) => runOnWeb(deps, request, name, input)));
 
 export const issueLinkCodeFn = createServerFn({ method: "POST" }).validator(IssueLinkCodeRequest).handler(({ data }) => run("issue-link-code", data));

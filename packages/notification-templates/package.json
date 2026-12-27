@@ -1,0 +1,26 @@
+{
+  "name": "@slaag/notification-templates",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Texts and layout of Slaag's emails and push messages. React lives here and nowhere in packages/core.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./content-types": "./src/content-types.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "gallery": "tsx gallery/build.ts"
+  },
+  "dependencies": {
+    "@react-email/render": "^2.3.2",
+    "@slaag/brands": "workspace:*",
+    "@slaag/i18n": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
+  }
+}

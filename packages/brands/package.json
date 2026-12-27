@@ -7,10 +7,11 @@
     "./slaag.json": "./slaag.json",
     "./*.css": "./dist/*.css",
     "./*.mantine": "./dist/*.mantine.ts",
+    "./*.email": "./dist/*.email.ts",
     "./assets/*": "./assets/*"
   },
   "scripts": {
-    "build": "node build-css.mjs && node build-mantine.mjs && node build-compose.mjs",
+    "build": "node build-css.mjs && node build-mantine.mjs && node build-email.mjs && node build-compose.mjs",
     "check:contrast": "node check-contrast.mjs"
   }
 }

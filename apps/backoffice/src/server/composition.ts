@@ -7,6 +7,7 @@ import {
   readIdentitySites,
   type SignInHandler,
 } from "@slaag/core/identity/server";
+import { createNotificationsAdapters, createNotificationsApplication, type NotificationsApplication, readNotificationsSecrets } from "@slaag/core/notifications/server";
 import type { Db } from "@slaag/core/shared/adapters";
 import { drizzle } from "@slaag/db/orm";
 import { Pool } from "pg";
@@ -20,11 +21,13 @@ export interface BackofficeDeps {
   content: ContentApplication;
 }
 
-/** Identity for staff. Only the parts the back office may use. */
+/** Identity for staff, and Notifications, which reads it. Only the parts the back office may use. */
 export interface BackofficeIdentity {
   forBackOfficeResolver: IdentityApplication["forBackOfficeResolver"];
   forBackOffice: IdentityApplication["forBackOffice"];
   signIn: SignInHandler;
+  /** Delivery history and the two staff actions on it. */
+  notifications: NotificationsApplication["forBackOffice"];
   /** The back office's own address: what a change's `Origin` must be (I53). */
   origin: string;
   hasGoogle: boolean;
@@ -75,11 +78,14 @@ export function getIdentity(env: NodeJS.ProcessEnv = process.env): Promise<Backo
 async function composeIdentity(env: NodeJS.ProcessEnv): Promise<BackofficeIdentity> {
   const secrets = readIdentitySecrets(env);
   const sites = readIdentitySites(env);
+  const notificationsSecrets = readNotificationsSecrets(env);
   const adapters = await createIdentityAdapters({ db: database(env), secrets, sites });
-  const { forBackOfficeResolver, forBackOffice, providerHooks } = createIdentityApplication(adapters);
+  const { forBackOfficeResolver, forBackOffice, forNotifications, providerHooks } = createIdentityApplication(adapters);
+  const notifications = createNotificationsApplication(await createNotificationsAdapters({ db: database(env), secrets: notificationsSecrets, identity: forNotifications }));
   return {
     forBackOfficeResolver,
     forBackOffice,
+    notifications: notifications.forBackOffice,
     signIn: adapters.signInHandlerFor({ app: "backOffice" }, providerHooks),
     origin: sites.backOffice.origin,
     hasGoogle: sites.backOffice.google !== null,
