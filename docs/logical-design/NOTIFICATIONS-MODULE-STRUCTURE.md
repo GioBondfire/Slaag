@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N32), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N33), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -338,6 +338,8 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | A prep session moves from 16:00 to 17:00 and back | One reminder at 16:00 (N31) |
 | Each row of NOTIFICATIONS-CONTEXT.md 9.2a, against Prep's fake now and the real Prep later | As the table |
 | Unsubscribe: a scanner opens either link; the one-click POST twice; a forwarded link; the logs searched for the token | Nothing changes; muted once; only that User's digest email in that brand; not found (N32) |
+| The owner changes, a curator leaves, a parent stays without billing rights, all while a message waits | To the new owner; dropped; no billing email (N33) |
+| Siblings on one phone: token renewed, then a late refusal for the old one; then one is unlinked | Both keep getting pushes; only the unlinked one stops (N33) |
 | Account deleted, then a late Prep event or a replayed invitation; the erasure racing the planner; the erasure repeated | Nothing is created or sent, except the two deletion emails (N27) |
 | A parent of two accounts in one brand, also in a second brand; one account is deleted | Their mutes, phones and the other account's deliveries stay, in both brands (N27) |
 | Contract suite per port, fake and real (provider sandbox) | TESTING.md › Adapter contract tests |

@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N32 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N33 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -158,7 +158,8 @@ Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "
 | **Audience** | Recipients are worked out **when the notice is planned**, not when the event arrives, so a parent added on Wednesday gets Thursday's reminder and a removed one doesn't |
 | **Mutes** (AC-O7) | Per User, brand, alert type and channel. A new parent starts with nothing muted. **A mute is final:** muting push for a type doesn't turn it into email, and muting email leaves push alone. |
 | **Parents without the app** (AC-O8) | Every alert to parents also goes out by email, so they miss none, **except the reminder at the prep session time** (AC-O2), which is push only. No replacement email is ever worked out. A child is never emailed; on the web the child sees in-app reminders |
-| **Still worth sending** | Asked just before every send. In order: not stale → type and lane not switched off → recipient still belongs (still a parent of the account, child still in it) → not muted since → address usable → the source context still stands by it (prep session still due, link still valid) |
+| **Still worth sending** | Asked just before every send. In order: not stale → type and lane not switched off → recipient still has **the role this alert is for** (N33): a parent of the account and the child still in it; for billing, still its **owner**; for staff, active and still holding the permission → not muted since → address usable → the source context still stands by it (prep session still due, link still valid) |
+| **Owner changed while a billing email waits** (N33) | The waiting delivery is dropped and one is planned for the new owner, unless the provider accepted the old one. If that is unknown, it is left to staff (N25) |
 | **Access** | Prep alerts and the digest are sent only while the account has access. A suspended family isn't told to go and practise |
 | **Retry** | Email: back-off with jitter, up to 24 h or until stale. Push: at most 3 attempts within 10 min. A refusal for good is never retried |
 | **Five-minute target** (AC-O1, O4; N30) | Alerts about something that just happened are claimed **before** prep session reminders in the push lane. The clock runs from when Slaag's server learns of it (a prep session finished offline counts from the sync; the text gives the time it really finished) to the provider accepting it. A missed target is measured, never a reason to drop: the alert still goes out until it is stale |
@@ -239,7 +240,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 |---|---|---|
 | `SetMute(alertType, channel, muted)` | Parent | Their own preferences in this brand; refuses a type that can't be muted |
 | `MuteFromEmail(token)` | Anyone holding the digest's unsubscribe link | Mutes only that type's email for that User and brand. Two links (N32): the one **in the email** opens a page, keeps its token after `#` and acts on a button press; the one **in the email's headers** is for the mail program's one-click POST and carries its token in the address, where the server can read it. Opening either (GET) changes nothing; repeating is harmless |
-| `RegisterPush(installation, token, allowed)` | Parent or child, Android app | Creates or refreshes the registration for **the signed-in actor**; User and sign-in come from the actor, never from the request. A child in child mode on a parent's phone registers nothing: the parent's own registration already reaches that phone |
+| `RegisterPush(installation, token, allowed)` | Parent or child, Android app | Creates or refreshes the registration for **the signed-in actor**; User and sign-in come from the actor, never from the request. A child in child mode on a parent's phone registers nothing: the parent's own registration already reaches that phone. A new token for an installation replaces the old one on **every** registration of that installation, in one transaction (N33) |
 | `UnregisterPush(installation)` | Parent or child, at sign-out | Removes that User's registration on that installation |
 
 ### 6.4 Clean-up and erasure
@@ -454,6 +455,7 @@ All accepted by the owner, 2026-12-27.
 | N30 | **Five-minute alerts go before reminders in the push lane, and the five minutes are measured** per channel, from the server learning of the event ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 10; owner, 2026-12-27) | About 9,000 reminders can fall due in the same minutes; a 24 h staleness limit says nothing about five minutes | A lane of its own for these alerts: more to run, for the same effect |
 | N31 | **Each move of a prep session gets a new revision, and only the latest can remind.** Prep decides due and missed (section 9.2a); a missed alert for an offline prep session is corrected after the sync ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 11; owner, 2026-12-27) | Comparing times would send two reminders when a prep session moves away and back | Comparing the scheduled time; waiting longer before every missed alert |
 | N32 | **Separate links for people and for mail programs** to unsubscribe. Both tokens can only stop one User's digest email in one brand. The header link's token is removed from every log. **Accepted:** whoever gets a forwarded digest could unsubscribe the parent, who can undo it in settings ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 12; owner, 2026-12-27) | A mail program's request leaves out everything after `#`, so one link can't serve both | One link for both; acting on opening, which link scanners would trigger |
+| N33 | **The exact role is checked just before sending**, and a waiting billing email follows the ownership. **A push token belongs to the installation:** renewed for all its Users at once, removed only if the refusal is about the current one ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 13; owner, 2026-12-27) | Being a member isn't being the owner or still being staff; siblings share one token | Checking membership only |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
@@ -461,6 +463,7 @@ All accepted by the owner, 2026-12-27.
 |---|---|---|
 | One Notice per event and alert type; for billing, per failure episode and kind | The event is delivered twice, or Billing publishes the same problem twice | Unique source key |
 | One email per notice and recipient | A crash or a second worker plans the same notice again | Unique (notice, recipient, channel, address reference) |
+| A late "address gone" never removes a renewed push registration | The reply for the old token arrives after the phone got a new one | Removal is conditional on the token the reply is about still being the stored one |
 | Nothing is recorded or sent for a deleted account | An event or the planner races the erasure, or an event is replayed afterwards | `RecordNotice`, `PlanDueNotices` and `EraseNotificationData` take the same lock per account and brand and check the marker; the check just before sending looks at it again |
 | A delivery is sent by one worker at a time | Two workers pick the same row, or a slow worker resumes after its claim ended | Conditional claim with a lease; the move to Dispatching and the outcome are accepted only from the lease holder |
 | A known acceptance is never lost and never followed by another send | A report arrives before the worker saves its result, or after the delivery was marked Failed | The report and the worker's outcome both update the delivery under its row lock, through one shared rule; every claim, retry and resend checks acceptance in the same transaction |
