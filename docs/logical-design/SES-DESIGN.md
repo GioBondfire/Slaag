@@ -35,7 +35,7 @@ Email templates, retries, blocked addresses and unsubscribing stay in the app.
 
 | # | Decision | Why | Instead of |
 |---|---|---|---|
-| E1 | **Region `eu-central-1`** (Frankfurt) | Nearest to the server in Germany. Production access and domains are per region, so moving later means starting again | Cape Town (`af-south-1`) has SES too, but the server and all data are in Germany, so each email and report would travel there and back for nothing. Ireland: no advantage |
+| E1 | **Region `eu-central-1`** (Frankfurt; owner, 2026-12-27) | Nearest to the server in Germany. Production access and domains are per region, so moving later means starting again | Cape Town (`af-south-1`) has SES too, but the server and all data are in Germany, so each email and report would travel there and back for nothing. Ireland: no advantage |
 | E2 | **Send from `mail.slaag.co.za`**, not `slaag.co.za` | Its reputation and DMARC policy stay separate from the staff's normal mailboxes | The root domain: a nicer address, but problems spread both ways |
 | E3 | **CloudFormation, run by a script** | AWS keeps the state and rolls back a failed change | Terraform: one more tool, and a state file to store |
 | E4 | **One stack per environment and one per domain** | A new brand is one line in the config | One stack for everything |
