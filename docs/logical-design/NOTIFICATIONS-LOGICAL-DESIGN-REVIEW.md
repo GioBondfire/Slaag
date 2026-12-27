@@ -95,6 +95,8 @@ Serialize erasure and notice creation using a local deletion marker or equivalen
 
 **Acceptance test.** Race planning and erasure, replay an invitation and a Prep event after cleanup, then repeat erasure. No ordinary notice or send should survive. The same parent's other account and second brand must retain their own settings and deliveries.
 
+**Settled 2026-12-27 (N27):** accepted, with the marker kept for 90 days.
+
 ## P1 · Steps 3–5 · Families and staff
 
 ### 8. The digest key merges two brands

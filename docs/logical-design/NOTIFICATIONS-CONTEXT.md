@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N26 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N27 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -164,7 +164,7 @@ Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "
 | **Unknown outcome** | A timeout or crash after the request left means nobody knows whether it was sent. **Most types send again:** a duplicate is harmless and a missing one isn't. **Billing notices wait** for the email provider's own report, because AC-A15 allows no automatic second one (N6). After that only an administrator can send it again (N25) |
 | **Billing deadlines** (N24) | The payment problem email is due within a day **of the failed payment**, not of our finding out: `BillingNoticeDue` carries that deadline. A late email is still sent while it isn't stale, and the missed deadline is listed for staff. For a fee change email, every outcome is reported to Billing, which charges nobody the new fee without proof |
 | **Staff alerts name IDs** | Never a child's name or a family's address: they link to the record in the back office |
-| `NotificationSettings` | Decided defaults in one place: lanes and their limits; retry delays; staleness per type; reminder spread 90 s; digest Sunday 18:00; feedback wait 2 min (billing 15 min); retention 90 days, billing 12 months; registrations unused for 90 days removed; feedback reports 30 days; blocked addresses 12 months after the last report |
+| `NotificationSettings` | Decided defaults in one place: lanes and their limits; retry delays; staleness per type; reminder spread 90 s; digest Sunday 18:00; feedback wait 2 min (billing 15 min); retention 90 days, billing 12 months; registrations unused for 90 days removed; feedback reports 30 days; deleted-account markers 90 days; blocked addresses 12 months after the last report |
 
 ### 4.5 Domain events
 
@@ -221,7 +221,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 ### 6.1 From an event to deliveries
 | Use case | Actor | Does |
 |---|---|---|
-| `RecordNotice(event)` | Event handler | Looks up the catalogue rows for this event and writes one Notice each, unless the source key exists. **Nothing else:** the outbox relay waits for its handlers, so no rendering, no reads of other contexts and no provider calls here |
+| `RecordNotice(event)` | Event handler | Looks up the catalogue rows for this event and writes one Notice each, unless the source key exists or the account is marked deleted in that brand (N27; the two deletion emails are exempt). **Nothing else:** the outbox relay waits for its handlers, so no rendering, no reads of other contexts and no provider calls here |
 | `PlanDueNotices` | Scheduler, about every second | For notices that are due: recipients → channels → mutes → Deliveries, all in one transaction per notice. Prep session reminders get a random delay of up to 90 s to spread the burst |
 | `StartWeeklyDigest(week)` | Scheduler, Sunday 18:00 | One Notice per account with access, in pages; source key = week + account, so a restart continues where it stopped |
 
@@ -245,7 +245,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | Use case | Actor | Does |
 |---|---|---|
 | `RemovePushForDevice(DeviceRevoked \| LinkedDeviceDeleted)` | Event handler | Removes the registration that came through that linked device; a sibling's stays |
-| `EraseNotificationData(AccountErasureDue)` | Event handler, repeatable | Deletes the account's notices, deliveries, registrations and mutes **in that brand** (AC-A17). The two deletion emails are kept out of it: they start later and hold only the deletion ID and the delivery ID |
+| `EraseNotificationData(AccountErasureDue)` | Event handler, repeatable | **Marks the account deleted in that brand** (account ID and brand only, kept 90 days), then deletes its notices and deliveries there, waiting invitations included (AC-A17). Mutes and registrations belong to a person, not an account: they go only for the members who, **according to Account, belong to no other account in that brand** (N27). Other brands are untouched. The two deletion emails are kept out of it: they start later and hold only the deletion ID and the delivery ID |
 | `EraseUserNotifications(UserErased)` | Event handler | Deletes everything still held for that User, in every brand |
 | `PurgeOldRecords` | Scheduler, daily | Applies the retention settings |
 
@@ -316,7 +316,7 @@ These are **requests to those contexts**, to settle when each is built.
 | **Identity** | In `IdentityForNotifications`, next to `takeDelivery` and `finishDelivery`: `getEmailAddress(user)` (only a proven address), `isPushHolderLive(signIn \| linkedDevice)`, `getStaffWith(permission)` (active staff only) | Small addition to built code |
 | **Usage Limits** | Publish `UsageLimitReached` on the first breach. The design promises it; the code doesn't publish it yet | Gap in built code |
 | **Content** | An event at 80% and 100% of the monthly AI budget | Small addition |
-| **Account** | `AccountForNotifications` (reads in section 7); `ParentInvited { invitationId, brand, language }`, with the address collected at send time as for Identity; `AccountDeletionCompleted { deletionId, finalDeliveryId, brand, language }`, published only once every participant (Identity, Billing, Marketing and the others) has reported its part done; staff warnings on day 7 and 21 of an unfinished deletion (N26) | Account not designed yet |
+| **Account** | `AccountForNotifications` (reads in section 7); `ParentInvited { invitationId, account, brand, language }`, with the address collected at send time as for Identity; `AccountDeletionCompleted { deletionId, finalDeliveryId, brand, language }`, `membersLeavingBrand` in `AccountErasureDue`: the members with no other account in that brand (N27); a check that an invitation is still open; `AccountDeletionCompleted` published only once every participant (Identity, Billing, Marketing and the others) has reported its part done; staff warnings on day 7 and 21 of an unfinished deletion (N26) | Account not designed yet |
 | **Prep** | `PrepForNotifications` (reads in section 7); events `StrategySwitchSuggested` and `NotEnoughTime`; `SessionScheduled { session, child, account, brand, scheduledAt }` again whenever the time changes | Prep not designed yet |
 | **Billing** | `BillingNoticeDue` with `noticeId` (the same for the same failure episode and kind) and, for a payment problem, `deadline`; `isNoticeStillTrue(noticeId)` (N25); handles `FeeChangeNoticeOutcome` (N24) | Designed; Billing isn't built |
 
@@ -417,6 +417,7 @@ All accepted by the owner, 2026-12-27.
 | N24 | **Billing emails are measured from the right moment, and a fee change needs proof.** The payment problem deadline counts from the failed payment. Notifications reports every fee change email's outcome to Billing; "sent" means accepted by the email provider and not bounced ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 4; owner, 2026-12-27) | AC-A39 promises 30 days counted from the email, and only Notifications knows when, or whether, it went out | Billing assuming the email went out when it scheduled the change |
 | N25 | **One billing email per failure episode and kind; asked again before sending; never repeated automatically when unsure.** An administrator may send it again after a warning, with a reason. The reactivation button is a plain link to the account page, behind sign-in, so no secret link exists. **Accepted remainder:** that choice can cause a duplicate ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 5; owner, 2026-12-27) | An event ID can't tell that two events are about one problem, and access alone can't tell Overdue from recovered | Never allowing a resend: a parent could then miss the suspension email for good |
 | N26 | **The deletion emails keep their order, and the address lives as long as the deletion needs, 30 days at most.** The last email waits for the first, up to 24 h; the address goes after the last email, never after the first; staff are warned on day 7 and 21 ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 6; owner, 2026-12-27) | Separate deliveries could arrive reversed or wipe the address too early, and a stuck step can outlast 7 days | 7 days; keeping the address without a limit |
+| N27 | **A deleted account leaves a marker, and a person's settings outlive an account they leave** while they belong to another one in that brand. The marker holds the account ID and brand for 90 days ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 7; owner, 2026-12-27) | A late event would bring back records of a deleted account; mutes and phones are kept per person and brand, so deleting them with one account would silence another family | Relying on there being no parents left to tell |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
@@ -424,6 +425,7 @@ All accepted by the owner, 2026-12-27.
 |---|---|---|
 | One Notice per event and alert type; for billing, per failure episode and kind | The event is delivered twice, or Billing publishes the same problem twice | Unique source key |
 | One email per notice and recipient | A crash or a second worker plans the same notice again | Unique (notice, recipient, channel, address reference) |
+| Nothing is recorded or sent for a deleted account | An event or the planner races the erasure, or an event is replayed afterwards | `RecordNotice`, `PlanDueNotices` and `EraseNotificationData` take the same lock per account and brand and check the marker; the check just before sending looks at it again |
 | A delivery is sent by one worker at a time | Two workers pick the same row, or a slow worker resumes after its claim ended | Conditional claim with a lease; the move to Dispatching and the outcome are accepted only from the lease holder |
 | A known acceptance is never lost and never followed by another send | A report arrives before the worker saves its result, or after the delivery was marked Failed | The report and the worker's outcome both update the delivery under its row lock, through one shared rule; every claim, retry and resend checks acceptance in the same transaction |
 
