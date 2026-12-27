@@ -180,6 +180,21 @@ describe.skipIf(!process.env.DATABASE_URL)("identity vertical slice on PostgreSQ
     }
   });
 
+  it("a parent removed while they issue a code: never a usable code afterwards, in any order (I54)", async () => {
+    const h = await start();
+    const f = await family(h);
+    const existing = await link(h, f);
+    for (let i = 0; i < 6; i++) {
+      h.accounts.addParent(f.parent.userId, f.accountId, new Date(Date.now() - 1));
+      const issuing = h.identity.forLearnerApp.issueLinkCode({ actor: f.parent, childId: f.child }).catch(() => null);
+      await new Promise((r) => setTimeout(r, i * 2));
+      h.accounts.removeParent(f.parent.userId, f.accountId);
+      const [issued] = await Promise.all([issuing, h.identity.forWorker.cancelRemovedParentCodes({ actor: system, parentId: f.parent.userId, accountId: f.accountId })]);
+      if (issued) expect((await h.identity.forLearnerApp.redeemLinkCode(new TestDevice().redemption(issued.code, "slaag"))).outcome).toBe("codeNotValid");
+    }
+    expect((await signIn(h, existing)).outcome).toBe("signedIn");
+  });
+
   it("suspended account: devices still sign in, a hand-over gets a sync-only token (I57)", async () => {
     const h = await start();
     const f = await family(h);

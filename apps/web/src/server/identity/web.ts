@@ -1,5 +1,5 @@
 import type { MobileIdentityOperation } from "@slaag/contracts/identity";
-import { childCookie, clearChildCookie, clearChildCookies, readChildCookies } from "../child-cookies.js";
+import { childCookie, clearChildCookie, readChildCookies } from "../child-cookies.js";
 import type { WebDeps } from "../composition.js";
 import { resolveRequest, requireActor } from "../request-context.js";
 import { brandOf, clientAddress, languageOf, requireOwnOrigin } from "../request-facts.js";
@@ -14,6 +14,8 @@ export async function runOnWeb<N extends MobileIdentityOperation>(deps: WebDeps,
   const { brandId, origin } = brandOf(request, deps);
   requireOwnOrigin(request, origin);
   const cookies: string[] = [];
+  const held = readChildCookies(request, origin);
+  let handOverEnded = false;
   const answer = (await runOperation(
     name,
     {
@@ -21,7 +23,10 @@ export async function runOnWeb<N extends MobileIdentityOperation>(deps: WebDeps,
       brandId,
       app: "web",
       ipAddress: clientAddress(request, deps.trustedProxyHops),
-      handOverToken: readChildCookies(request, origin).handOverToken,
+      handOverToken: held.handOverToken,
+      handOverEnded: () => {
+        handOverEnded = true;
+      },
       async resolve() {
         const context = await resolveRequest(deps, request, "web");
         cookies.push(...context.cookies);
@@ -35,9 +40,21 @@ export async function runOnWeb<N extends MobileIdentityOperation>(deps: WebDeps,
   if (accessToken && answer.accessTokenExpiresAt) cookies.push(childCookie("access", origin, accessToken, new Date(answer.accessTokenExpiresAt)));
   if (handOverToken && answer.handOverExpiresAt) cookies.push(childCookie("handOver", origin, handOverToken, new Date(answer.handOverExpiresAt)));
   if (answer.outcome === "handedOver") cookies.push(clearChildCookie("access", origin));
-  if (answer.outcome === "notLinked") cookies.push(...(name === "renew-hand-over" ? clearChildCookies(origin) : [clearChildCookie("access", origin)]));
+  if (handOverEnded) cookies.push(clearChildCookie("handOver", origin));
+  if (answer.outcome === "notLinked" && (await isRefused(deps, held.childAccessToken, brandId, { ...input, handOverEnded }))) cookies.push(clearChildCookie("access", origin));
   if (accessToken || answer.outcome === "handedOver") cookies.push(...(await signOutParent(deps, request, brandId, origin)));
   return { body: body as ResponseOf<N>, cookies };
+}
+
+/**
+ * Whether the access token in this browser is the one just refused. All tabs share the cookie, so it
+ * may belong to a sibling who is still busy, and that one stays (I64).
+ */
+async function isRefused(deps: WebDeps, childAccessToken: string | undefined, brandId: string, refused: { childId?: string; linkId?: string; handOverEnded: boolean }): Promise<boolean> {
+  if (!childAccessToken) return false;
+  const { principal } = await deps.identity.forResolver.authenticate({ headers: new Headers(), childAccessToken }, { app: "web", brand: brandId });
+  if (principal.kind !== "child") return true; // run out: no use to anyone
+  return principal.via.method === "handOver" ? refused.handOverEnded || principal.userId === refused.childId : principal.via.deviceId === refused.linkId;
 }
 
 interface Tokens {

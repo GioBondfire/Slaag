@@ -179,6 +179,23 @@ The same cases then ran through the web app's cookie routes and Android's token 
 - The worker has one relay for all contexts; Content no longer creates its own.
 - The dependency rules now cover Identity, shared code, Better Auth and fakes. `node_modules` is no longer excluded, because library rules never saw the import. Deliberately wrong fixtures prove that the main rules fire.
 
+## After the development review
+
+[IDENTITY-DEV-REVIEW.md](IDENTITY-DEV-REVIEW.md) made four findings. **All four were right and are fixed**, each with the regression test it asked for. Two pointed to a wider problem, so the fix goes further than the finding.
+
+| Finding | What changed |
+|---|---|
+| 1. A code issued while its parent is being removed survives (I54) | A code now links only if its issuer has been a parent of the account, without a break, since before issuing it: the same rule as a hand-over. Issuing asks Account too, so a removed parent's late request can't replace someone else's code. Linked devices don't depend on it |
+| 2. Removing one child ends a sibling's child mode (I55, I64) | The server now separates "this child is refused" from "child mode is over", and only the second clears the hand-over. **Also fixed:** a refused *linked device* cleared the access cookie even when it belonged to a sibling. The cookie now goes only if it belongs to the child refused. The answer to the device is unchanged; `openapi.json` tells Android to keep the token |
+| 3. Retyping a code loses the link (I58) | The browser reads a code with the server's own function, now exported as `parseLinkCode`. **Also fixed:** a typing mistake between two tries lost the key as well, so keys are now kept per code |
+| 4. A failed deletion is never retried (I57, I64) | Dropping the link and noting the deletion are one step in the browser's storage, and the note goes only once the deletion has worked. Hand-over refusals use the same path. A child who has a link again, or is let in again, keeps their data |
+
+Choices to know about:
+
+- **No shared lock with Account for finding 1.** The check runs just before the transaction, because a transaction that waits for a second database connection can block the whole pool under load. The remaining overlap: a parent removed in the milliseconds after the check can still replace another parent's code. That code can't be used, and the other parent issues a new one.
+- **If Account is down,** linking answers "unavailable", and a right code doesn't count as a wrong attempt.
+- **For the web screens:** the learner app must call `LinkedChild.retryCleanups()` when it starts.
+
 ## Google: check with a real client
 
 1. **Turn on "Session age claims"** for the Google client. Only then does Google say when the person last signed in ([Google's security bundle](https://developers.google.com/identity/siwg/security-bundle)).
@@ -189,7 +206,7 @@ Without the time from Google, Slaag plays it safe: a Google sign-in on the web n
 ## Left to do
 
 1. Account, Billing and Notifications, wired in at `apps/web/src/server/composition.ts`. Notifications comes first: without it no parent can verify an address.
-2. Web screens: sign up, verify, reset, link a device, profile picker, child mode. Add browser tests for the key store and the hand-over across tabs with them.
+2. Web screens: sign up, verify, reset, link a device, profile picker, child mode. Call `retryCleanups()` at start. Add browser tests for the key store and the hand-over across tabs with them.
 3. Back-office screens for staff and support lookup.
 4. The Android client, tested against the shared signing samples.
 5. A real Google client, as above.

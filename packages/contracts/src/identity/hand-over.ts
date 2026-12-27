@@ -19,7 +19,7 @@ export const RenewHandOverResponse = z.discriminatedUnion("outcome", [
   z
     .object({ outcome: z.literal("suspended"), localDataAction: z.literal(LOCAL_DATA_ACTION.suspended), ...AccessGrant.shape, ...HandOverGrant.shape })
     .describe("The access token is good only for syncing earlier answers"),
-  NotLinked,
+  NotLinked.describe("For this child only. Keep the hand-over token and the other children's data: each child is renewed or refused on their own"),
   Unavailable,
 ]);
 
