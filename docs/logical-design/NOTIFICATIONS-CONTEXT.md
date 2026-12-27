@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N30 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N31 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -275,7 +275,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | `EmailFeedbackTranslator` | `verify(raw) → Verified \| Rejected`; `translate(raw) → Feedback[]` | Anti-corruption |
 | `IdentityReads` | `takeDelivery`, `finishDelivery` (exist); `getEmailAddress`, `isPushHolderLive`, `getStaffWith(permission)` (new, section 9.2) | In-process |
 | `AccountReads` | Parents and owner of an account in a brand; is this child still in it; a child's first name; language; `takeInvitation` | In-process; Account isn't built |
-| `PrepReads` | `isSessionDue(session, scheduledAt)`; facts for each alert type; digest figures for an account, **brand** and week | In-process; Prep isn't built |
+| `PrepReads` | `isSessionDue(session, revision)` (N31); facts for each alert type; digest figures for an account, **brand** and week | In-process; Prep isn't built |
 | `BillingReads` | `access(account, brand, product)`; `isNoticeStillTrue(noticeId)` (N25) | In-process; Billing isn't built |
 | Repositories | Notices, deliveries, preferences, registrations, blocked addresses, feedback inbox | Full |
 | `AddressHasher`, `UnsubscribeTokens` | Keyed hash of an address; signed token naming User, brand and type | Partial |
@@ -332,8 +332,24 @@ These are **requests to those contexts**, to settle when each is built.
 | **Usage Limits** | Publish `UsageLimitReached` on the first breach. The design promises it; the code doesn't publish it yet | Gap in built code |
 | **Content** | An event at 80% and 100% of the monthly AI budget | Small addition |
 | **Account** | `AccountForNotifications` (reads in section 7); `ParentInvited { invitationId, account, brand, language }`, with the address collected at send time as for Identity; `AccountDeletionCompleted { deletionId, finalDeliveryId, brand, language }`, `membersLeavingBrand` in `AccountErasureDue`: the members with no other account in that brand (N27); a check that an invitation is still open; `AccountDeletionCompleted` published only once every participant (Identity, Billing, Marketing and the others) has reported its part done; staff warnings on day 7 and 21 of an unfinished deletion (N26) | Account not designed yet |
-| **Prep** | `PrepForNotifications` (reads in section 7); events `StrategySwitchSuggested` and `NotEnoughTime`; `SessionScheduled { session, child, account, brand, scheduledAt }` again whenever the time changes | Prep not designed yet |
+| **Prep** | `PrepForNotifications` (reads in section 7); events `StrategySwitchSuggested` and `NotEnoughTime`; `SessionScheduled { session, revision, child, account, brand, scheduledAt }` again whenever the time changes, with a new `revision` each time; the rules in section 9.2a | Prep not designed yet |
 | **Billing** | `BillingNoticeDue` with `noticeId` (the same for the same failure episode and kind) and, for a payment problem, `deadline`; `isNoticeStillTrue(noticeId)` (N25); handles `FeeChangeNoticeOutcome` (N24) | Designed; Billing isn't built |
+
+### 9.2a What Prep decides about a prep session's time (N31)
+
+Notifications passes these on and decides none of them. They are requirements for Prep's design. The examples have a prep session at 16:00.
+
+| Situation | What Prep says | What people hear |
+|---|---|---|
+| Moved to 17:00 and back to 16:00 | A new `revision` per move; only the latest is due | One reminder |
+| A full prep session completed at 14:00 the same day | Not due; not missed (AC-O3) | "Completed" only |
+| Only part of the scope practised at 14:00 | Still due (AC-O3) | The reminder |
+| Started at 17:59 | Not missed: started within 2 hours | No missed alert |
+| Can't start because of the daily limit | Missed (AC-E25) | "Missed" |
+| Practised offline in time, synced after 18:00 | `SessionMissed` at 18:00, then the log is corrected and `SessionCompleted` carries the real time | "Missed", then "completed" with the real time. Accepted: waiting longer would make every missed alert late |
+| A parent switches the strategy | No `StrategySwitched` alert trigger for a parent's own choice | Nothing |
+
+`PortionCompleted` content has the portion's mastery and what comes next (AC-E16); `StrategySwitchSuggested` has the suggested strategy (AC-E19).
 
 ### 9.3 The published interface
 
@@ -364,7 +380,7 @@ NotificationsForWorker          the loops, jobs and event handlers
 **A prep session reminder**
 1. `SessionScheduled` for Thursday 16:00 → two waiting Notices, due then, for the parents and the child.
 2. The child practises at 14:00. At 16:00 `isSessionDue` says no → Dropped. Nobody is reminded of a finished prep session (AC-O3).
-3. If the prep session moves to 17:00, a second Notice exists for 17:00, and the 16:00 one is dropped because the scheduled time no longer matches.
+3. If the prep session moves to 17:00, a second Notice exists for 17:00, and the 16:00 one is dropped because its revision is no longer the latest (N31).
 4. Otherwise: push to the child's linked phone and the parents' phones. A parent without the app gets nothing now, and the completed or missed email later (AC-O2). Anything not sent by 16:30 is dropped.
 
 **A payment fails**
@@ -436,6 +452,7 @@ All accepted by the owner, 2026-12-27.
 | N28 | **The digest belongs to one brand and one week.** Access, children, figures, language, sender, links and mutes all come from that brand; the week runs Sunday 18:00 to Sunday 18:00; all sent by 20:00, late until Monday 12:00 ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 8; owner, 2026-12-27) | Accounts are shared across brands but figures aren't (AC-B5a, B6): one key per account would let one brand block another | One digest per account across brands |
 | N29 | **An alert grants nothing: every tap checks access again** (section 9.1a) ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 9; owner, 2026-12-27) | A push stays on a phone after a parent leaves the account, signs out or hands the phone to a child | Trusting the link; recalling old pushes, which can't be guaranteed |
 | N30 | **Five-minute alerts go before reminders in the push lane, and the five minutes are measured** per channel, from the server learning of the event ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 10; owner, 2026-12-27) | About 9,000 reminders can fall due in the same minutes; a 24 h staleness limit says nothing about five minutes | A lane of its own for these alerts: more to run, for the same effect |
+| N31 | **Each move of a prep session gets a new revision, and only the latest can remind.** Prep decides due and missed (section 9.2a); a missed alert for an offline prep session is corrected after the sync ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 11; owner, 2026-12-27) | Comparing times would send two reminders when a prep session moves away and back | Comparing the scheduled time; waiting longer before every missed alert |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 

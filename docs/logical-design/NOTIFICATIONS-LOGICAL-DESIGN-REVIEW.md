@@ -130,6 +130,7 @@ Specify an opaque session reference, brand routing and a fresh parent authorisat
 | **14. Support cannot explain every omission.** Context 217, 246–254, Module 225–239. Planning subtracts mutes before creating a Delivery. A blocked essential can be Dropped and absent from failedEssentials. | Define minimal planning outcomes and which blocked or stale essential messages require intervention. Record operator, reason and outcome for resend and unblock. Test a muted channel, no eligible address and a bounced verification followed by support recovery. Keep history free of message text and secrets. |
 
 **Settled.** Finding 10, 2026-12-27 (N30): accepted; the clock starts when the server learns of the event.
+Finding 11, 2026-12-27 (N31): accepted, as requirements for Prep's design.
 
 ## Decisions and release evidence
 

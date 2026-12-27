@@ -311,7 +311,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 ### Parent Oversight & Alerts
 - [ ] AC-O1: Push + email **within 5 minutes** when a child adds or edits a test or exam.
 - [ ] AC-O2: At the scheduled prep session time, a push goes to the child and the parent. There is no email version: a parent without the Android app gets no reminder at that moment, but still gets the emails for completed and missed prep sessions (AC-O3, O4). A child on the web sees an in-app reminder when opening Slaag.
-- [ ] AC-O3: If no session is started within **2 hours** of the scheduled time, it is logged as **missed** and the parent is alerted. A **full system session** completed on the scheduled day (started manually or early) satisfies the slot and cancels its reminder and missed alert; an ad-hoc session on part of the scope doesn't.
+- [ ] AC-O3: If no session is started within **2 hours** of the scheduled time, it is logged as **missed** and the parent is alerted. A **full system session** completed on the scheduled day (started manually or early) satisfies the slot and cancels its reminder and missed alert; an ad-hoc session on part of the scope doesn't. If a prep session done offline in time only syncs later, the log is corrected from missed to completed and the parent gets the completed alert.
 - [ ] AC-O4: Push + email **within 5 minutes** when a prep session is completed. The push gives the child's first name and score; the email, and the app when the push is tapped, also give the weak topics and the suggested next step.
 - [ ] AC-O5: A weekly digest email is sent every Sunday evening, one per parent and brand. It covers Sunday 18:00 to Sunday 18:00 and should all be sent by 20:00.
 - [ ] AC-O6: The per-child dashboard shows upcoming tests and exams, readiness % per test (importance-weighted, AC-E23), weak topics and weak keywords, credits and reward goal, and a full log of planned, missed, completed and ad-hoc sessions.
@@ -574,6 +574,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-27 | **Resending a billing email** (Notifications review finding 5): never automatic. When it is unknown whether an overdue or suspension email went out, a system administrator may send it again, accepting that the parent may get it twice (AC-A15). |
 | 2026-12-27 | **Address kept for the deletion emails** (Notifications review finding 6): up to 30 days, only while the deletion is unfinished (AC-A17); the privacy notice must say so. |
 | 2026-12-27 | **Weekly digest** (Notifications review finding 8): one per parent and brand, covering Sunday 18:00 to Sunday 18:00, sent by 20:00 (AC-O5). |
+| 2026-12-27 | **Missed alert and offline practice** (Notifications review finding 11): if a child practised offline in time but the device syncs later than 2 hours after the scheduled time, the parent may first get a missed alert; after the sync the log is corrected and the completed alert goes out with the real time (AC-O3, O4). |
 
 ## Interview Transcript
 <details>
