@@ -313,7 +313,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-O2: At the scheduled prep session time, a push goes to the child and the parent. There is no email version: a parent without the Android app gets no reminder at that moment, but still gets the emails for completed and missed prep sessions (AC-O3, O4). A child on the web sees an in-app reminder when opening Slaag.
 - [ ] AC-O3: If no session is started within **2 hours** of the scheduled time, it is logged as **missed** and the parent is alerted. A **full system session** completed on the scheduled day (started manually or early) satisfies the slot and cancels its reminder and missed alert; an ad-hoc session on part of the scope doesn't.
 - [ ] AC-O4: Push + email **within 5 minutes** when a prep session is completed. The push gives the child's first name and score; the email, and the app when the push is tapped, also give the weak topics and the suggested next step.
-- [ ] AC-O5: A weekly digest email is sent every Sunday evening.
+- [ ] AC-O5: A weekly digest email is sent every Sunday evening, one per parent and brand. It covers Sunday 18:00 to Sunday 18:00 and should reach every parent's email provider by 20:00.
 - [ ] AC-O6: The per-child dashboard shows upcoming tests and exams, readiness % per test (importance-weighted, AC-E23), weak topics and weak keywords, credits and reward goal, and a full log of planned, missed, completed and ad-hoc sessions.
 - [ ] AC-O7: The parent can mute any alert type for each channel (email/push), including portion-progress and strategy-switch alerts.
 - [ ] AC-O8: Wherever a criterion says **push**, a parent without the Android app (web-only, including iPhone) gets **email** instead, **except** for the reminder at the prep session time (AC-O2). Children are never emailed.
@@ -573,6 +573,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-27 | **Fee change needs proof of notice** (Notifications review finding 4): the new fee applies only from a billing date at least 30 days after an email that was sent and didn't bounce; emails go out at least 37 days ahead; until then the old fee stays (AC-A39). Some parents may move to the new fee a month or more later than others. |
 | 2026-12-27 | **Resending a billing email** (Notifications review finding 5): never automatic. When it is unknown whether an overdue or suspension email went out, a system administrator may send it again, accepting that the parent may get it twice (AC-A15). |
 | 2026-12-27 | **Address kept for the deletion emails** (Notifications review finding 6): up to 30 days, only while the deletion is unfinished (AC-A17); the privacy notice must say so. |
+| 2026-12-27 | **Weekly digest** (Notifications review finding 8): one per parent and brand, covering Sunday 18:00 to Sunday 18:00, sent by 20:00 (AC-O5). |
 
 ## Interview Transcript
 <details>

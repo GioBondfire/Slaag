@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N27 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N28 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -90,7 +90,7 @@ notifications/
 
 | Aggregate | Identity | Holds | Invariants |
 |---|---|---|---|
-| **Notice** | `NoticeId`; unique on **source key** (event ID + alert type; for billing, Billing's `noticeId` + alert type (N25); or digest week + account) | Alert type, brand (none for staff), account, subject IDs (child, prep session, assessment, …), due at, stale after, state | One source key gives one Notice, however often the event is delivered; planned at most once; holds IDs and plain values only, never a name, address, link or result |
+| **Notice** | `NoticeId`; unique on **source key** (event ID + alert type; for billing, Billing's `noticeId` + alert type (N25); or digest week + account + brand (N28)) | Alert type, brand (none for staff), account, subject IDs (child, prep session, assessment, …), due at, stale after, state | One source key gives one Notice, however often the event is delivered; planned at most once; holds IDs and plain values only, never a name, address, link or result |
 | **Delivery** | `DeliveryId`; unique on (notice, recipient, channel, address reference) | Recipient (User, invitation or sealed delivery), channel, push registration, lane, state, attempts, next attempt, why it was dropped | At most **one email per notice and recipient**; Sent and Dropped are final; a Failed one changes only when the provider turns out to have accepted it (→ Sent) or a system administrator sends it again; a delivery known to be accepted is never sent again (N22); only one worker sends it at a time; never sent after its notice is stale |
 | **NotificationPreferences** | (User, brand) | Muted (alert type, channel) pairs | Only mutable types can be muted; no record means nothing is muted; belongs to the parent, not to the account |
 | **PushRegistration** | `PushRegistrationId`; unique on (installation, User, brand) | Provider address (token), the sign-in or linked device it came through, whether the phone allows notifications, last refreshed | Belongs to one User through one live sign-in or linked device; a phone used by a parent and two children holds three; a token moves with the installation when the provider replaces it |
@@ -108,7 +108,7 @@ notifications/
 | `DeliveryState` | Section 5 |
 | `DropReason` | Muted · stale · no longer true · recipient gone · no address · blocked address · no access · switched off |
 | `SendOutcome` | Accepted · try again (after) · refused for good · address gone · **unknown** |
-| `DigestWeek` | ISO week in the platform time zone (Africa/Johannesburg) |
+| `DigestWeek` | Sunday 18:00 to the next Sunday 18:00 in the platform time zone (Africa/Johannesburg); named by the ISO year and week of the Sunday it ends on (N28) |
 
 ### 4.3 The alert catalogue
 
@@ -164,7 +164,7 @@ Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "
 | **Unknown outcome** | A timeout or crash after the request left means nobody knows whether it was sent. **Most types send again:** a duplicate is harmless and a missing one isn't. **Billing notices wait** for the email provider's own report, because AC-A15 allows no automatic second one (N6). After that only an administrator can send it again (N25) |
 | **Billing deadlines** (N24) | The payment problem email is due within a day **of the failed payment**, not of our finding out: `BillingNoticeDue` carries that deadline. A late email is still sent while it isn't stale, and the missed deadline is listed for staff. For a fee change email, every outcome is reported to Billing, which charges nobody the new fee without proof |
 | **Staff alerts name IDs** | Never a child's name or a family's address: they link to the record in the back office |
-| `NotificationSettings` | Decided defaults in one place: lanes and their limits; retry delays; staleness per type; reminder spread 90 s; digest Sunday 18:00; feedback wait 2 min (billing 15 min); retention 90 days, billing 12 months; registrations unused for 90 days removed; feedback reports 30 days; deleted-account markers 90 days; blocked addresses 12 months after the last report |
+| `NotificationSettings` | Decided defaults in one place: lanes and their limits; retry delays; staleness per type; reminder spread 90 s; digest Sunday 18:00, target 20:00; feedback wait 2 min (billing 15 min); retention 90 days, billing 12 months; registrations unused for 90 days removed; feedback reports 30 days; deleted-account markers 90 days; blocked addresses 12 months after the last report |
 
 ### 4.5 Domain events
 
@@ -223,7 +223,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 |---|---|---|
 | `RecordNotice(event)` | Event handler | Looks up the catalogue rows for this event and writes one Notice each, unless the source key exists or the account is marked deleted in that brand (N27; the two deletion emails are exempt). **Nothing else:** the outbox relay waits for its handlers, so no rendering, no reads of other contexts and no provider calls here |
 | `PlanDueNotices` | Scheduler, about every second | For notices that are due: recipients → channels → mutes → Deliveries, all in one transaction per notice. Prep session reminders get a random delay of up to 90 s to spread the burst |
-| `StartWeeklyDigest(week)` | Scheduler, Sunday 18:00 | One Notice per account with access, in pages; source key = week + account, so a restart continues where it stopped |
+| `StartWeeklyDigest(week)` | Scheduler, Sunday 18:00 | One Notice per account **and brand** with access in that brand, in pages; source key = week + account + brand, so a restart continues where it stopped. Target: all sent by 20:00; retries until Monday 12:00 count as late and are counted for staff; then skipped (N28) |
 
 ### 6.2 Sending
 | Use case | Actor | Does |
@@ -274,7 +274,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | `EmailFeedbackTranslator` | `verify(raw) → Verified \| Rejected`; `translate(raw) → Feedback[]` | Anti-corruption |
 | `IdentityReads` | `takeDelivery`, `finishDelivery` (exist); `getEmailAddress`, `isPushHolderLive`, `getStaffWith(permission)` (new, section 9.2) | In-process |
 | `AccountReads` | Parents and owner of an account in a brand; is this child still in it; a child's first name; language; `takeInvitation` | In-process; Account isn't built |
-| `PrepReads` | `isSessionDue(session, scheduledAt)`; facts for each alert type; digest figures for an account and week | In-process; Prep isn't built |
+| `PrepReads` | `isSessionDue(session, scheduledAt)`; facts for each alert type; digest figures for an account, **brand** and week | In-process; Prep isn't built |
 | `BillingReads` | `access(account, brand, product)`; `isNoticeStillTrue(noticeId)` (N25) | In-process; Billing isn't built |
 | Repositories | Notices, deliveries, preferences, registrations, blocked addresses, feedback inbox | Full |
 | `AddressHasher`, `UnsubscribeTokens` | Keyed hash of an address; signed token naming User, brand and type | Partial |
@@ -406,7 +406,7 @@ All accepted by the owner, 2026-12-27.
 | N13 | **Push registrations belong to Notifications**, tied to a sign-in or linked device | Tokens are a sending detail; unlinking a device must also silence it | Tokens on Identity's linked devices |
 | N14 | **One registration per User and installation** | Siblings share phones; unlinking one must not silence the other | One per phone |
 | N15 | **Four lanes with their own limits** | A slow digest must not delay a verification email or a reminder | One queue with priorities |
-| N16 | **Digest per account, one email per parent, covering all children** | One Sunday email, not three | One per child |
+| N16 | **Digest per account and brand (N28), one email per parent, covering all children** | One Sunday email, not three | One per child |
 | N17 | **Unsubscribe link in the digest only**; other alerts link to the settings screen | It is the only bulk email; a forwarded alert shouldn't let others mute it | A link in every email |
 | N18 | **Two deletion emails from one kept address** (section 10) | AC-A17 asks for both, and Marketing needs the address in between | Finishing after the first, which would also break the audience removal |
 | N19 | **Email templates in their own package**, with their own gallery | Emails can't use CSS variables or Mantine; the core stays free of React | Templates inside `packages/core` |
@@ -418,6 +418,7 @@ All accepted by the owner, 2026-12-27.
 | N25 | **One billing email per failure episode and kind; asked again before sending; never repeated automatically when unsure.** An administrator may send it again after a warning, with a reason. The reactivation button is a plain link to the account page, behind sign-in, so no secret link exists. **Accepted remainder:** that choice can cause a duplicate ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 5; owner, 2026-12-27) | An event ID can't tell that two events are about one problem, and access alone can't tell Overdue from recovered | Never allowing a resend: a parent could then miss the suspension email for good |
 | N26 | **The deletion emails keep their order, and the address lives as long as the deletion needs, 30 days at most.** The last email waits for the first, up to 24 h; the address goes after the last email, never after the first; staff are warned on day 7 and 21 ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 6; owner, 2026-12-27) | Separate deliveries could arrive reversed or wipe the address too early, and a stuck step can outlast 7 days | 7 days; keeping the address without a limit |
 | N27 | **A deleted account leaves a marker, and a person's settings outlive an account they leave** while they belong to another one in that brand. The marker holds the account ID and brand for 90 days ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 7; owner, 2026-12-27) | A late event would bring back records of a deleted account; mutes and phones are kept per person and brand, so deleting them with one account would silence another family | Relying on there being no parents left to tell |
+| N28 | **The digest belongs to one brand and one week.** Access, children, figures, language, sender, links and mutes all come from that brand; the week runs Sunday 18:00 to Sunday 18:00; all sent by 20:00, late until Monday 12:00 ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 8; owner, 2026-12-27) | Accounts are shared across brands but figures aren't (AC-B5a, B6): one key per account would let one brand block another | One digest per account across brands |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 

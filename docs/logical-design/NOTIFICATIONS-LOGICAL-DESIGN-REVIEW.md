@@ -107,6 +107,8 @@ Use brand membership and local ISO week-year for enumeration, uniqueness and con
 
 **Acceptance test.** Run the scheduler twice across a year boundary for one account with two brands, different plans and a mute on only one brand. Verify one eligible email per parent per brand and no mixed figures.
 
+**Settled 2026-12-27 (N28):** accepted; week Sunday 18:00 to 18:00, target 20:00, late until Monday 12:00.
+
 ### 9. Completion alerts need an authorised tap destination
 
 AC-O4 and O-N1 require first name and score in push, with weak topics and the suggested next step in email and on tap. Context 263 and 297 provide an opens field and lock-screen rule. Module 202, 210 and 264 describe text and channels without specifying the destination, access check or shared-device behaviour. A notification can outlive the parent's membership.

@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N27), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N28), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -70,7 +70,7 @@ notifications/
 │   │   └── *.test.ts                        ← every row and every combination, as tables
 │   ├── notices/
 │   │   ├── notice.ts                        ← Waiting → Planned | Dropped ①
-│   │   ├── source-key.ts                    ← event ID + type, or week + account ①
+│   │   ├── source-key.ts                    ← event ID + type; noticeId + type; or week + account + brand ①
 │   │   └── *.test.ts
 │   ├── deliveries/
 │   │   ├── delivery.ts                      ← the state machine, claim and lease ①
@@ -326,6 +326,8 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | The same report twice, then a bounce for the same email after the User changed address; the same with a complaint | One effect per report; only the address that bounced is blocked; essential email still goes out after a complaint (N21) |
 | Deletion finishes before the first email runs; the two events arrive in reverse order; a crash during clean-up | First, then last, or only the last; never "being deleted" after "deleted"; the address goes only after the last (N26) |
 | A deletion step stuck past day 7, and past day 30 | The last email still goes out; after day 30 it is recorded as not sendable and the address is gone (N26) |
+| Digest started twice across a year boundary; one account, two brands, different access, a mute in one | One email per parent and brand, no mixed figures (N28) |
+| A prep session at 17:59 and one at 18:01 on Sunday | This week's digest; next week's (N28) |
 | Account deleted, then a late Prep event or a replayed invitation; the erasure racing the planner; the erasure repeated | Nothing is created or sent, except the two deletion emails (N27) |
 | A parent of two accounts in one brand, also in a second brand; one account is deleted | Their mutes, phones and the other account's deliveries stay, in both brands (N27) |
 | Contract suite per port, fake and real (provider sandbox) | TESTING.md › Adapter contract tests |
