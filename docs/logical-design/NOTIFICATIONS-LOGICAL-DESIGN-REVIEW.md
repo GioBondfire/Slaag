@@ -33,6 +33,8 @@ Verify the SNS signature and topic on the original bytes, then store only the re
 
 **Acceptance test.** Replay the same SNS publication twice, then send a distinct bounce for the same mail after the User changes address. Block only the original destination. Repeat with a complaint and verify the essential-email exception. Search the inbox, jobs, traces and logs for the original address and link.
 
+**Settled 2026-12-27 (N21):** accepted. Reports are reduced to the needed fields on arrival; blocked-address hashes are kept for 12 months.
+
 ### 2. Feedback can arrive before the worker records its result
 
 Context 186–198, 225 and 413 allow confirmation only from Unconfirmed. SES can accept the email and report it while the row is Sending. If the worker then dies, the report may already be processed when the lease expires. A retry can duplicate the email. A late success after billing's 15-minute wait can also leave an accepted email eligible for staff resend (Module 175–192, 298–299).

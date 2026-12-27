@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N20), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N21), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -99,7 +99,7 @@ notifications/
 │   │   │   ├── send-due-deliveries.ts       ← claim → check → load → render → send → record ①
 │   │   │   ├── still-worth-sending.ts       ← the ordered check, each reason a DropReason ①
 │   │   │   ├── resolve-unconfirmed.ts ①
-│   │   │   └── record-email-feedback.ts ①
+│   │   │   └── receive-email-feedback.ts, record-email-feedback.ts ①
 │   │   ├── parents/set-mute.ts, mute-from-email.ts
 │   │   ├── devices/register-push.ts, unregister-push.ts, remove-push-for-device.ts
 │   │   ├── staff/send-again.ts, unblock-address.ts
@@ -234,9 +234,10 @@ notifications/
 ├── muted-alerts.ts          ← user_id, brand_id, alert_type, channel; a row means muted
 ├── push-registrations.ts    ← user_id, brand_id, installation_id, token, via sign_in | linked_device + its ID,
 │                              notifications_allowed, refreshed_at; UNIQUE (installation_id, user_id, brand_id)
-├── blocked-addresses.ts     ← address_hash, reason, since ①
-├── email-feedback.ts        ← inbox: provider message ID UNIQUE, raw body, received_at, processed_at;
-│                              kept 30 days, as the body names the address ①
+├── blocked-addresses.ts     ← address_hash, reason, since, last_reported_at (removed 12 months later) ①
+├── email-feedback.ts        ← inbox: report_id UNIQUE (the report's own ID, not the email's), delivery_id, kind,
+│                              reason, occurred_at, address_hash (permanent bounce or complaint only), processed_at;
+│                              kept 30 days; never the original report (N21) ①
 └── index.ts
 ```
 
@@ -300,7 +301,8 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | Prep session done, moved or account suspended before the reminder | Dropped with the right reason (AC-O3) |
 | Sibling unlinked on a shared phone | Only that child's push stops |
 | Reset link replaced by a newer one while the first is retried | Only the newest link is sent (I63) |
-| Search of every table, the outbox and the logs for the address and link | Nothing stored in plain text; the feedback inbox is the one stated exception |
+| Search of every table, the outbox and the logs for the address and link | Nothing stored in plain text, with no exceptions |
+| The same report twice, then a bounce for the same email after the User changed address; the same with a complaint | One effect per report; only the address that bounced is blocked; essential email still goes out after a complaint (N21) |
 | Account deleted, then a late Prep event | Nothing is created; both deletion emails go out |
 | Contract suite per port, fake and real (provider sandbox) | TESTING.md › Adapter contract tests |
 

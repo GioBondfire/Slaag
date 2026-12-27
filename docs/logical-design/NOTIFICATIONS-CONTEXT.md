@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N20 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N21 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -94,7 +94,7 @@ notifications/
 | **Delivery** | `DeliveryId`; unique on (notice, recipient, channel, address reference) | Recipient (User, invitation or sealed delivery), channel, push registration, lane, state, attempts, next attempt, why it was dropped | At most **one email per notice and recipient**; Sent, Dropped and Failed are final (only a system administrator can send a Failed one again); only one worker sends it at a time; never sent after its notice is stale |
 | **NotificationPreferences** | (User, brand) | Muted (alert type, channel) pairs | Only mutable types can be muted; no record means nothing is muted; belongs to the parent, not to the account |
 | **PushRegistration** | `PushRegistrationId`; unique on (installation, User, brand) | Provider address (token), the sign-in or linked device it came through, whether the phone allows notifications, last refreshed | Belongs to one User through one live sign-in or linked device; a phone used by a parent and two children holds three; a token moves with the installation when the provider replaces it |
-| **BlockedAddress** | Keyed hash of the email address | Reason (does not exist, complaint), since when | An address that does not exist gets nothing more until unblocked; after a complaint only essential emails are sent |
+| **BlockedAddress** | Keyed hash of the email address | Reason (does not exist, complaint), since when | An address that does not exist gets nothing more until unblocked; after a complaint only essential emails are sent; removed 12 months after the last report (N21) |
 
 ### 4.2 Value objects
 
@@ -163,7 +163,7 @@ Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "
 | **Retry** | Email: back-off with jitter, up to 24 h or until stale. Push: at most 3 attempts within 10 min. A refusal for good is never retried |
 | **Unknown outcome** | A timeout or crash after the request left means nobody knows whether it was sent. **Most types send again:** a duplicate is harmless and a missing one isn't. **Billing notices wait** for the email provider's own report, because AC-A15 allows no second one (N6) |
 | **Staff alerts name IDs** | Never a child's name or a family's address: they link to the record in the back office |
-| `NotificationSettings` | Decided defaults in one place: lanes and their limits; retry delays; staleness per type; reminder spread 90 s; digest Sunday 18:00; feedback wait 2 min (billing 15 min); retention 90 days, billing 12 months; registrations unused for 90 days removed |
+| `NotificationSettings` | Decided defaults in one place: lanes and their limits; retry delays; staleness per type; reminder spread 90 s; digest Sunday 18:00; feedback wait 2 min (billing 15 min); retention 90 days, billing 12 months; registrations unused for 90 days removed; feedback reports 30 days; blocked addresses 12 months after the last report |
 
 ### 4.5 Domain events
 
@@ -222,7 +222,8 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 |---|---|---|
 | `SendDueDeliveries(lane)` | Scheduler, one loop per lane | Claims a few due deliveries → for each: still worth sending? → load the content → render → send → record the outcome. Claims and outcomes are short transactions of their own |
 | `ResolveUnconfirmed` | Scheduler, each minute | Applies the unknown-outcome rule |
-| `RecordEmailFeedback(entry)` | Job, from the feedback inbox | Matches the report by **our** delivery ID; confirms Unconfirmed deliveries; blocks an address after a permanent bounce or a complaint |
+| `ReceiveEmailFeedback(raw)` | Email provider | Checks the signature and topic on the original bytes → keeps only our delivery ID, the kind, time and reason, and, for a permanent bounce or a complaint, the **keyed hash of the address the report names** → stores them → acknowledges. The original report is never stored or logged. A repeated report is recognised by the report's own ID, never by the email's, so a "sent" report can't hide a later bounce (N21) |
+| `RecordEmailFeedback(entry)` | Job, from the feedback inbox | Picks up every unprocessed entry, also after a crash. Matches the report by **our** delivery ID; confirms Unconfirmed deliveries; blocks an address after a permanent bounce or a complaint |
 
 ### 6.3 Parents and devices
 | Use case | Actor | Does |
@@ -282,7 +283,7 @@ If a read port can't answer, the delivery goes back to Pending. It is never sent
 | **Jobs** | Job queue | `StartWeeklyDigest`, `ResolveUnconfirmed`, `RecordEmailFeedback`, `PurgeOldRecords` |
 | **Parent web server functions** | Parents | Preferences |
 | **Mobile API** | Android app | Preferences, `RegisterPush`, `UnregisterPush` |
-| **Email-feedback route** | Email provider | Verify → store in the inbox → acknowledge. Nothing else in the request |
+| **Email-feedback route** | Email provider | `ReceiveEmailFeedback`. Nothing else in the request |
 | **Unsubscribe route** | Email link, mail program | `MuteFromEmail` |
 | **Back-office server functions** | System administrators | `deliveryHistory`, `failedEssentials`, `SendAgain`, `UnblockAddress` |
 
@@ -402,6 +403,7 @@ All accepted by the owner, 2026-12-27.
 | N18 | **Two deletion emails from one kept address** (section 10) | AC-A17 asks for both, and Marketing needs the address in between | Finishing after the first, which would also break the audience removal |
 | N19 | **Email templates in their own package**, with their own gallery | Emails can't use CSS variables or Mantine; the core stays free of React | Templates inside `packages/core` |
 | N20 | **Staff alerts for business events only**; technical alarms stay with monitoring | An alarm about failing email can't depend on email | Everything through Notifications |
+| N21 | **Provider reports are reduced to the fields we need on arrival**; a blocked address is hashed from the address in the report, not the User's current one; repeats are recognised by report ID; hashes go after 12 months ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 1; owner, 2026-12-27) | Keeping the full report would store addresses past an account deletion (AC-A17) and break N12 | Keeping the raw report for 30 days |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
