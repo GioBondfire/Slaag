@@ -297,7 +297,7 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | Two workers, one lane, 500 rows (PostgreSQL) | Each sent once |
 | Crash before the send, after the send, after recording | The unknown-outcome rule, per type |
 | Billing notice with a timeout: feedback arrives, or doesn't | Never a second email (AC-A15) |
-| Session done, moved or account suspended before the reminder | Dropped with the right reason (AC-O3) |
+| Prep session done, moved or account suspended before the reminder | Dropped with the right reason (AC-O3) |
 | Sibling unlinked on a shared phone | Only that child's push stops |
 | Reset link replaced by a newer one while the first is retried | Only the newest link is sent (I63) |
 | Search of every table, the outbox and the logs for the address and link | Nothing stored in plain text; the feedback inbox is the one stated exception |

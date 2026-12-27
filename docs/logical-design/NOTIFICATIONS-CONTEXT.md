@@ -23,7 +23,7 @@ This document is the **inventory** of the Notifications context: from something 
 
 | In scope | Out of scope (other contexts) |
 |---|---|
-| Which event leads to which alert, for whom, on which channel; mutes; push registrations (which app installation reaches which User); sending push and email; retries, staleness and duplicates; the email instead of push rule (AC-O8); the weekly digest's timing and sending; blocked email addresses; the delivery log for support; email and push templates | **Whether something happened, and its facts:** Prep (sessions, results, digest figures), Billing (notices), Identity (sign-in emails and their links), Account (invitations, deletion). Message lookup, brand records and language rules (Platform Config). In-app reminders on the web: the page reads Prep directly (TECH-STACK › *In-app reminders*). Technical alarms such as a full dead-letter queue: the monitoring service. Marketing emails: none in year 1 |
+| Which event leads to which alert, for whom, on which channel; mutes; push registrations (which app installation reaches which User); sending push and email; retries, staleness and duplicates; the email instead of push rule (AC-O8); the weekly digest's timing and sending; blocked email addresses; the delivery log for support; email and push templates | **Whether something happened, and its facts:** Prep (prep sessions, results, digest figures), Billing (notices), Identity (sign-in emails and their links), Account (invitations, deletion). Message lookup, brand records and language rules (Platform Config). In-app reminders on the web: the page reads Prep directly (TECH-STACK › *In-app reminders*). Technical alarms such as a full dead-letter queue: the monitoring service. Marketing emails: none in year 1 |
 
 ---
 
@@ -32,8 +32,8 @@ This document is the **inventory** of the Notifications context: from something 
 Four ideas carry the design:
 
 1. **Producers say what happened; Notifications decides who hears about it.** Other contexts publish facts and know nothing about channels, devices or mutes. One table, the **alert catalogue** (section 4.3), holds the whole mapping. A new alert is a new row plus its texts.
-2. **A Notice is the thing to tell; a Delivery is one attempt to reach one address.** "Mia finished a session" is one Notice. An email to each parent and a push to each of their phones are its Deliveries. Each succeeds, fails or is dropped on its own.
-3. **Check again just before sending.** Minutes or days pass between planning and sending. The session may have been done, the alert muted, the parent removed, the link replaced. Every delivery is checked again at the last moment, and its content is **read then**, from the context that owns it. So Notifications stores no results, names, addresses or links.
+2. **A Notice is the thing to tell; a Delivery is one attempt to reach one address.** "Mia finished a prep session" is one Notice. An email to each parent and a push to each of their phones are its Deliveries. Each succeeds, fails or is dropped on its own.
+3. **Check again just before sending.** Minutes or days pass between planning and sending. The prep session may have been done, the alert muted, the parent removed, the link replaced. Every delivery is checked again at the last moment, and its content is **read then**, from the context that owns it. So Notifications stores no results, names, addresses or links.
 4. **The delivery table is the queue.** Notices and deliveries are rows with a due time. That makes a reminder for Thursday 16:00, a retry in 5 minutes and an urgent alert the same mechanism, and planning is one transaction.
 
 ```
@@ -90,7 +90,7 @@ notifications/
 
 | Aggregate | Identity | Holds | Invariants |
 |---|---|---|---|
-| **Notice** | `NoticeId`; unique on **source key** (event ID + alert type, or digest week + account) | Alert type, brand (none for staff), account, subject IDs (child, session, assessment, …), due at, stale after, state | One source key gives one Notice, however often the event is delivered; planned at most once; holds IDs and plain values only, never a name, address, link or result |
+| **Notice** | `NoticeId`; unique on **source key** (event ID + alert type, or digest week + account) | Alert type, brand (none for staff), account, subject IDs (child, prep session, assessment, …), due at, stale after, state | One source key gives one Notice, however often the event is delivered; planned at most once; holds IDs and plain values only, never a name, address, link or result |
 | **Delivery** | `DeliveryId`; unique on (notice, recipient, channel, address reference) | Recipient (User, invitation or sealed delivery), channel, push registration, lane, state, attempts, next attempt, why it was dropped | At most **one email per notice and recipient**; Sent, Dropped and Failed are final (only a system administrator can send a Failed one again); only one worker sends it at a time; never sent after its notice is stale |
 | **NotificationPreferences** | (User, brand) | Muted (alert type, channel) pairs | Only mutable types can be muted; no record means nothing is muted; belongs to the parent, not to the account |
 | **PushRegistration** | `PushRegistrationId`; unique on (installation, User, brand) | Provider address (token), the sign-in or linked device it came through, whether the phone allows notifications, last refreshed | Belongs to one User through one live sign-in or linked device; a phone used by a parent and two children holds three; a token moves with the installation when the provider replaces it |
@@ -120,7 +120,7 @@ The one place that knows which event leads to which message. **Mutable** types f
 |---|---|---|---|---|---|
 | `testAdded` | `AssessmentAdded`, actor is a child | Parents | Push + email | 24 h | Yes |
 | `testChanged` | `AssessmentChanged`, actor is a child | Parents | Push + email | 24 h | Yes |
-| `sessionDue` | `SessionScheduled`; notice due at the session time | Parents | Push | **30 min** | Yes |
+| `sessionDue` | `SessionScheduled`; notice due at the prep session time | Parents | Push | **30 min** | Yes |
 | `sessionDueChild` | The same event | Child | Push only | **30 min** | — |
 | `sessionMissed` | `SessionMissed` | Parents | Push + email | 24 h | Yes |
 | `sessionCompleted` | `SessionCompleted` | Parents | Push + email | 24 h | Yes |
@@ -158,7 +158,7 @@ Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "
 | **Audience** | Recipients are worked out **when the notice is planned**, not when the event arrives, so a parent added on Wednesday gets Thursday's reminder and a removed one doesn't |
 | **Mutes** (AC-O7) | Per User, brand, alert type and channel. A new parent starts with nothing muted. **A mute is final:** muting push for a type doesn't turn it into email, and muting email leaves push alone. A push-only type has **one** mute, which also covers the email a parent without the app gets instead |
 | **Email instead of push** (AC-O8) | A parent with no **usable** push registration (none, or the phone blocks notifications) gets email. If the type already sends email, they get that one email, not two. If every push fails because the addresses are gone, the email follows then. A child is never emailed; on the web the child sees in-app reminders |
-| **Still worth sending** | Asked just before every send. In order: not stale → type and lane not switched off → recipient still belongs (still a parent of the account, child still in it) → not muted since → address usable → the source context still stands by it (session still due, link still valid) |
+| **Still worth sending** | Asked just before every send. In order: not stale → type and lane not switched off → recipient still belongs (still a parent of the account, child still in it) → not muted since → address usable → the source context still stands by it (prep session still due, link still valid) |
 | **Access** | Prep alerts and the digest are sent only while the account has access. A suspended family isn't told to go and practise |
 | **Retry** | Email: back-off with jitter, up to 24 h or until stale. Push: at most 3 attempts within 10 min. A refusal for good is never retried |
 | **Unknown outcome** | A timeout or crash after the request left means nobody knows whether it was sent. **Most types send again:** a duplicate is harmless and a missing one isn't. **Billing notices wait** for the email provider's own report, because AC-A15 allows no second one (N6) |
@@ -214,7 +214,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | Use case | Actor | Does |
 |---|---|---|
 | `RecordNotice(event)` | Event handler | Looks up the catalogue rows for this event and writes one Notice each, unless the source key exists. **Nothing else:** the outbox relay waits for its handlers, so no rendering, no reads of other contexts and no provider calls here |
-| `PlanDueNotices` | Scheduler, about every second | For notices that are due: recipients → channels → mutes → email instead of push → Deliveries, all in one transaction per notice. Session reminders get a random delay of up to 90 s to spread the burst |
+| `PlanDueNotices` | Scheduler, about every second | For notices that are due: recipients → channels → mutes → email instead of push → Deliveries, all in one transaction per notice. Prep session reminders get a random delay of up to 90 s to spread the burst |
 | `StartWeeklyDigest(week)` | Scheduler, Sunday 18:00 | One Notice per account with access, in pages; source key = week + account, so a restart continues where it stopped |
 
 ### 6.2 Sending
@@ -337,10 +337,10 @@ NotificationsForWorker          the loops, jobs and event handlers
 4. Rendered in memory, sent, `finishDelivery(sent)`. The link and address were never stored, logged or queued by Notifications.
 5. If the worker dies between 4's send and its record, the delivery is Unconfirmed. After the wait it is taken again: still there → sent again (harmless); gone → Dropped.
 
-**A session reminder**
+**A prep session reminder**
 1. `SessionScheduled` for Thursday 16:00 → two waiting Notices, due then, for the parents and the child.
-2. The child practises at 14:00. At 16:00 `isSessionDue` says no → Dropped. Nobody is reminded of a finished session (AC-O3).
-3. If the session moves to 17:00, a second Notice exists for 17:00, and the 16:00 one is dropped because the scheduled time no longer matches.
+2. The child practises at 14:00. At 16:00 `isSessionDue` says no → Dropped. Nobody is reminded of a finished prep session (AC-O3).
+3. If the prep session moves to 17:00, a second Notice exists for 17:00, and the 16:00 one is dropped because the scheduled time no longer matches.
 4. Otherwise: push to the child's linked phone and the parents' phones; one email to a parent without the app. Anything not sent by 16:30 is dropped.
 
 **A payment fails**
@@ -366,8 +366,8 @@ Each has a default, so building can start.
 |---|---|---|
 | O-N1 | **How much about a child goes in a push?** It passes through Google and can show on a phone's screen. AC-O4 asks for score, weak topics and next step in "push + email" | First name and score in the push; weak topics and next step in the email and in the app when tapped. TECH-STACK's processor list and the privacy notice must then say that Google handles this text, not only device tokens |
 | O-N2 | **Who gets billing emails** when there are two parents? | Only the **account owner**: only they can pay, update the card or cancel (AC-A1c) |
-| O-N3 | **Quiet hours?** A session set for 19:30 and missed gives an alert at 21:30 | None in v1. Parents can mute; AC-O1 and O4 promise 5 minutes |
-| O-N4 | **A parent without the app gets an email at every session time** (AC-O2 with O8). That can be several a week per child | Follow the PRD; the type can be muted. Watch the mute rate during early access |
+| O-N3 | **Quiet hours?** A prep session set for 19:30 and missed gives an alert at 21:30 | None in v1. Parents can mute; AC-O1 and O4 promise 5 minutes |
+| O-N4 | **A parent without the app gets an email at every prep session time** (AC-O2 with O8). That can be several a week per child | Follow the PRD; the type can be muted. Watch the mute rate during early access |
 | O-N5 | **The "notify me" list for unsupported textbooks** (AC-C39) has no owner | Account keeps the list, Content announces a supported textbook, Notifications sends. Not in v1 of this context |
 | O-N6 | **A child who edits a test five times** causes five alerts | Send each in v1. If it annoys, wait 2 minutes and merge unsent changes to the same test |
 
