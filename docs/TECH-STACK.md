@@ -500,6 +500,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Category:** Buy
 - **Why:** lowest cost at volume (about $0.10 per 1,000 emails); EU region consistent with EU hosting; templates stay in TypeScript.
 - **Alternatives rejected:** Postmark — better out-of-the-box deliverability but costs more; Resend — younger company, data region to verify.
+- **Design and set-up script:** [SES-DESIGN.md](logical-design/SES-DESIGN.md).
 - **To do:** request SES production access (leave the sandbox) early; warm up the sending domain before the pilot.
 - **Status:** decided
 

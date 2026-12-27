@@ -1,0 +1,59 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Slaag email, one per sending domain - the domain, and permission to send from it (docs/logical-design/SES-DESIGN.md)
+
+Parameters:
+  Domain: { Type: String }
+  MailFromDomain: { Type: String }
+  ConfigurationSetName: { Type: String }
+  MailerName: { Type: String }
+  ServerAddresses:
+    Type: CommaDelimitedList
+    Default: ""
+    Description: IP ranges the worker sends from. Empty - from anywhere.
+  OnlyTo:
+    Type: CommaDelimitedList
+    Default: ""
+    Description: The only recipients allowed, * as a wildcard. Empty - anyone.
+
+Conditions:
+  LimitsServers: !Not [!Equals [!Join ["", !Ref ServerAddresses], ""]]
+  LimitsRecipients: !Not [!Equals [!Join ["", !Ref OnlyTo], ""]]
+
+Resources:
+  Identity:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref Domain
+      DkimAttributes: { SigningEnabled: true }
+      DkimSigningAttributes: { NextSigningKeyLength: RSA_2048_BIT }
+      MailFromAttributes: { MailFromDomain: !Ref MailFromDomain, BehaviorOnMxFailure: USE_DEFAULT_VALUE }
+      ConfigurationSetAttributes: { ConfigurationSetName: !Ref ConfigurationSetName }
+      # Reports go to the app through SNS, not to a mailbox.
+      FeedbackAttributes: { EmailForwardingEnabled: false }
+
+  MaySend:
+    Type: AWS::IAM::UserPolicy
+    Properties:
+      UserName: !Ref MailerName
+      PolicyName: !Sub send-from-${Domain}
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: ses:SendEmail
+            # Any identity: in the sandbox SES also checks the recipient's. The From address is the real limit.
+            Resource:
+              - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+              - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSetName}
+            Condition:
+              StringLike: { ses:FromAddress: !Sub "*@${Domain}" }
+              IpAddress: !If [LimitsServers, { aws:SourceIp: !Ref ServerAddresses }, !Ref AWS::NoValue]
+              ForAllValues:StringLike: !If [LimitsRecipients, { ses:Recipients: !Ref OnlyTo }, !Ref AWS::NoValue]
+
+Outputs:
+  DkimName1: { Value: !GetAtt Identity.DkimDNSTokenName1 }
+  DkimName2: { Value: !GetAtt Identity.DkimDNSTokenName2 }
+  DkimName3: { Value: !GetAtt Identity.DkimDNSTokenName3 }
+  DkimValue1: { Value: !GetAtt Identity.DkimDNSTokenValue1 }
+  DkimValue2: { Value: !GetAtt Identity.DkimDNSTokenValue2 }
+  DkimValue3: { Value: !GetAtt Identity.DkimDNSTokenValue3 }

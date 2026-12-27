@@ -1,0 +1,10 @@
+{
+  "environment": "staging",
+  "accountId": "000000000000",
+  "region": "eu-central-1",
+  "site": "https://staging.slaag.co.za",
+  "alertEmail": "alerts@example.com",
+  "serverAddresses": [],
+  "onlyTo": ["*@simulator.amazonses.com", "tester@example.com"],
+  "domains": [{ "domain": "mail.staging.slaag.co.za", "zone": "slaag.co.za", "dmarc": "none", "dmarcReportsTo": null }]
+}

@@ -1,0 +1,142 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Slaag email, one per environment - how emails are sent and how reports about them come back (docs/logical-design/SES-DESIGN.md)
+
+Parameters:
+  Environment: { Type: String, AllowedValues: [production, staging] }
+  AlertEmail: { Type: String }
+
+Conditions:
+  # SES's bounce and complaint rates are for the whole AWS account, so one environment watches them.
+  WatchesReputation: !Equals [!Ref Environment, production]
+
+Resources:
+  # Its suppression override can't be left to this template: ses.ts sets it after each deploy (E5).
+  ConfigurationSet:
+    Type: AWS::SES::ConfigurationSet
+    Properties:
+      Name: !Sub slaag-${Environment}
+      DeliveryOptions: { TlsPolicy: REQUIRE }
+      ReputationOptions: { ReputationMetricsEnabled: true }
+      SendingOptions: { SendingEnabled: true }
+
+  # No OPEN or CLICK: asking for them would make SES rewrite links, tokens included.
+  Reports:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    DependsOn: EventsPolicy
+    Properties:
+      ConfigurationSetName: !Ref ConfigurationSet
+      EventDestination:
+        Name: feedback
+        Enabled: true
+        MatchingEventTypes: [SEND, DELIVERY, BOUNCE, COMPLAINT, REJECT]
+        SnsDestination: { TopicARN: !Ref Events }
+
+  Events:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub slaag-${Environment}-email-events
+      SignatureVersion: "2"
+
+  EventsPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Events]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ses.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref Events
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                aws:SourceArn: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/slaag-${Environment}
+
+  # Reports the web app couldn't take. They name email addresses, so they go after 14 days.
+  MissedReports:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub slaag-${Environment}-email-missed-reports
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  MissedReportsPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref MissedReports]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: sns.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt MissedReports.Arn
+            Condition: { ArnEquals: { aws:SourceArn: !Ref Events } }
+
+  # The worker's own user. Each sending domain's stack adds what it may send.
+  Mailer:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: !Sub slaag-${Environment}-mailer
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub slaag-${Environment}-email-alerts
+      Subscription: [{ Protocol: email, Endpoint: !Ref AlertEmail }]
+
+  MissedReportsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub slaag-${Environment}-email-missed-reports
+      AlarmDescription: The web app didn't take some email reports. Fix the cause, then run "pnpm ses replay".
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt MissedReports.QueueName }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+
+  BounceRateAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: WatchesReputation
+    Properties:
+      AlarmName: !Sub slaag-${Environment}-email-bounce-rate
+      AlarmDescription: 2% or more of emails bounce. Amazon can pause sending if this stays high.
+      Namespace: AWS/SES
+      MetricName: Reputation.BounceRate
+      Statistic: Maximum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 0.02
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+
+  ComplaintRateAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: WatchesReputation
+    Properties:
+      AlarmName: !Sub slaag-${Environment}-email-complaint-rate
+      AlarmDescription: 0.1% or more of emails are marked as spam. Amazon can pause sending if this stays high.
+      Namespace: AWS/SES
+      MetricName: Reputation.ComplaintRate
+      Statistic: Maximum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 0.001
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+
+Outputs:
+  ConfigurationSetName: { Value: !Ref ConfigurationSet }
+  EventsTopicArn: { Value: !Ref Events }
+  MissedReportsUrl: { Value: !Ref MissedReports }
+  MissedReportsArn: { Value: !GetAtt MissedReports.Arn }
+  MailerName: { Value: !Ref Mailer }

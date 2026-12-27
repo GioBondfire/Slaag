@@ -58,10 +58,10 @@ A missing or malformed value stops the app. The message names the variable, neve
 
 ### Setting up SES
 
-1. Verify the sending domain of each brand, and of staff.
-2. Create a configuration set that publishes send, delivery, bounce, complaint and reject events to an SNS topic.
-3. Subscribe `https://<site>/api/email-feedback` to the topic. The app confirms the subscription itself. **Raw message delivery must stay off**, or the signature is lost and every report is refused.
-4. Turn off SES's open and click tracking. Click tracking would send links with their tokens through Amazon.
+Run the script in `infra/ses`: [SES-DESIGN.md](SES-DESIGN.md#setting-it-up) has the steps, and the reasons. Two settings must never be changed by hand:
+
+- **Raw message delivery stays off**, or the signature is lost and every report is refused.
+- **Open and click tracking stay off.** Click tracking would send links with their tokens through Amazon.
 
 ## Where things are
 
@@ -165,7 +165,7 @@ Finding 5 needs one new read from Account: `isParentInBrand(userId, brandId)`.
 
 ### Before parents can sign up on a deployed site
 
-1. **An SES account with production access.** Request it early. Then check that our delivery ID comes back in every report, and how fast.
+1. **An SES account with production access.** [SES-DESIGN.md](SES-DESIGN.md) has the script; it hasn't run against AWS yet. Request access early. Then check that our delivery ID comes back in every report, and how fast.
 2. **Web screens for sign-up and verification** (Identity's list). The links in the emails open pages that don't exist yet.
 3. **Alarms** on the health line.
 

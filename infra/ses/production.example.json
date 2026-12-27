@@ -1,0 +1,10 @@
+{
+  "environment": "production",
+  "accountId": "000000000000",
+  "region": "eu-central-1",
+  "site": "https://slaag.co.za",
+  "alertEmail": "alerts@example.com",
+  "serverAddresses": ["203.0.113.10/32"],
+  "onlyTo": [],
+  "domains": [{ "domain": "mail.slaag.co.za", "zone": "slaag.co.za", "dmarc": "none", "dmarcReportsTo": null }]
+}
