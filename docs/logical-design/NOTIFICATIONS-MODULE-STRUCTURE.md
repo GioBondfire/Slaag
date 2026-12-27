@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N24), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N25), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -232,7 +232,7 @@ Schema **`notifications`**, fully relational, in the next migration (0013) with 
 
 ```
 notifications/
-├── notices.ts               ← notices: alert_type, source_key UNIQUE, brand_id (null: staff), account_id (null: staff,
+├── notices.ts               ← notices: alert_type, source_key UNIQUE (billing: noticeId + type, N25), brand_id (null: staff), account_id (null: staff,
 │                              sign-in and deletion emails), subject IDs in named columns, language where the event
 │                              gives it, data for billing figures (amount in cents, date), due_at, deadline (payment problem only, N24), stale_after, state ①
 ├── deliveries.ts            ← deliveries: notice_id, recipient_kind + recipient_ref (user | heldDelivery |
@@ -314,7 +314,10 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | The report arrives after the billing wait ended | Failed → Sent; a staff resend is refused (N22) |
 | A payment failure found 23 hours late | The deadline is still one day after the failure; sent late → listed for staff as missed (N24) |
 | A fee change email that is accepted, dropped, unconfirmed, or bounces after acceptance | One `FeeChangeNoticeOutcome` per change of outcome, in the same transaction as the delivery (N24) |
-| Billing notice with a timeout: feedback arrives, or doesn't | Never a second email (AC-A15) |
+| Billing notice with a timeout: feedback arrives, or doesn't | Never an automatic second email (AC-A15) |
+| Two billing events with different IDs for one failure episode; then a new episode | One email; the new episode gets its own (N25) |
+| The payment succeeds while the overdue email waits | Dropped (N25) |
+| Staff resend: outcome unknown, or already accepted | Allowed with warning and reason, recorded; refused (N25, N22) |
 | Prep session done, moved or account suspended before the reminder | Dropped with the right reason (AC-O3) |
 | Sibling unlinked on a shared phone | Only that child's push stops |
 | Reset link replaced by a newer one while the first is retried | Only the newest link is sent (I63) |

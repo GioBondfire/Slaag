@@ -75,6 +75,8 @@ Have Billing identify the episode and kind and guarantee unique intent. Define h
 
 **Acceptance test.** Replay an event, publish a second ID for the same episode, recover before dispatch and start a new episode. Verify suppression within each episode and eligibility in the next. Exercise a lost response with no feedback and a staff resend request.
 
+**Settled 2026-12-27 (N25, Billing B16):** accepted; an administrator may resend when the outcome is unknown.
+
 ### 6. The two deletion emails can arrive out of order or never be sent
 
 AC-A17 requires immediate acknowledgement and a final email when all steps finish. Context 140–141 and 351–355 start the first on Identity completion. Independent queues allow the final message to finish the shared address before the first uses it. After seven days even the final address is gone. A staff flag does not fulfil the email requirement. Module 112 and 191 also need the same cleanup exception.

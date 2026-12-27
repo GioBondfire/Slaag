@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N24 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N25 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -90,7 +90,7 @@ notifications/
 
 | Aggregate | Identity | Holds | Invariants |
 |---|---|---|---|
-| **Notice** | `NoticeId`; unique on **source key** (event ID + alert type, or digest week + account) | Alert type, brand (none for staff), account, subject IDs (child, prep session, assessment, …), due at, stale after, state | One source key gives one Notice, however often the event is delivered; planned at most once; holds IDs and plain values only, never a name, address, link or result |
+| **Notice** | `NoticeId`; unique on **source key** (event ID + alert type; for billing, Billing's `noticeId` + alert type (N25); or digest week + account) | Alert type, brand (none for staff), account, subject IDs (child, prep session, assessment, …), due at, stale after, state | One source key gives one Notice, however often the event is delivered; planned at most once; holds IDs and plain values only, never a name, address, link or result |
 | **Delivery** | `DeliveryId`; unique on (notice, recipient, channel, address reference) | Recipient (User, invitation or sealed delivery), channel, push registration, lane, state, attempts, next attempt, why it was dropped | At most **one email per notice and recipient**; Sent and Dropped are final; a Failed one changes only when the provider turns out to have accepted it (→ Sent) or a system administrator sends it again; a delivery known to be accepted is never sent again (N22); only one worker sends it at a time; never sent after its notice is stale |
 | **NotificationPreferences** | (User, brand) | Muted (alert type, channel) pairs | Only mutable types can be muted; no record means nothing is muted; belongs to the parent, not to the account |
 | **PushRegistration** | `PushRegistrationId`; unique on (installation, User, brand) | Provider address (token), the sign-in or linked device it came through, whether the phone allows notifications, last refreshed | Belongs to one User through one live sign-in or linked device; a phone used by a parent and two children holds three; a token moves with the installation when the provider replaces it |
@@ -161,7 +161,7 @@ Later, each a new row: discount ending (D8), the 30-day deletion warning (D4), "
 | **Still worth sending** | Asked just before every send. In order: not stale → type and lane not switched off → recipient still belongs (still a parent of the account, child still in it) → not muted since → address usable → the source context still stands by it (prep session still due, link still valid) |
 | **Access** | Prep alerts and the digest are sent only while the account has access. A suspended family isn't told to go and practise |
 | **Retry** | Email: back-off with jitter, up to 24 h or until stale. Push: at most 3 attempts within 10 min. A refusal for good is never retried |
-| **Unknown outcome** | A timeout or crash after the request left means nobody knows whether it was sent. **Most types send again:** a duplicate is harmless and a missing one isn't. **Billing notices wait** for the email provider's own report, because AC-A15 allows no second one (N6) |
+| **Unknown outcome** | A timeout or crash after the request left means nobody knows whether it was sent. **Most types send again:** a duplicate is harmless and a missing one isn't. **Billing notices wait** for the email provider's own report, because AC-A15 allows no automatic second one (N6). After that only an administrator can send it again (N25) |
 | **Billing deadlines** (N24) | The payment problem email is due within a day **of the failed payment**, not of our finding out: `BillingNoticeDue` carries that deadline. A late email is still sent while it isn't stale, and the missed deadline is listed for staff. For a fee change email, every outcome is reported to Billing, which charges nobody the new fee without proof |
 | **Staff alerts name IDs** | Never a child's name or a family's address: they link to the record in the back office |
 | `NotificationSettings` | Decided defaults in one place: lanes and their limits; retry delays; staleness per type; reminder spread 90 s; digest Sunday 18:00; feedback wait 2 min (billing 15 min); retention 90 days, billing 12 months; registrations unused for 90 days removed; feedback reports 30 days; blocked addresses 12 months after the last report |
@@ -252,7 +252,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 ### 6.5 Staff
 | Use case | Actor | Does |
 |---|---|---|
-| `SendAgain(delivery, reason)` | System administrator | Refused if the provider is known to have accepted it. Otherwise a Failed essential delivery → Pending, after checking with the family that it never arrived |
+| `SendAgain(delivery, reason)` | System administrator | Refused if the provider is known to have accepted it. Otherwise a Failed essential delivery → Pending. If the first outcome is unknown, the screen warns that the parent may get it twice, and the administrator confirms with a reason (N25). Who, when, why and the outcome are kept. The send still checks that the email is true |
 | `UnblockAddress(user, reason)` | System administrator | Lets email through again, after the parent confirms the address works |
 
 ### 6.6 Queries
@@ -275,7 +275,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | `IdentityReads` | `takeDelivery`, `finishDelivery` (exist); `getEmailAddress`, `isPushHolderLive`, `getStaffWith(permission)` (new, section 9.2) | In-process |
 | `AccountReads` | Parents and owner of an account in a brand; is this child still in it; a child's first name; language; `takeInvitation` | In-process; Account isn't built |
 | `PrepReads` | `isSessionDue(session, scheduledAt)`; facts for each alert type; digest figures for an account and week | In-process; Prep isn't built |
-| `BillingReads` | `access(account, brand, product)` | In-process; Billing isn't built |
+| `BillingReads` | `access(account, brand, product)`; `isNoticeStillTrue(noticeId)` (N25) | In-process; Billing isn't built |
 | Repositories | Notices, deliveries, preferences, registrations, blocked addresses, feedback inbox | Full |
 | `AddressHasher`, `UnsubscribeTokens` | Keyed hash of an address; signed token naming User, brand and type | Partial |
 | `Clock`, `FeatureFlags`, `JobQueue` | As elsewhere; flags switch off a lane or an alert type | Shared |
@@ -318,7 +318,7 @@ These are **requests to those contexts**, to settle when each is built.
 | **Content** | An event at 80% and 100% of the monthly AI budget | Small addition |
 | **Account** | `AccountForNotifications` (reads in section 7); `ParentInvited { invitationId, brand, language }`, with the address collected at send time as for Identity; `AccountDeletionCompleted { deletionId, finalDeliveryId, brand, language }` | Account not designed yet |
 | **Prep** | `PrepForNotifications` (reads in section 7); events `StrategySwitchSuggested` and `NotEnoughTime`; `SessionScheduled { session, child, account, brand, scheduledAt }` again whenever the time changes | Prep not designed yet |
-| **Billing** | `BillingNoticeDue` with `noticeId` and, for a payment problem, `deadline`; handles `FeeChangeNoticeOutcome` (N24) | Designed; Billing isn't built |
+| **Billing** | `BillingNoticeDue` with `noticeId` (the same for the same failure episode and kind) and, for a payment problem, `deadline`; `isNoticeStillTrue(noticeId)` (N25); handles `FeeChangeNoticeOutcome` (N24) | Designed; Billing isn't built |
 
 ### 9.3 The published interface
 
@@ -354,7 +354,7 @@ NotificationsForWorker          the loops, jobs and event handlers
 
 **A payment fails**
 1. Billing writes `BillingNoticeDue { paymentOverdue }` once per failure episode (invariant 5).
-2. One Notice, one email to the account owner. Redelivery of the event finds the source key and does nothing.
+2. One Notice, one email to the account owner. Redelivery of the event, or a second event for the same episode and kind, finds the source key and does nothing. Just before sending, `isNoticeStillTrue` is asked: a payment that succeeded meanwhile → Dropped.
 3. If the email provider times out, the delivery waits up to 15 min for the provider's report. Reported → Sent. Not reported → Failed and listed for staff (`failedEssentials`), who can send it again knowingly.
 
 **An account is deleted**
@@ -415,12 +415,13 @@ All accepted by the owner, 2026-12-27.
 | N22 | **A provider's acceptance is saved whenever it arrives and checked before any repeat**; acceptance and non-delivery are separate facts; Identity's `finishDelivery` also runs when the outcome is learned from a report, except after the first deletion email (N18) ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 2; owner, 2026-12-27) | A report can overtake the worker's own result; ignoring it would send a billing email twice | Using reports only for Unconfirmed deliveries |
 | N23 | **Prepare first, then mark "dispatching", then send**; the mark needs a live claim with enough time left. **Accepted remainder:** a worker frozen between its last check and the send can still cause a duplicate; no call to an outside service can rule that out ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 3; owner, 2026-12-27) | Tells "certainly not sent" from "maybe sent", so only real doubts wait for a report or for staff | One lease over the whole attempt |
 | N24 | **Billing emails are measured from the right moment, and a fee change needs proof.** The payment problem deadline counts from the failed payment. Notifications reports every fee change email's outcome to Billing; "sent" means accepted by the email provider and not bounced ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 4; owner, 2026-12-27) | AC-A39 promises 30 days counted from the email, and only Notifications knows when, or whether, it went out | Billing assuming the email went out when it scheduled the change |
+| N25 | **One billing email per failure episode and kind; asked again before sending; never repeated automatically when unsure.** An administrator may send it again after a warning, with a reason. The reactivation button is a plain link to the account page, behind sign-in, so no secret link exists. **Accepted remainder:** that choice can cause a duplicate ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 5; owner, 2026-12-27) | An event ID can't tell that two events are about one problem, and access alone can't tell Overdue from recovered | Never allowing a resend: a parent could then miss the suspension email for good |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
 | Rule | Race | Enforcement |
 |---|---|---|
-| One Notice per event and alert type | The event is delivered twice | Unique source key |
+| One Notice per event and alert type; for billing, per failure episode and kind | The event is delivered twice, or Billing publishes the same problem twice | Unique source key |
 | One email per notice and recipient | A crash or a second worker plans the same notice again | Unique (notice, recipient, channel, address reference) |
 | A delivery is sent by one worker at a time | Two workers pick the same row, or a slow worker resumes after its claim ended | Conditional claim with a lease; the move to Dispatching and the outcome are accepted only from the lease holder |
 | A known acceptance is never lost and never followed by another send | A report arrives before the worker saves its result, or after the delivery was marked Failed | The report and the worker's outcome both update the delivery under its row lock, through one shared rule; every claim, retry and resend checks acceptance in the same transaction |

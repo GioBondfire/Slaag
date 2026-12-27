@@ -155,7 +155,7 @@ Two sources feed **provider-neutral facts** into the aggregates (consolidation S
 | `SubscriptionSuspended { … }` | Subscription moves to Suspended | Marketing, Notifications |
 | `SubscriptionCancelled { …, reason }` | Subscription moves to **Cancelling**, or straight to Cancelled | Marketing, Notifications |
 | `AccessChanged { account, brand, product, granted }` | Access flips | Read models, caches that must drop (none in year 1; Access is read live) |
-| `BillingNoticeDue { noticeId, billingAccount, account, brand, kind, data, deadline? }` | A notice a Parent should get; `deadline` for payment overdue only: one day after the failed attempt; `kind` ∈ payment overdue · suspended (with reactivation deep link) · reactivated · cancellation confirmed · fee changing (amount, date) · refund issued · discount ending (D8) | Notifications only |
+| `BillingNoticeDue { noticeId, billingAccount, account, brand, kind, data, deadline? }` | A notice a Parent should get; `noticeId` is **the same for the same failure episode and kind**, and new for a new episode (B16); `deadline` for payment overdue only: one day after the failed attempt; `kind` ∈ payment overdue · suspended (the email links to the account page, where the parent signs in and reactivates) · reactivated · cancellation confirmed · fee changing (amount, date) · refund issued · discount ending (D8) | Notifications only |
 
 Billing notices are a separate event from the lifecycle facts: they say *what to tell the parent*, never *what state the subscription is in*. The state machine stays private.
 
@@ -266,6 +266,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | Query | Used by | Returns |
 |---|---|---|
 | `access(account, brand, product)` | Request-context resolver (every request), Account (adding a child needs an active subscription, AC-A5) | `Granted` · `NotActive { reason: pending, suspended, cancelled, none }` |
+| `isNoticeStillTrue(noticeId)` | Notifications, just before sending | Yes or no, never the standing itself. Payment overdue: the episode is open and the account still Overdue. Suspended: still Suspended. Fee changing: the change with this notice is still planned for that date. Others: yes (B16) |
 | `billingOverview(account, brand)` | Account & subscription page | Per subscription: product, **status as shown** (Active / Overdue / Suspended / Cancelling / Cancelled), fee, discount and its end (D8); next billing date and amount; pending fee change; available actions (update card always offered while a mandate is live). No card details |
 | Back office: billing account timeline, flags, charges and refunds, fee schedule | System administrator | Status and standing history with triggering facts, mandates, charges, notices sent |
 
@@ -293,7 +294,7 @@ The merchant credentials per brand, the provider's tokens, field names and statu
 | **Job handlers** | Job queue | `ApplyProviderFacts`, `ExpireCheckouts`, `CheckCollections`, `CompleteCancellations`, `EndMandate`, `PostponeUnprovenFeeChanges`, `RequestAmountChanges`, `FlagUnconfirmedAmountChanges` |
 | **Domain event handlers** | Outbox events | `ApplyStandingToSubscriptions`, `RecordFeeChangeNoticeOutcome`, `EraseBillingData` |
 | **Back-office server functions** | System administrators | 6.5, fee schedule, timelines |
-| **Published interface** (in-process) | Request-context resolver, Account, read models | `access`, `billingOverview` |
+| **Published interface** (in-process) | Request-context resolver, Account, Notifications, read models | `access`, `billingOverview`, `isNoticeStillTrue` |
 
 ## 9. Outbound adapters
 
@@ -309,6 +310,7 @@ The merchant credentials per brand, the provider's tokens, field names and statu
 ```
 access(account, brand, product) → Granted | NotActive { reason }
 billingOverview(account, brand) → BillingOverview
+isNoticeStillTrue(noticeId) → yes | no        (Notifications, just before sending)
 ```
 plus the events in section 4.5. Never mandate references, provider statuses, payment standing or failure episodes.
 
@@ -324,7 +326,7 @@ plus the events in section 4.5. Never mandate references, provider statuses, pay
 **Failure to suspension to reactivation**
 1. 3rd of the month: `CheckCollections` finds the 2nd's collection not counted and the mandate still active → `PaymentFailed` → Overdue, `BillingNoticeDue(payment overdue)`; Access continues.
 2. Daily checks while Overdue: still not counted → logged only. Counted (or a `COMPLETE` ITN) → Good, no notice.
-3. A check finds the mandate paused by the provider → `MandatePaused` → Suspended → each subscription Suspended → `SubscriptionSuspended`, `BillingNoticeDue(suspended, deep link)`; children blocked on the next request.
+3. A check finds the mandate paused by the provider → `MandatePaused` → Suspended → each subscription Suspended → `SubscriptionSuspended`, `BillingNoticeDue(suspended)`; children blocked on the next request.
 4. Parent → `StartReactivation` → new mandate (pro-rata, no arrears) → `MandateActivated` → old mandate ended at the provider (`EndMandate`) → Good → subscription Active → `SubscriptionReactivated`, notice reactivated.
 
 **Cancel, then change of mind**
@@ -364,6 +366,7 @@ plus the events in section 4.5. Never mandate references, provider statuses, pay
 | B13 | Once-off purchases | Always through their **own checkout** (card entered each time). **No tokenisation agreements** (decision 2026-12-02) |
 | B14 | Mandate without an initial amount (O-B3) and first periods under the minimum (O-B4) | **R0.00 initial amount**, first collection on the next billing date (confirmed); minimum for any charge **R5.00** |
 | B15 | Proof of notice and deadlines (Notifications [review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 4, 2026-12-27) | **No proof, no increase:** a fee change applies to an account only if its email was accepted at least 30 days before the billing date and didn't bounce; scheduled at least 37 days ahead, leaving a week to fix problems. The overdue notice's deadline counts from the failed attempt; the provider gives no time for it, so it is taken as the **end of the billing day** |
+| B16 | One notice per failure episode (Notifications [review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 5, 2026-12-27) | `noticeId` is fixed per episode and kind, recorded with the standing change; Billing answers `isNoticeStillTrue` so an outdated email is never sent |
 
 ### Still open
 | # | Open point | Suggested direction |
