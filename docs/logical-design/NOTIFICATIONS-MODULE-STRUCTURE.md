@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N20), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N34), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -18,7 +18,7 @@ Every rule in [CONTENT-MODULE-STRUCTURE.md › Rules this layout enforces](CONTE
 
   There is also `@slaag/core/notifications/testing` (the fakes), for tests only, as for Content and Identity.
 
-- **No other context imports Notifications.** They publish events (N2). The dependency rules refuse any import from `content/`, `identity/` and later contexts.
+- **No other context imports Notifications.** They publish events (N2). The dependency rules refuse any import from `content/`, `identity/` and later contexts. **One exception:** Billing may import the event type `FeeChangeNoticeOutcome` from the public entry point, and nothing else (N24).
 - **One file knows each provider.** Only `adapters/outbound/email-sender/` imports the SES library, only `push-sender/` the FCM one, and only `email-feedback/` knows SNS. Provider IDs never leave them.
 - **Secrets and addresses live only in memory, only while sending.** `application/content/` returns them and `adapters/outbound/` uses them. They are never saved, logged, put in an error message or passed to a job. The type that holds them (`ReadyEmail`) refuses to be serialised, and a test searches tables and logs for them.
 - **No provider call inside a transaction**, and no provider call, rendering or read of another context in an event handler: the outbox relay holds its rows while handlers run (`packages/core/src/shared/adapters/drizzle/outbox-relay.ts`).
@@ -57,6 +57,7 @@ notifications/
 │   ├── for-parent-screens.ts                ← NotificationsForParentScreens
 │   ├── for-devices.ts                       ← NotificationsForDevices
 │   ├── alert-types.ts                       ← re-exports domain/contract/alert-types.ts
+│   ├── events.ts                            ← re-exports domain/contract/events.ts (N24)
 │   └── index.ts
 │
 ├── domain/                                  ← RING 1: pure; no I/O, no framework
@@ -69,13 +70,14 @@ notifications/
 │   │   └── *.test.ts                        ← every row and every combination, as tables
 │   ├── notices/
 │   │   ├── notice.ts                        ← Waiting → Planned | Dropped ①
-│   │   ├── source-key.ts                    ← event ID + type, or week + account ①
+│   │   ├── source-key.ts                    ← event ID + type; noticeId + type; or week + account + brand ①
 │   │   └── *.test.ts
 │   ├── deliveries/
 │   │   ├── delivery.ts                      ← the state machine, claim and lease ①
 │   │   ├── send-outcome.ts                  ← accepted | tryAgain | refused | addressGone | unknown ①
 │   │   ├── retry-policy.ts                  ← per lane: delays, attempts, stop when stale ①
 │   │   ├── unknown-outcome-rule.ts          ← send again, or wait for feedback (N6) ①
+│   │   ├── acceptance-rule.ts               ← merges the worker's outcome and the provider's report (N22) ①
 │   │   ├── drop-reason.ts ①
 │   │   └── *.test.ts
 │   ├── preferences/notification-preferences.ts
@@ -84,7 +86,9 @@ notifications/
 │   │   ├── blocked-address.ts ①
 │   │   └── feedback-rule.ts                 ← permanent bounce blocks all; complaint leaves essential ①
 │   ├── notification-settings.ts             ← every decided default, in one place ①
-│   └── contract/alert-types.ts              ← the published keys, defined once ①
+│   └── contract/
+│       ├── alert-types.ts                   ← the published keys, defined once ①
+│       └── events.ts                        ← FeeChangeNoticeOutcome, the only published event (N24)
 │
 ├── application/                             ← RING 2: use cases, content, queries, ports
 │   ├── deps.ts                              ← NotificationsAdapters: every port, in one type ①
@@ -99,7 +103,7 @@ notifications/
 │   │   │   ├── send-due-deliveries.ts       ← claim → check → load → render → send → record ①
 │   │   │   ├── still-worth-sending.ts       ← the ordered check, each reason a DropReason ①
 │   │   │   ├── resolve-unconfirmed.ts ①
-│   │   │   └── record-email-feedback.ts ①
+│   │   │   └── receive-email-feedback.ts, record-email-feedback.ts ①
 │   │   ├── parents/set-mute.ts, mute-from-email.ts
 │   │   ├── devices/register-push.ts, unregister-push.ts, remove-push-for-device.ts
 │   │   ├── staff/send-again.ts, unblock-address.ts
@@ -109,7 +113,7 @@ notifications/
 │   │   ├── content-loader.ts                ← the shape every loader has; the map type → loader is complete
 │   │   │                                      by type, so a missing one doesn't compile ①
 │   │   ├── held-delivery-content.ts         ← Identity's takeDelivery / finishDelivery ①
-│   │   ├── deletion-content.ts              ← same address, two emails; finishes only after the last (N18)
+│   │   ├── deletion-content.ts              ← same address, two emails; in order; finishes only after the last (N18, N26)
 │   │   ├── invitation-content.ts, billing-content.ts
 │   │   ├── session-content.ts, assessment-content.ts, digest-content.ts
 │   │   └── staff-content.ts                 ← IDs and back-office links only
@@ -174,22 +178,30 @@ Each app hands out only the object that part needs: web server functions get `fo
 
 ### Sending, step by step
 
-`send-due-deliveries.ts` is the heart of the module. Two short transactions with the slow work between them:
+`send-due-deliveries.ts` is the heart of the module. Three short transactions with the slow work between them (N23):
 
 ```
-tx 1   claim as many due rows as the lane has free slots: Pending → Sending, lease until now + 60 s
+tx 1   claim as many due rows as the lane has free slots: Pending → Preparing, lease until now + 60 s
        ─ no transaction ─
        still worth sending?  → no: Dropped(reason)
-       load content          → { send: false }: Dropped · a read failed: Pending
-       render → send         → SendOutcome
-tx 2   record the outcome, only if this worker still holds the lease
+       load content          → { send: false }: Dropped · a read failed: Pending, with a growing pause until stale
+       render
+tx 2   still my lease, and no known acceptance? → Dispatching, lease renewed to now + 60 s; otherwise stop
+       ─ no transaction ─
+       at least 20 s left? (own steady clock) → send, 15 s at most → SendOutcome; otherwise don't send
+tx 3   record the outcome, only if this worker still holds the lease;
+       a report that arrived meanwhile wins (accepted-or-not is one shared rule, N22)
        after commit: finishDelivery(…) for addresses Identity holds
 ```
 
-- The lease (60 s) is longer than the longest send (15 s by the RELIABILITY limits), and every claimed row starts at once, so a second worker never picks up a send that is still running.
-- **A crash between "send" and "tx 2"** leaves Sending with an ended lease → Unconfirmed → the rule for that alert type.
-- **A crash after "tx 2"** but before `finishDelivery`: `purge-old-records` repeats it for finished deliveries, and Identity deletes expired ones itself.
+- Every claimed row starts at once, so none waits its lease away in a queue inside the worker.
+- **A crash before tx 2** leaves Preparing: nothing was sent → Pending.
+- **A crash after tx 2** leaves Dispatching. If a report says it was accepted → Sent, and `finishDelivery` runs. Otherwise → Unconfirmed → the rule for that alert type.
+- **What remains:** a worker frozen between its last clock check and the send. Accepted (N23).
+- **A crash after tx 3** but before `finishDelivery`: `purge-old-records` repeats it for finished deliveries, and Identity deletes expired ones itself.
 - Each lane has its own loop and its own limit on sends at once, and stops claiming while its provider's circuit breaker is open.
+- **Order within the push lane** (N30): five-minute alerts first, then by due time.
+- **Measured** (N30): time from the event reaching the server to provider acceptance, per channel and alert type; the oldest due delivery per lane; a heartbeat from each loop, separate from pg-boss's health. Monitoring raises the alarm, never Notifications itself (N20).
 
 ## `packages/notification-templates/`
 
@@ -214,29 +226,36 @@ notification-templates/
 
 - **Colours and sizes** come from `packages/brands/dist/slaag.email.ts`, generated from `slaag.json`, because mail programs don't support CSS variables. The lint rules against raw hex and `px` cover this package too.
 - **Texts** come only from `packages/i18n/messages`. Same rules as the apps: both languages, no hard-coded text, no pronoun for Snippie. `tools/i18n-check` is extended to it.
-- **Links** carry any token after `#`, and pages act only on a button press (as Identity's do).
+- **Links** carry any token after `#`, and pages act only on a button press (as Identity's do). The one exception is the one-click unsubscribe address in the digest's headers, which no person opens (N32).
 
 ## `packages/db/src/schema/notifications/`
 
-Schema **`notifications`**, fully relational, in the next migration (0013) with a role `slaag_notifications`, like `packages/db/migrations/0011_identity_roles.sql`. The role reads and writes its own schema and nothing else: it publishes no events, so it gets no rights on the outbox. `packages/db/drizzle.config.ts` gains the schema.
+Schema **`notifications`**, fully relational, in the next migration (0013) with a role `slaag_notifications`, like `packages/db/migrations/0011_identity_roles.sql`. The role reads and writes its own schema and nothing else: in step 1 it publishes no events, so it gets no rights on the outbox; step 2 adds the right to insert there, for `FeeChangeNoticeOutcome` (N24). `packages/db/drizzle.config.ts` gains the schema.
 
 ```
 notifications/
-├── notices.ts               ← notices: alert_type, source_key UNIQUE, brand_id (null: staff), account_id (null: staff,
+├── notices.ts               ← notices: alert_type, source_key UNIQUE (billing: noticeId + type, N25), brand_id (null: staff), account_id (null: staff,
 │                              sign-in and deletion emails), subject IDs in named columns, language where the event
-│                              gives it, data for billing figures (amount in cents, date), due_at, stale_after, state ①
+│                              gives it, data for billing figures (amount in cents, date), due_at, deadline (payment problem only, N24), stale_after, state ①
 ├── deliveries.ts            ← deliveries: notice_id, recipient_kind + recipient_ref (user | heldDelivery |
 │                              invitation), channel, push_registration_id, lane, state, attempts, next_attempt_at,
-│                              lease_until, lease_token, drop_reason, sent_at, feedback, feedback_at ①
+│                              lease_until, lease_token, drop_reason, sent_at, accepted_at + accepted_attempt,
+│                              not_delivered_at + reason (separate facts, N22) ①
 │                              UNIQUE NULLS NOT DISTINCT (notice_id, recipient_kind, recipient_ref, channel,
 │                              push_registration_id)
 │                              partial index (lane, next_attempt_at) WHERE state = 'pending'
+├── planning-omissions.ts    ← notice_id, user_id (null: nobody to tell), channel, reason; no text, address or name;
+│                              kept as long as the notice (N34) ①
+├── staff-actions.ts         ← delivery_id or user_id, action (sendAgain | unblockAddress), staff_user_id, reason, at,
+│                              outcome; kept 12 months (N34)
+├── deleted-accounts.ts      ← account_id, brand_id, deleted_at; nothing else; kept 90 days (N27)
 ├── muted-alerts.ts          ← user_id, brand_id, alert_type, channel; a row means muted
 ├── push-registrations.ts    ← user_id, brand_id, installation_id, token, via sign_in | linked_device + its ID,
 │                              notifications_allowed, refreshed_at; UNIQUE (installation_id, user_id, brand_id)
-├── blocked-addresses.ts     ← address_hash, reason, since ①
-├── email-feedback.ts        ← inbox: provider message ID UNIQUE, raw body, received_at, processed_at;
-│                              kept 30 days, as the body names the address ①
+├── blocked-addresses.ts     ← address_hash, reason, since, last_reported_at (removed 12 months later) ①
+├── email-feedback.ts        ← inbox: report_id UNIQUE (the report's own ID, not the email's), delivery_id, kind,
+│                              reason, occurred_at, address_hash (permanent bounce or complaint only), processed_at;
+│                              kept 30 days; never the original report (N21) ①
 └── index.ts
 ```
 
@@ -247,7 +266,8 @@ There is no column for an email address, a name, a link or a message text.
 ```
 web/src/
 ├── routes/api/email-feedback.ts             ← SNS → forEmailLinks.receiveFeedback ①
-├── routes/api/email/unsubscribe.ts          ← the mail program's one-click POST
+├── routes/api/email/unsubscribe.ts          ← the mail program's one-click POST; token in the address, removed from logs;
+│                                              GET changes nothing (N32)
 ├── routes/…/kennisgewings.tsx               ← settings screen and unsubscribe page (@slaag/ui only)
 ├── routes/api/mobile/v1/notifications/      ← preferences, register, unregister (bearer only)
 └── server/notifications/*.functions.ts
@@ -295,13 +315,40 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | Every alert type has a trigger, a loader, a template and texts in both languages | AC-X1, X6 |
 | Same event delivered twice; two planners at once (PostgreSQL) | One notice, one set of deliveries |
 | Two workers, one lane, 500 rows (PostgreSQL) | Each sent once |
-| Crash before the send, after the send, after recording | The unknown-outcome rule, per type |
-| Billing notice with a timeout: feedback arrives, or doesn't | Never a second email (AC-A15) |
+| Crash before tx 2, after the send, after recording | Preparing goes back to Pending; Dispatching follows the unknown-outcome rule, per type (N23) |
+| A loader paused past the lease; another worker takes over; the first resumes | The first makes no provider call (N23) |
+| Identity unavailable until a verification email is stale | Growing pauses, never sent, listed for staff |
+| The report arrives before the send returns, then the worker dies before tx 3 | One provider call, Sent, Identity's copy cleaned up (N22) |
+| The report arrives after the billing wait ended | Failed → Sent; a staff resend is refused (N22) |
+| A payment failure found 23 hours late | The deadline is still one day after the failure; sent late → listed for staff as missed (N24) |
+| A fee change email that is accepted, dropped, unconfirmed, or bounces after acceptance | One `FeeChangeNoticeOutcome` per change of outcome, in the same transaction as the delivery (N24) |
+| Billing notice with a timeout: feedback arrives, or doesn't | Never an automatic second email (AC-A15) |
+| Two billing events with different IDs for one failure episode; then a new episode | One email; the new episode gets its own (N25) |
+| The payment succeeds while the overdue email waits | Dropped (N25) |
+| Staff resend: outcome unknown, or already accepted | Allowed with warning and reason, recorded; refused (N25, N22) |
 | Prep session done, moved or account suspended before the reminder | Dropped with the right reason (AC-O3) |
 | Sibling unlinked on a shared phone | Only that child's push stops |
 | Reset link replaced by a newer one while the first is retried | Only the newest link is sent (I63) |
-| Search of every table, the outbox and the logs for the address and link | Nothing stored in plain text; the feedback inbox is the one stated exception |
-| Account deleted, then a late Prep event | Nothing is created; both deletion emails go out |
+| Search of every table, the outbox and the logs for the address and link | Nothing stored in plain text, with no exceptions |
+| The same report twice, then a bounce for the same email after the User changed address; the same with a complaint | One effect per report; only the address that bounced is blocked; essential email still goes out after a complaint (N21) |
+| Deletion finishes before the first email runs; the two events arrive in reverse order; a crash during clean-up | First, then last, or only the last; never "being deleted" after "deleted"; the address goes only after the last (N26) |
+| A deletion step stuck past day 7, and past day 30 | The last email still goes out; after day 30 it is recorded as not sendable and the address is gone (N26) |
+| Digest started twice across a year boundary; one account, two brands, different access, a mute in one | One email per parent and brand, no mixed figures (N28) |
+| A prep session at 17:59 and one at 18:01 on Sunday | This week's digest; next week's (N28) |
+| The push payload as sent; the text on a locked phone | Visible text and a reference only; hidden (N29) |
+| Tap after removal from the account, in child mode, signed out, suspended | As the table in NOTIFICATIONS-CONTEXT.md 9.1a; no result shown without access (N29) |
+| Load test: 9,000 reminders over 90 s, with test edits, completions, sign-in emails and the digest | 99% of five-minute alerts accepted within 5 min, per channel; sign-in emails not delayed (N30) |
+| A sending loop stops while pg-boss is healthy | The alarm goes off (N30) |
+| A prep session moves from 16:00 to 17:00 and back | One reminder at 16:00 (N31) |
+| Each row of NOTIFICATIONS-CONTEXT.md 9.2a, against Prep's fake now and the real Prep later | As the table |
+| Unsubscribe: a scanner opens either link; the one-click POST twice; a forwarded link; the logs searched for the token | Nothing changes; muted once; only that User's digest email in that brand; not found (N32) |
+| The owner changes, a curator leaves, a parent stays without billing rights, all while a message waits | To the new owner; dropped; no billing email (N33) |
+| Siblings on one phone: token renewed, then a late refusal for the old one; then one is unlinked | Both keep getting pushes; only the unlinked one stops (N33) |
+| Support asks why: a muted channel; no phone; no usable address | The history shows each reason, without text, address or link (N34) |
+| A verification email bounces; the address is unblocked; the parent asks for a new link | Listed for staff; the action is recorded; the new email goes out (N34) |
+| A payment email dropped because the payment succeeded | In the history, not on the staff list (N34) |
+| Account deleted, then a late Prep event or a replayed invitation; the erasure racing the planner; the erasure repeated | Nothing is created or sent, except the two deletion emails (N27) |
+| A parent of two accounts in one brand, also in a second brand; one account is deleted | Their mutes, phones and the other account's deliveries stay, in both brands (N27) |
 | Contract suite per port, fake and real (provider sandbox) | TESTING.md › Adapter contract tests |
 
 ## Early build checks

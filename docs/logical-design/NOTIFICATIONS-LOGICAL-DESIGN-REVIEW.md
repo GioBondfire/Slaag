@@ -1,5 +1,7 @@
 # Notifications logical design review
 
+> **Status 2026-12-27: all 14 findings settled with the owner** as N21–N34 in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md#11-decisions-and-open-points) (Billing: B15, B16). Each finding notes its outcome. Nothing is built or tested yet.
+
 **Recommendation — proceed with the catalogue and queue design. Resolve findings 1–3 before building the sign-in email path.** The first release depends on a verification link surviving worker failure without exposing the recipient or replaying an obsolete message. Billing and deletion need additional agreements between contexts before step 2.
 
 This is a functional and technical review of the proposed design at `6abc5f4`. References below use line numbers in that revision. The proposed tests are acceptance criteria. No provider behaviour or running implementation was tested.
@@ -33,6 +35,8 @@ Verify the SNS signature and topic on the original bytes, then store only the re
 
 **Acceptance test.** Replay the same SNS publication twice, then send a distinct bounce for the same mail after the User changes address. Block only the original destination. Repeat with a complaint and verify the essential-email exception. Search the inbox, jobs, traces and logs for the original address and link.
 
+**Settled 2026-12-27 (N21):** accepted. Reports are reduced to the needed fields on arrival; blocked-address hashes are kept for 12 months.
+
 ### 2. Feedback can arrive before the worker records its result
 
 Context 186–198, 225 and 413 allow confirmation only from Unconfirmed. SES can accept the email and report it while the row is Sending. If the worker then dies, the report may already be processed when the lease expires. A retry can duplicate the email. A late success after billing's 15-minute wait can also leave an accepted email eligible for staff resend (Module 175–192, 298–299).
@@ -41,6 +45,8 @@ Persist acceptance evidence by delivery and attempt. Reconcile it on lease expir
 
 **Acceptance test.** Deliver feedback before the send returns, kill the worker before its second transaction, then expire the lease. Require one provider call, a confirmed delivery and completed Identity cleanup. Repeat with feedback after the billing timeout and ensure staff cannot resend a known acceptance.
 
+**Settled 2026-12-27 (N22):** accepted.
+
 ### 3. A lease covers more than the provider call
 
 Module 180–191 compares the 60-second lease with a 15-second send. Reads, rendering and process pauses also consume the lease. The conditional outcome write cannot stop an expired worker calling SES. Conversely, a crash immediately after claim can put an unsent billing email into manual review. Context 196, 274 and 412 leave these cases indistinguishable.
@@ -48,6 +54,8 @@ Module 180–191 compares the 60-second lease with a 15-second send. Reads, rend
 Bound the whole attempt. Revalidate ownership and remaining time before dispatch, renew or abandon the claim as needed, and persist when dispatch may have begun. Recover clearly pre-dispatch failures safely. Apply N6 to ambiguous sends. Bound read retries with backoff and a deadline, including held deliveries whose validity source is unavailable. Document the residual ambiguity of an external call.
 
 **Acceptance test.** Pause a loader beyond lease expiry, let another worker recover the row and resume the first. The expired worker must make no provider call. Separately lose the response after provider acceptance and exercise finding 2.
+
+**Settled 2026-12-27 (N23):** accepted, with the remaining duplicate risk documented.
 
 ## P1 · Step 2 · Billing and deletion
 
@@ -59,6 +67,8 @@ Carry the failure time and deadline. Agree what counts as emailed, how Billing o
 
 **Acceptance test.** Delay the overdue check by 23 hours. Report a missed deadline instead of treating a further day as available. Schedule a fee change exactly 30 days ahead, then delay, block or lose the email. No affected account should be charged early.
 
+**Settled 2026-12-27 (N24, Billing B15):** accepted, with fee change emails at least 37 days ahead and the old fee kept until there is proof.
+
 ### 5. A unique Notice cannot guarantee a single billing email
 
 AC-A14–A15 and Architecture invariant 5 (540) require one overdue and one suspension email per episode. Event IDs protect against relay replay. They do not cover two distinct events for the same episode or a manual resend after lost feedback. Context 246, 347–349 and N6 permit the latter. Module 299 promises more than the proposed sender can prove. The only Billing read is access, which cannot distinguish Overdue from recovered Active for a queued reminder (Context 269).
@@ -66,6 +76,8 @@ AC-A14–A15 and Architecture invariant 5 (540) require one overdue and one susp
 Have Billing identify the episode and kind and guarantee unique intent. Define how to invalidate obsolete notices and resolve the web reactivation destination without persisting a secret link. Disable automatic provider retries for ambiguous sends unless proven idempotent. Decide whether an unresolved acceptance must remain withheld or whether the owner accepts duplicate risk. Align staff permissions, audit evidence and the invariant with that decision.
 
 **Acceptance test.** Replay an event, publish a second ID for the same episode, recover before dispatch and start a new episode. Verify suppression within each episode and eligibility in the next. Exercise a lost response with no feedback and a staff resend request.
+
+**Settled 2026-12-27 (N25, Billing B16):** accepted; an administrator may resend when the outcome is unknown.
 
 ### 6. The two deletion emails can arrive out of order or never be sent
 
@@ -75,6 +87,8 @@ Have Account define the start signal, ordering, completion evidence from each pa
 
 **Acceptance test.** Complete deletion before the first worker runs, reverse event order, crash during cleanup and delay audience removal beyond day seven. Check message order, staff visibility, eventual disposal and no premature release of the address.
 
+**Settled 2026-12-27 (N26):** accepted, with the address kept for at most 30 days. Identity's built 7-day setting changes when the deletion emails are built.
+
 ### 7. Erasure can recreate account data or remove another account's settings
 
 Context 216, 239–240 and 352 assume no remaining audience stops late events. RecordNotice writes before resolving the audience, so it can recreate the identifiers that Module 304 expects to be absent. Invitations use held addresses outside normal parent membership checks. Mutes and registrations are keyed by User and brand (Module 234–236). AC-A17 also allows a parent to remain on another account.
@@ -82,6 +96,8 @@ Context 216, 239–240 and 352 assume no remaining audience stops late events. R
 Serialize erasure and notice creation using a local deletion marker or equivalent replay guard scoped to the account and brand. Define its retention against the replay window and explicitly allow the deletion notices. Invalidate queued invitations and recheck pending work. Use Account's surviving membership information to distinguish account rows, shared preferences, live registrations and global User removal.
 
 **Acceptance test.** Race planning and erasure, replay an invitation and a Prep event after cleanup, then repeat erasure. No ordinary notice or send should survive. The same parent's other account and second brand must retain their own settings and deliveries.
+
+**Settled 2026-12-27 (N27):** accepted, with the marker kept for 90 days.
 
 ## P1 · Steps 3–5 · Families and staff
 
@@ -93,6 +109,8 @@ Use brand membership and local ISO week-year for enumeration, uniqueness and con
 
 **Acceptance test.** Run the scheduler twice across a year boundary for one account with two brands, different plans and a mute on only one brand. Verify one eligible email per parent per brand and no mixed figures.
 
+**Settled 2026-12-27 (N28):** accepted; week Sunday 18:00 to 18:00, target 20:00, late until Monday 12:00.
+
 ### 9. Completion alerts need an authorised tap destination
 
 AC-O4 and O-N1 require first name and score in push, with weak topics and the suggested next step in email and on tap. Context 263 and 297 provide an opens field and lock-screen rule. Module 202, 210 and 264 describe text and channels without specifying the destination, access check or shared-device behaviour. A notification can outlive the parent's membership.
@@ -100,6 +118,8 @@ AC-O4 and O-N1 require first name and score in push, with weak topics and the su
 Specify an opaque session reference, brand routing and a fresh parent authorisation check on open. Keep sensitive detail out of push data and previews. Define how child mode, sign-out, revocation and expired access return safely. Include the Google disclosure required by PRD 572.
 
 **Acceptance test.** Inspect the FCM payload, locked phone, email and authenticated result screen. Tap after parent removal, during child mode and in a different brand. No unauthorised detail should appear.
+
+**Settled 2026-12-27 (N29):** accepted. A name and score readable on an unlocked phone is accepted.
 
 ## P2 · Validation before release
 
@@ -110,6 +130,12 @@ Specify an opaque session reference, brand routing and a fresh parent authorisat
 | **12. One-click unsubscribe cannot depend on a URL fragment.** Context 231, 271 and N17, Module 217 and 249–251. Mail clients omit fragments from HTTP requests. | Separate the human confirmation page from a scoped one-click POST endpoint that receives its token server-side. Redact tokens from logs. Test a scanner GET, repeated POST and a forwarded link. Only that User's digest email in that brand may change. |
 | **13. Staff and device authority can change.** Context 96, 161, 232–238 and 307, Module 235–236, 301. | Recheck the specific audience at send time, including owner status and active staff permission. Rotate a token shared by siblings, deliver a delayed invalid-token result for the old value and revoke one link. Keep the other current registration. Test a removed curator and a parent who remains a member but lacks billing authority. |
 | **14. Support cannot explain every omission.** Context 217, 246–254, Module 225–239. Planning subtracts mutes before creating a Delivery. A blocked essential can be Dropped and absent from failedEssentials. | Define minimal planning outcomes and which blocked or stale essential messages require intervention. Record operator, reason and outcome for resend and unblock. Test a muted channel, no eligible address and a bounced verification followed by support recovery. Keep history free of message text and secrets. |
+
+**Settled.** Finding 10, 2026-12-27 (N30): accepted; the clock starts when the server learns of the event.
+Finding 11, 2026-12-27 (N31): accepted, as requirements for Prep's design.
+Finding 12, 2026-12-27 (N32): accepted; a forwarded digest can unsubscribe the parent, which is harmless and undoable.
+Finding 13, 2026-12-27 (N33): accepted; a waiting billing email goes to the new owner.
+Finding 14, 2026-12-27 (N34): accepted.
 
 ## Decisions and release evidence
 
