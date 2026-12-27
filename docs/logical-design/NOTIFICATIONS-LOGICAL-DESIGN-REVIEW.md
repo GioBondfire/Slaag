@@ -117,6 +117,8 @@ Specify an opaque session reference, brand routing and a fresh parent authorisat
 
 **Acceptance test.** Inspect the FCM payload, locked phone, email and authenticated result screen. Tap after parent removal, during child mode and in a different brand. No unauthorised detail should appear.
 
+**Settled 2026-12-27 (N29):** accepted. A name and score readable on an unlocked phone is accepted.
+
 ## P2 · Validation before release
 
 | Finding and evidence | Required clarification and acceptance test |

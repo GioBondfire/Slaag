@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N28 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N29 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -307,6 +307,20 @@ If a read port can't answer, the delivery goes back to Pending and is tried agai
 | `MessageRenderer` | React Email templates, Paraglide messages | HTML and plain text for every email |
 | Repositories | PostgreSQL schema `notifications` | Claims with row locks that skip locked rows |
 
+### 9.1a What a tap opens (N29)
+
+A push carries its visible text and `opens { screen, reference }`: an opaque ID, never weak topics, the next step, a name in the data part, or a sign-in link. An email's link names the same screen and reference on the web. **The app or page asks for access afresh on every open;** the alert itself grants nothing.
+
+| Situation | What opens |
+|---|---|
+| Signed-in parent of that child | The screen, e.g. the prep session's result |
+| Child mode | Biometrics or screen lock first (Android), signing in again first (web), as AC-A11; then the screen |
+| Signed out | Sign-in first, then the screen if they still have access |
+| No longer a member of that account | Home, with "This is no longer available" |
+| No access (suspended or cancelled) | The neutral "account not active" message (AC-A13) |
+
+Each brand has its own app and Firebase project, so a push opens only that brand's app. The text is hidden on a locked phone. **Accepted:** on an unlocked phone, whoever holds it can read the first name and score.
+
 ### 9.2 What Notifications needs from other contexts
 
 These are **requests to those contexts**, to settle when each is built.
@@ -419,6 +433,7 @@ All accepted by the owner, 2026-12-27.
 | N26 | **The deletion emails keep their order, and the address lives as long as the deletion needs, 30 days at most.** The last email waits for the first, up to 24 h; the address goes after the last email, never after the first; staff are warned on day 7 and 21 ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 6; owner, 2026-12-27) | Separate deliveries could arrive reversed or wipe the address too early, and a stuck step can outlast 7 days | 7 days; keeping the address without a limit |
 | N27 | **A deleted account leaves a marker, and a person's settings outlive an account they leave** while they belong to another one in that brand. The marker holds the account ID and brand for 90 days ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 7; owner, 2026-12-27) | A late event would bring back records of a deleted account; mutes and phones are kept per person and brand, so deleting them with one account would silence another family | Relying on there being no parents left to tell |
 | N28 | **The digest belongs to one brand and one week.** Access, children, figures, language, sender, links and mutes all come from that brand; the week runs Sunday 18:00 to Sunday 18:00; all sent by 20:00, late until Monday 12:00 ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 8; owner, 2026-12-27) | Accounts are shared across brands but figures aren't (AC-B5a, B6): one key per account would let one brand block another | One digest per account across brands |
+| N29 | **An alert grants nothing: every tap checks access again** (section 9.1a) ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 9; owner, 2026-12-27) | A push stays on a phone after a parent leaves the account, signs out or hands the phone to a child | Trusting the link; recalling old pushes, which can't be guaranteed |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
