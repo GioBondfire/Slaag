@@ -157,7 +157,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-A24: ~~Card-expiry email~~ **Withdrawn 2026-12-02:** PayFast gives no card-expiry signal (sandbox spike). The account page always offers "update card" while a subscription is live (AC-A4).
 - [ ] AC-A25: ~~"Card expiring soon" notice~~ **Withdrawn 2026-12-02** (see AC-A24).
 - [ ] AC-A26: PayFast webhooks are checked for authenticity (signature and source checks) and processed idempotently; repeated or out-of-order callbacks never move a subscription to the wrong status. Every status change is logged with its triggering event.
-- [ ] AC-A27: All subscription emails (overdue, suspended, reactivated, cancellation confirmation, fee changing, refund issued) follow the account's brand and language.
+- [ ] AC-A27: All subscription emails (overdue, suspended, reactivated, cancellation confirmation, fee changing, refund issued) follow the account's brand and language, and go only to the **account owner** (AC-A1c).
 - [ ] AC-A38: **Cooling-off:** within 7 days of a subscription's **activation**, the parent can ask support for a full refund (for an R0 start, of the first real collection). A system administrator refunds the charge and records it in Slaag; the subscription is cancelled at once, child access ends, and the parent is emailed a confirmation. Other refunds are at staff discretion and are recorded the same way.
 - [ ] AC-A39: **Standard fee change:** when the standard fee changes, every subscription on the standard fee moves to the new fee from a billing date at least **30 days** after Slaag emails the parent the new amount and its start date; the account page shows the same notice. Slaag changes the recurring amount at PayFast, confirms it, and flags any failure to staff before that billing date.
 - [ ] AC-A40: **Cancellation and resuming:** cancelling stops billing at PayFast immediately; access continues to the end of the paid month. While Cancelling, the parent can resume through a new web checkout; nothing is charged for the month already paid and billing restarts on the next 2nd. Reactivation after suspension or cancellation starts a new pro-rata period; missed months are not charged.
@@ -312,7 +312,7 @@ A parent subscribes on the web (PayFast) and enrols up to 3 children with their 
 - [ ] AC-O1: Push + email **within 5 minutes** when a child adds or edits a test or exam.
 - [ ] AC-O2: At the scheduled prep session time, a push goes to the child and the parent. There is no email version: a parent without the Android app gets no reminder at that moment, but still gets the emails for completed and missed prep sessions (AC-O3, O4). A child on the web sees an in-app reminder when opening Slaag.
 - [ ] AC-O3: If no session is started within **2 hours** of the scheduled time, it is logged as **missed** and the parent is alerted. A **full system session** completed on the scheduled day (started manually or early) satisfies the slot and cancels its reminder and missed alert; an ad-hoc session on part of the scope doesn't.
-- [ ] AC-O4: Push + email **within 5 minutes** when a session is completed, with the score, weak topics and the suggested next step.
+- [ ] AC-O4: Push + email **within 5 minutes** when a prep session is completed. The push gives the child's first name and score; the email, and the app when the push is tapped, also give the weak topics and the suggested next step.
 - [ ] AC-O5: A weekly digest email is sent every Sunday evening.
 - [ ] AC-O6: The per-child dashboard shows upcoming tests and exams, readiness % per test (importance-weighted, AC-E23), weak topics and weak keywords, credits and reward goal, and a full log of planned, missed, completed and ad-hoc sessions.
 - [ ] AC-O7: The parent can mute any alert type for each channel (email/push), including portion-progress and strategy-switch alerts.
@@ -569,6 +569,7 @@ Greenfield: the repo currently contains only tooling and planning docs.
 | 2026-12-19 | **No step-up for Android Google sign-ins** (Identity & Access design, IDENTITY-CONTEXT.md I42): AC-A1d no longer applies to a parent signed in with Google in the Android app; the emailed re-authentication code is dropped, and AC-A17 refers to AC-A1d. |
 | 2026-12-19 | **Device removal timing** (Identity & Access design, IDENTITY-CONTEXT.md I20): AC-A12 now says removal takes effect within 30 minutes and a removed device can't start a new prep session, matching the architecture's 30-minute access tokens. |
 | 2026-12-27 | **No email at the prep session time** (Notifications design, NOTIFICATIONS-CONTEXT.md O-N4): the reminder in AC-O2 is push only, as an exception to AC-O8. An email at that moment is often read after the prep session, and several a week per child would teach parents to ignore Slaag's emails. |
+| 2026-12-27 | **Alert details** (Notifications design, NOTIFICATIONS-CONTEXT.md O-N1–O-N3): a push names the child by first name and gives the score, never weak topics (AC-O4), so the privacy notice must say that Google handles this text; subscription emails go only to the account owner (AC-A27); no quiet hours in v1. |
 
 ## Interview Transcript
 <details>

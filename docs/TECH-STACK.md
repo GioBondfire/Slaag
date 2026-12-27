@@ -634,7 +634,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 |---|---|---|---|
 | Hetzner | Hosting, database | All application data | EU (Germany/Finland) |
 | Cloudflare | DNS, proxy, R2, CDN, backups | Traffic in transit; content images; encrypted database backups | Global edge; EU bucket option |
-| Google | Sign-in, FCM push, Drive (sources), Play | Parent identity, device push tokens, textbook sources | Global |
+| Google | Sign-in, FCM push, Drive (sources), Play | Parent identity, device push tokens, push text (including a child's first name and score), textbook sources | Global |
 | PayFast | Payments | Parent billing details | South Africa |
 | Amazon SES | Email | Parent email addresses, email content | EU region |
 | Anthropic | Content pipeline, fallback grading | Textbook content; answer text without identifiers | US (check inference location options) |

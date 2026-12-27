@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: proposed (2026-12-26).** The owner has confirmed only O-N4 so far (2026-12-27). Decisions N1–N20 are in [section 11](#11-decisions-and-open-points); the ones that need the owner are listed there first.
+**Status: proposed (2026-12-26).** The owner has decided O-N1–O-N4 (2026-12-27); the rest is not confirmed yet. Decisions N1–N20 are in [section 11](#11-decisions-and-open-points); the ones that need the owner are listed there first.
 
 ---
 
@@ -364,9 +364,6 @@ Each has a default, so building can start.
 
 | # | Question | Recommendation (used in this design) |
 |---|---|---|
-| O-N1 | **How much about a child goes in a push?** It passes through Google and can show on a phone's screen. AC-O4 asks for score, weak topics and next step in "push + email" | First name and score in the push; weak topics and next step in the email and in the app when tapped. TECH-STACK's processor list and the privacy notice must then say that Google handles this text, not only device tokens |
-| O-N2 | **Who gets billing emails** when there are two parents? | Only the **account owner**: only they can pay, update the card or cancel (AC-A1c) |
-| O-N3 | **Quiet hours?** A prep session set for 19:30 and missed gives an alert at 21:30 | None in v1. Parents can mute; AC-O1 and O4 promise 5 minutes |
 | O-N5 | **The "notify me" list for unsupported textbooks** (AC-C39) has no owner | Account keeps the list, Content announces a supported textbook, Notifications sends. Not in v1 of this context |
 | O-N6 | **A child who edits a test five times** causes five alerts | Send each in v1. If it annoys, wait 2 minutes and merge unsent changes to the same test |
 
@@ -374,6 +371,9 @@ Each has a default, so building can start.
 
 | # | Question | Decision |
 |---|---|---|
+| O-N1 | How much about a child goes in a push, which passes through Google and can show on a phone's screen? | **First name and score** (owner, 2026-12-27). Weak topics and the next step only in the email and in the app. The privacy notice must say that Google handles this text |
+| O-N2 | Who gets billing emails when there are two parents? | **Only the account owner** (owner, 2026-12-27): only they can pay, update the card or cancel (AC-A1c) |
+| O-N3 | Quiet hours? | **None in v1** (owner, 2026-12-27). A prep session set for 19:30 and missed gives an alert at 21:30; parents can mute it |
 | O-N4 | Should a parent without the app get an email at every prep session time (AC-O2 with O8)? | **No** (owner, 2026-12-27). The reminder is push only; these parents still get the completed and missed emails. Rejected: an email each time (often read too late, several a week per child); one morning email with the day's prep sessions (a new kind of message; can be added if parents ask) |
 
 ### Decisions proposed here
