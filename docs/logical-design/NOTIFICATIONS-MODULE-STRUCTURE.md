@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N22), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N23), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -175,22 +175,27 @@ Each app hands out only the object that part needs: web server functions get `fo
 
 ### Sending, step by step
 
-`send-due-deliveries.ts` is the heart of the module. Two short transactions with the slow work between them:
+`send-due-deliveries.ts` is the heart of the module. Three short transactions with the slow work between them (N23):
 
 ```
-tx 1   claim as many due rows as the lane has free slots: Pending → Sending, lease until now + 60 s
+tx 1   claim as many due rows as the lane has free slots: Pending → Preparing, lease until now + 60 s
        ─ no transaction ─
        still worth sending?  → no: Dropped(reason)
-       load content          → { send: false }: Dropped · a read failed: Pending
-       render → send         → SendOutcome
-tx 2   record the outcome, only if this worker still holds the lease;
+       load content          → { send: false }: Dropped · a read failed: Pending, with a growing pause until stale
+       render
+tx 2   still my lease, and no known acceptance? → Dispatching, lease renewed to now + 60 s; otherwise stop
+       ─ no transaction ─
+       at least 20 s left? (own steady clock) → send, 15 s at most → SendOutcome; otherwise don't send
+tx 3   record the outcome, only if this worker still holds the lease;
        a report that arrived meanwhile wins (accepted-or-not is one shared rule, N22)
        after commit: finishDelivery(…) for addresses Identity holds
 ```
 
-- The lease (60 s) is longer than the longest send (15 s by the RELIABILITY limits), and every claimed row starts at once, so a second worker never picks up a send that is still running.
-- **A crash between "send" and "tx 2"** leaves Sending with an ended lease. If a report says it was accepted → Sent, and `finishDelivery` runs. Otherwise → Unconfirmed → the rule for that alert type.
-- **A crash after "tx 2"** but before `finishDelivery`: `purge-old-records` repeats it for finished deliveries, and Identity deletes expired ones itself.
+- Every claimed row starts at once, so none waits its lease away in a queue inside the worker.
+- **A crash before tx 2** leaves Preparing: nothing was sent → Pending.
+- **A crash after tx 2** leaves Dispatching. If a report says it was accepted → Sent, and `finishDelivery` runs. Otherwise → Unconfirmed → the rule for that alert type.
+- **What remains:** a worker frozen between its last clock check and the send. Accepted (N23).
+- **A crash after tx 3** but before `finishDelivery`: `purge-old-records` repeats it for finished deliveries, and Identity deletes expired ones itself.
 - Each lane has its own loop and its own limit on sends at once, and stops claiming while its provider's circuit breaker is open.
 
 ## `packages/notification-templates/`
@@ -299,8 +304,10 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | Every alert type has a trigger, a loader, a template and texts in both languages | AC-X1, X6 |
 | Same event delivered twice; two planners at once (PostgreSQL) | One notice, one set of deliveries |
 | Two workers, one lane, 500 rows (PostgreSQL) | Each sent once |
-| Crash before the send, after the send, after recording | The unknown-outcome rule, per type |
-| The report arrives before the send returns, then the worker dies before tx 2 | One provider call, Sent, Identity's copy cleaned up (N22) |
+| Crash before tx 2, after the send, after recording | Preparing goes back to Pending; Dispatching follows the unknown-outcome rule, per type (N23) |
+| A loader paused past the lease; another worker takes over; the first resumes | The first makes no provider call (N23) |
+| Identity unavailable until a verification email is stale | Growing pauses, never sent, listed for staff |
+| The report arrives before the send returns, then the worker dies before tx 3 | One provider call, Sent, Identity's copy cleaned up (N22) |
 | The report arrives after the billing wait ended | Failed → Sent; a staff resend is refused (N22) |
 | Billing notice with a timeout: feedback arrives, or doesn't | Never a second email (AC-A15) |
 | Prep session done, moved or account suspended before the reminder | Dropped with the right reason (AC-O3) |

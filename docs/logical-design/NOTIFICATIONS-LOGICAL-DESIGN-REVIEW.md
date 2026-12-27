@@ -53,6 +53,8 @@ Bound the whole attempt. Revalidate ownership and remaining time before dispatch
 
 **Acceptance test.** Pause a loader beyond lease expiry, let another worker recover the row and resume the first. The expired worker must make no provider call. Separately lose the response after provider acceptance and exercise finding 2.
 
+**Settled 2026-12-27 (N23):** accepted, with the remaining duplicate risk documented.
+
 ## P1 · Step 2 · Billing and deletion
 
 ### 4. Billing deadlines are measured from the wrong events

@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N22 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N23 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -181,23 +181,22 @@ Notifications is the end of the line: **nothing outside consumes its events in v
 
 **Delivery**
 ```
-                      ┌────────── try again ◄──────────┐
-                      ▼                                │
-                   Pending ──(claimed by a worker)──► Sending ──► Sent
-                      │                                │  │
-                      │                                │  ├──► Failed      refused for good, attempts used up
-                      └──► Dropped ◄──(check says no)──┘  │
-                           with a reason                  └──► Unconfirmed  outcome unknown
-                                                                 │
-                              provider reports it: Sent ◄────────┤
-                              no report in 2 min: Pending ◄──────┤ types that may repeat
-                              no report in 15 min: Failed + staff flag ◄─ billing notices
+ Pending ──(claimed)──► Preparing ──(own it, time left)──► Dispatching ──► Sent
+    ▲                     │   │                                │  │
+    │                     │   └──► Dropped, with a reason      │  ├──► Failed       refused for good, attempts used up
+    ├── claim ended, ◄────┘        (the check says no)         │  │
+    │   or a read failed                                       │  └──► Unconfirmed  outcome unknown, or the claim ended
+    └── try again later ◄──────────────────────────────────────┘          │
+                                                                          │
+             provider reports it: Sent ◄──────────────────────────────────┤
+             no report in 2 min: Pending ◄────────────────────────────────┤ types that may repeat
+             no report in 15 min: Failed + staff flag ◄───────────────────┘ billing notices
 ```
-A claim is a lease. If a worker dies, the lease ends and the delivery counts as **Unconfirmed**, never as Pending.
+A claim is a lease. **What an ended lease means depends on the state** (N23): in Preparing nothing was sent, so the delivery goes back to Pending; in Dispatching it may have been, so it becomes Unconfirmed.
 
 **Sent** means the provider accepted it. **Acceptance and non-delivery are separate facts**, each kept on the delivery with the attempt it belongs to: an email can be accepted now and bounce later, and staff see both.
 
-**Acceptance counts whenever it arrives** (N22), also while the delivery is still Sending or already Failed. It is looked up when a lease ends, before every retry and before a staff resend; if it is there, the delivery becomes Sent and nothing is sent.
+**Acceptance counts whenever it arrives** (N22), also while the delivery is still Dispatching or already Failed. It is looked up when a lease ends, before every retry and before a staff resend; if it is there, the delivery becomes Sent and nothing is sent.
 
 **Push registration**
 ```
@@ -222,7 +221,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 ### 6.2 Sending
 | Use case | Actor | Does |
 |---|---|---|
-| `SendDueDeliveries(lane)` | Scheduler, one loop per lane | Claims a few due deliveries → for each: still worth sending? → load the content → render → send → record the outcome. Claims and outcomes are short transactions of their own |
+| `SendDueDeliveries(lane)` | Scheduler, one loop per lane | Claims a few due deliveries (Preparing) → for each: still worth sending? → load the content → render → **confirm the claim is still its own, renew it and mark Dispatching** → send → record the outcome. A worker that lost its claim or has too little time left stops without sending (N23). Claims, the dispatch mark and outcomes are short transactions of their own |
 | `ResolveUnconfirmed` | Scheduler, each minute | Looks for a saved acceptance first, then applies the unknown-outcome rule |
 | `ReceiveEmailFeedback(raw)` | Email provider | Checks the signature and topic on the original bytes → keeps only our delivery ID, the kind, time and reason, and, for a permanent bounce or a complaint, the **keyed hash of the address the report names** → stores them → acknowledges. The original report is never stored or logged. A repeated report is recognised by the report's own ID, never by the email's, so a "sent" report can't hide a later bounce (N21) |
 | `RecordEmailFeedback(entry)` | Job, from the feedback inbox | Picks up every unprocessed entry, also after a crash. Matches the report by **our** delivery ID; saves acceptance or non-delivery **whatever state the delivery is in**, and moves Unconfirmed or Failed to Sent on acceptance (N22); blocks an address after a permanent bounce or a complaint |
@@ -274,7 +273,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | `AddressHasher`, `UnsubscribeTokens` | Keyed hash of an address; signed token naming User, brand and type | Partial |
 | `Clock`, `FeatureFlags`, `JobQueue` | As elsewhere; flags switch off a lane or an alert type | Shared |
 
-If a read port can't answer, the delivery goes back to Pending. It is never sent on a guess.
+If a read port can't answer, the delivery goes back to Pending and is tried again with growing pauses until it is stale. It is never sent on a guess. An essential delivery that goes stale this way is listed in `failedEssentials` (N23).
 
 ## 8. Inbound adapters
 
@@ -407,6 +406,7 @@ All accepted by the owner, 2026-12-27.
 | N20 | **Staff alerts for business events only**; technical alarms stay with monitoring | An alarm about failing email can't depend on email | Everything through Notifications |
 | N21 | **Provider reports are reduced to the fields we need on arrival**; a blocked address is hashed from the address in the report, not the User's current one; repeats are recognised by report ID; hashes go after 12 months ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 1; owner, 2026-12-27) | Keeping the full report would store addresses past an account deletion (AC-A17) and break N12 | Keeping the raw report for 30 days |
 | N22 | **A provider's acceptance is saved whenever it arrives and checked before any repeat**; acceptance and non-delivery are separate facts; Identity's `finishDelivery` also runs when the outcome is learned from a report, except after the first deletion email (N18) ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 2; owner, 2026-12-27) | A report can overtake the worker's own result; ignoring it would send a billing email twice | Using reports only for Unconfirmed deliveries |
+| N23 | **Prepare first, then mark "dispatching", then send**; the mark needs a live claim with enough time left. **Accepted remainder:** a worker frozen between its last check and the send can still cause a duplicate; no call to an outside service can rule that out ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 3; owner, 2026-12-27) | Tells "certainly not sent" from "maybe sent", so only real doubts wait for a report or for staff | One lease over the whole attempt |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
@@ -414,7 +414,7 @@ All accepted by the owner, 2026-12-27.
 |---|---|---|
 | One Notice per event and alert type | The event is delivered twice | Unique source key |
 | One email per notice and recipient | A crash or a second worker plans the same notice again | Unique (notice, recipient, channel, address reference) |
-| A delivery is sent by one worker at a time | Two workers pick the same row | Conditional claim with a lease; the outcome is accepted only from the lease holder |
+| A delivery is sent by one worker at a time | Two workers pick the same row, or a slow worker resumes after its claim ended | Conditional claim with a lease; the move to Dispatching and the outcome are accepted only from the lease holder |
 | A known acceptance is never lost and never followed by another send | A report arrives before the worker saves its result, or after the delivery was marked Failed | The report and the worker's outcome both update the delivery under its row lock, through one shared rule; every claim, retry and resend checks acceptance in the same transaction |
 
 ---
