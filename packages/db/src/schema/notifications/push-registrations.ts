@@ -9,7 +9,7 @@ export const pushRegistrations = notifications.table(
     userId: text("user_id").notNull(),
     brandId: text("brand_id").notNull(),
     installationId: text("installation_id").notNull(),
-    /** The same on every row of an installation (N33). */
+    /** Shared by the rows of an installation in one brand; one that missed a renewal keeps the old one (N33). */
     token: text("token").notNull(),
     /** signIn | linkedDevice, and its ID. */
     viaKind: text("via_kind").notNull(),

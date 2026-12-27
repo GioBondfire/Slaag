@@ -9,8 +9,13 @@ export interface BlockedAddress {
   lastReportedAt: Date;
 }
 
-/** A later complaint never softens an address that doesn't exist. */
+/** In any order the same result: `doesNotExist` stays, and the latest report counts for how long it is kept. PostgreSQL applies the same rule in one statement. */
 export function blocked(current: BlockedAddress | undefined, addressHash: string, reason: BlockReason, at: Date): BlockedAddress {
   if (!current) return { addressHash, reason, since: at, lastReportedAt: at };
-  return { ...current, reason: current.reason === "doesNotExist" ? "doesNotExist" : reason, lastReportedAt: at > current.lastReportedAt ? at : current.lastReportedAt };
+  return {
+    ...current,
+    reason: current.reason === "doesNotExist" ? "doesNotExist" : reason,
+    since: at < current.since ? at : current.since,
+    lastReportedAt: at > current.lastReportedAt ? at : current.lastReportedAt,
+  };
 }

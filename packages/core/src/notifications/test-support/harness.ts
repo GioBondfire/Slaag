@@ -126,8 +126,8 @@ export function notificationsHarness(over: Partial<NotificationsAdapters> = {}) 
     deliveries: () => [...tables.table<import("../domain/deliveries/delivery.js").DeliveryState>("Delivery").values()].map((r) => r.state),
     states: () => t.deliveries().map((d) => (d.dropReason ? `${d.state}:${d.dropReason}` : d.state)),
     leftOut: () => [...tables.table<{ userId: string | null; channel: string | null; reason: string }>("PlanningOmission").values()].map(({ state: o }) => `${o.userId}:${o.channel}:${o.reason}`),
-    async phone(actor: Actor, installationId = `phone-${"userId" in actor ? actor.userId : ""}`, token = `token-${installationId}`, allowed = true) {
-      return app.forDevices.registerPush({ actor, installationId, token, allowed });
+    async phone(actor: Actor, installationId = `phone-${"userId" in actor ? actor.userId : ""}`, token = `token-${installationId}`, allowed = true, previousToken?: string) {
+      return app.forDevices.registerPush({ actor, installationId, token, allowed, ...(previousToken ? { previousToken } : {}) });
     },
     /** Identity holds an email, as after a sign-up. */
     hold(id: string, kind: "verifyEmail" | "resetPassword" | "accountDeleted" = "verifyEmail", recipient = `${id}@example.test`) {

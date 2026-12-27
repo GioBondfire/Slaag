@@ -7,9 +7,11 @@ export const eraseUserNotifications =
   async ({ actor, userId }: { actor: Actor; userId: string }): Promise<void> => {
     requireSystem(actor);
     await deps.uow.run(async ({ repos }) => {
-      const { erase, mutes, registrations } = repos.notifications;
-      await erase.user(userId);
+      const { departures, erase, mutes, registrations } = repos.notifications;
+      await departures.lock(userId);
+      await departures.mark(userId, null, deps.ids.next("dep"), deps.clock.now());
       await mutes.removeUser(userId);
       await registrations.removeUser(userId);
+      await erase.user(userId);
     });
   };

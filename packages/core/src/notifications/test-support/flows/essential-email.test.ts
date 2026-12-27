@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { plainRenderer } from "../../adapters/outbound/fakes/index.js";
 import { ACCOUNT, admin, BRAND, DAY, HOUR, MINUTE, notificationsHarness, OWNER, parent, PARTNER, system } from "../harness.js";
 
 const verify = (deliveryId: string) => ({ deliveryId, brandId: BRAND, language: "en" });
@@ -89,6 +90,45 @@ describe("a sign-in email", () => {
     await t.happened("EmailVerificationRequested", verify("ed_3"));
     await t.work();
     expect(t.email.calls).toHaveLength(2);
+  });
+});
+
+describe("a message that goes stale while it is prepared", () => {
+  it.each([
+    ["during the rendering", "render"],
+    ["just after it was marked as going out", "mark"],
+  ])("%s: not sent, on record as stale, address released", async (_, when) => {
+    const t = notificationsHarness({
+      renderer: {
+        ...plainRenderer,
+        email: async (...args) => {
+          if (when === "render") t.clock.advance(40_000);
+          return plainRenderer.email(...args);
+        },
+      },
+    });
+    t.hold("ed_1", "resetPassword");
+    await t.happened("PasswordResetRequested", { deliveryId: "ed_1", brandId: BRAND, language: "af" });
+    await t.plan();
+    t.clock.advance(HOUR - 30_000);
+    const run = t.deps.uow.run.bind(t.deps.uow);
+    let marked = false;
+    t.deps.uow.run = async (work) => {
+      const result = await run(work);
+      if (when === "mark" && !marked && t.deliveries()[0]?.state === "dispatching") {
+        marked = true;
+        t.clock.advance(40_000);
+      }
+      return result;
+    };
+    await t.app.forWorker.sendDueDeliveries({ actor: system, lane: "urgent" });
+    // Found before the mark, it ends there and then; found after it, the next check ends it.
+    expect(t.states()).toEqual([when === "render" ? "dropped:stale" : "pending"]);
+    await t.app.forWorker.sendDueDeliveries({ actor: system, lane: "urgent" });
+    expect(t.email.calls).toEqual([]);
+    expect(t.states()).toEqual(["dropped:stale"]);
+    expect(t.deliveries()[0]?.attempts).toBe(0);
+    expect(t.identity.finished).toEqual([{ deliveryId: "ed_1", result: "failedForGood" }]);
   });
 });
 
@@ -258,6 +298,36 @@ describe("billing emails (N24, N25, N33)", () => {
     expect(t.email.calls.map((c) => c.recipient)).toEqual(["partner@example.test"]);
     expect(t.states()).toEqual(["dropped:recipientGone", "sent"]);
     expect(t.outbox.ofType<{ outcome: string }>("FeeChangeNoticeOutcome").map((e) => e.payload.outcome)).toEqual(["accepted"]);
+  });
+
+  it("goes to an owner who hands the account over and gets it back before anything is sent, however often", async () => {
+    const t = notificationsHarness();
+    const family = t.account.families[0]!;
+    const told = () => t.outbox.ofType<{ outcome: string }>("FeeChangeNoticeOutcome").map((e) => e.payload.outcome);
+    await t.billingNotice("feeChanging", "fee_1");
+    await t.plan();
+    for (const owner of [PARTNER, OWNER, PARTNER, OWNER]) {
+      family.owner = owner;
+      await t.app.forWorker.sendDueDeliveries({ actor: system, lane: "standard" });
+      expect(t.states().filter((s) => s === "pending")).toHaveLength(1);
+      expect(told()).toEqual([]);
+    }
+    await t.work();
+    expect(t.email.calls.map((c) => c.recipient)).toEqual(["owner@example.test"]);
+    expect(t.states()).toEqual(["sent", "dropped:recipientGone"]);
+    expect(told()).toEqual(["accepted"]);
+  });
+
+  it("without any owner: listed for staff, and Billing hears that nobody was told", async () => {
+    const t = notificationsHarness();
+    await t.billingNotice("feeChanging", "fee_1");
+    await t.plan();
+    t.account.families[0]!.owner = null as never;
+    await t.work();
+    expect(t.email.calls).toEqual([]);
+    expect(t.states()).toEqual(["failed"]);
+    expect((await t.app.forBackOffice.failedEssentials({ actor: admin })).items[0]?.deliveries[0]?.reason).toBe("noOwner");
+    expect(t.outbox.ofType<{ outcome: string }>("FeeChangeNoticeOutcome").map((e) => e.payload.outcome)).toEqual(["notDelivered"]);
   });
 
   it("a resend by staff needs a reason, and a warning understood when it may arrive twice", async () => {

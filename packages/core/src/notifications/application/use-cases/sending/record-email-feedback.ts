@@ -1,5 +1,4 @@
 import { type Actor, requireSystem } from "../../../../shared/kernel/actor.js";
-import { blocked } from "../../../domain/email-addresses/blocked-address.js";
 import { FEEDBACK_EFFECT } from "../../../domain/email-addresses/feedback-rule.js";
 import { type Deps, saveDelivery } from "../../deps.js";
 import { finishAddress } from "./finish-address.js";
@@ -28,7 +27,7 @@ export const recordEmailFeedback =
           if (effect.notDelivered) delivery.recordNonDelivery(entry.occurredAt, entry.reason ?? entry.kind, entry.attempt, now);
           await saveDelivery(ctx, delivery);
         }
-        if (effect.blocks && entry.addressHash !== null) await blockedAddresses.save(blocked(await blockedAddresses.find(entry.addressHash), entry.addressHash, effect.blocks, entry.occurredAt));
+        if (effect.blocks && entry.addressHash !== null) await blockedAddresses.block(entry.addressHash, effect.blocks, entry.occurredAt);
         await feedback.markProcessed(entry.reportId, now);
         return { deliveryId: delivery?.id ?? null };
       });

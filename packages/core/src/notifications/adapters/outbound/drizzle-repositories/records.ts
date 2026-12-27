@@ -5,7 +5,7 @@ import type { HistoryEntry, NotificationsRepositories, PageCursor, PlanningOmiss
 import { toDeliveryState } from "./deliveries.js";
 import { toNoticeState } from "./notices.js";
 
-const { notices: n, deliveries: d, planningOmissions: o, staffActions: s, blockedAddresses, deletedAccounts, emailFeedback, pushRegistrations } = notificationsSchema;
+const { notices: n, deliveries: d, planningOmissions: o, staffActions: s, blockedAddresses, deletedAccounts, departures, emailFeedback, pushRegistrations } = notificationsSchema;
 
 /** What spans tables: history, erasure and retention. */
 export function recordRepositories(tx: Db): Pick<NotificationsRepositories, "staffActions" | "erase" | "records"> {
@@ -76,6 +76,7 @@ export function recordRepositories(tx: Db): Pick<NotificationsRepositories, "sta
           deletedAccountMarkers: (await tx.delete(deletedAccounts).where(lt(deletedAccounts.deletedAt, cutoffs.deletedAccountMarkers)).returning({ id: deletedAccounts.accountId })).length,
           registrations: (await tx.delete(pushRegistrations).where(lt(pushRegistrations.refreshedAt, cutoffs.unusedRegistrations)).returning({ id: pushRegistrations.id })).length,
           blockedAddresses: (await tx.delete(blockedAddresses).where(lt(blockedAddresses.lastReportedAt, cutoffs.blockedAddresses)).returning({ id: blockedAddresses.addressHash })).length,
+          departures: (await tx.delete(departures).where(lt(departures.departedAt, cutoffs.departures)).returning({ id: departures.userId })).length,
         };
       },
     },

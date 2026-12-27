@@ -2,7 +2,7 @@ import { InMemoryAggregateTable, type InMemoryTables } from "../../../../shared/
 import type { FeedbackEntry, HistoryEntry, NotificationsRepositories, PageCursor, PlanningOmission, StaffAction } from "../../../application/ports/repositories.js";
 import type { Lane } from "../../../domain/contract/alert-types.js";
 import { Delivery, type DeliveryState } from "../../../domain/deliveries/delivery.js";
-import type { BlockedAddress } from "../../../domain/email-addresses/blocked-address.js";
+import { type BlockedAddress, blocked as mergeBlock } from "../../../domain/email-addresses/blocked-address.js";
 import { FEEDBACK_EFFECT } from "../../../domain/email-addresses/feedback-rule.js";
 import { Notice, type NoticeState } from "../../../domain/notices/notice.js";
 import type { Mute } from "../../../domain/preferences/notification-preferences.js";
@@ -33,6 +33,7 @@ export function inMemoryNotificationsRepositories(tables: InMemoryTables): Notif
   const phones = plain<PushRegistration>("PushRegistration");
   const blocked = plain<BlockedAddress>("BlockedAddress");
   const deleted = plain<{ at: Date }>("DeletedAccount");
+  const departures = plain<{ userId: string; brandId: string | null; mark: string; at: Date }>("Departure");
   const feedback = plain<StoredFeedback>("Feedback");
   const muteId = (m: Mute) => [m.userId, m.brandId, m.alertType, m.channel].join("|");
 
@@ -123,6 +124,11 @@ export function inMemoryNotificationsRepositories(tables: InMemoryTables): Notif
         if (!deleted.get(`${accountId}|${brandId}`)) deleted.set(`${accountId}|${brandId}`, { at });
       },
     },
+    departures: {
+      lock: async () => {},
+      mark: async (userId, brandId, mark, at) => departures.set(`${userId}|${brandId}`, { userId, brandId, mark, at }),
+      marksOf: async (userId, brandId) => departures.all().filter((d) => d.userId === userId && (d.brandId === null || d.brandId === brandId)).map((d) => d.mark),
+    },
     mutes: {
       ofUsers: async (userIds, brandId) => mutes.all().filter((m) => userIds.includes(m.userId) && m.brandId === brandId),
       add: async (m) => mutes.set(muteId(m), m),
@@ -132,8 +138,9 @@ export function inMemoryNotificationsRepositories(tables: InMemoryTables): Notif
     registrations: {
       find: async (id) => phones.get(id),
       ofUsers: async (userIds, brandId) => phones.all().filter((p) => userIds.includes(p.userId) && p.brandId === brandId),
-      async register(r) {
-        for (const p of phones.all()) if (p.installationId === r.installationId) phones.set(p.id, { ...p, token: r.token, allowed: r.allowed });
+      async register(r, previousToken) {
+        const follows = (p: PushRegistration) => p.installationId === r.installationId && p.brandId === r.brandId && (p.token === r.token || p.token === previousToken);
+        for (const p of phones.all()) if (follows(p)) phones.set(p.id, { ...p, token: r.token, allowed: r.allowed });
         const mine = phones.all().find((p) => p.installationId === r.installationId && p.userId === r.userId && p.brandId === r.brandId);
         const id = mine?.id ?? r.id;
         phones.set(id, { ...r, id });
@@ -146,7 +153,7 @@ export function inMemoryNotificationsRepositories(tables: InMemoryTables): Notif
     },
     blockedAddresses: {
       find: async (hash) => blocked.get(hash),
-      save: async (a) => blocked.set(a.addressHash, a),
+      block: async (hash, reason, at) => blocked.set(hash, mergeBlock(blocked.get(hash), hash, reason, at)),
       remove: async (hash) => blocked.deleteWhere((a) => a.addressHash === hash) > 0,
     },
     feedback: {
@@ -201,6 +208,7 @@ export function inMemoryNotificationsRepositories(tables: InMemoryTables): Notif
         deletedAccountMarkers: deleted.deleteWhere((d) => d.at < cutoffs.deletedAccountMarkers),
         registrations: phones.deleteWhere((p) => p.refreshedAt < cutoffs.unusedRegistrations),
         blockedAddresses: blocked.deleteWhere((b) => b.lastReportedAt < cutoffs.blockedAddresses),
+        departures: departures.deleteWhere((d) => d.at < cutoffs.departures),
       }),
     },
   };

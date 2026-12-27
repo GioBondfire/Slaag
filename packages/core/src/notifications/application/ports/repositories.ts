@@ -1,13 +1,13 @@
 import type { AlertType, Channel, Lane } from "../../domain/contract/alert-types.js";
 import type { Delivery, DeliveryState } from "../../domain/deliveries/delivery.js";
 import type { OmissionReason } from "../../domain/deliveries/drop-reason.js";
-import type { BlockedAddress } from "../../domain/email-addresses/blocked-address.js";
+import type { BlockedAddress, BlockReason } from "../../domain/email-addresses/blocked-address.js";
 import type { FeedbackKind } from "../../domain/email-addresses/feedback-rule.js";
 import type { Notice, NoticeState } from "../../domain/notices/notice.js";
 import type { Mute } from "../../domain/preferences/notification-preferences.js";
 import type { PushRegistration } from "../../domain/push/push-registration.js";
 
-/** Lock order, always: account marker, then notice, then delivery. */
+/** Lock order, always: account marker, then User (in ID order), then notice, then delivery. */
 export interface Notices {
   /** Does nothing if its source key exists; says whether it was new. */
   add(notice: Notice): Promise<boolean>;
@@ -54,6 +54,16 @@ export interface DeletedAccounts {
   mark(accountId: string, brandId: string, at: Date): Promise<void>;
 }
 
+/** Marks that a User's settings were removed, so a request already under way doesn't bring them back (N27). */
+export interface Departures {
+  /** One of removing and writing at a time for this User, until the transaction ends. */
+  lock(userId: string): Promise<void>;
+  /** Brand null: every brand. Each mark is new, also for the same User. */
+  mark(userId: string, brandId: string | null, mark: string, at: Date): Promise<void>;
+  /** The marks that count for this brand. */
+  marksOf(userId: string, brandId: string): Promise<string[]>;
+}
+
 export interface Mutes {
   ofUsers(userIds: readonly string[], brandId: string): Promise<Mute[]>;
   add(mute: Mute): Promise<void>;
@@ -64,8 +74,11 @@ export interface Mutes {
 export interface PushRegistrations {
   find(id: string): Promise<PushRegistration | undefined>;
   ofUsers(userIds: readonly string[], brandId: string): Promise<PushRegistration[]>;
-  /** Creates or refreshes this User's registration on the installation, and renews the token for all its Users (N33). */
-  register(registration: PushRegistration): Promise<void>;
+  /**
+   * Creates or refreshes this User's registration. The installation's other registrations in this brand
+   * follow only if they hold this token or `previousToken`: knowing it proves it is the same phone (N33).
+   */
+  register(registration: PushRegistration, previousToken: string | null): Promise<void>;
   remove(installationId: string, userId: string, brandId: string): Promise<void>;
   removeById(id: string): Promise<void>;
   removeByDevice(linkedDeviceId: string): Promise<void>;
@@ -76,7 +89,8 @@ export interface PushRegistrations {
 
 export interface BlockedAddresses {
   find(addressHash: string): Promise<BlockedAddress | undefined>;
-  save(address: BlockedAddress): Promise<void>;
+  /** Merges with what is there in one step: reports about one address may be applied at the same moment. */
+  block(addressHash: string, reason: BlockReason, at: Date): Promise<void>;
   /** Says whether it was blocked. */
   remove(addressHash: string): Promise<boolean>;
 }
@@ -133,14 +147,16 @@ export interface Cutoffs {
   deletedAccountMarkers: Date;
   unusedRegistrations: Date;
   blockedAddresses: Date;
+  departures: Date;
 }
-export type PurgeCounts = Record<"notices" | "staffActions" | "feedbackReports" | "deletedAccountMarkers" | "registrations" | "blockedAddresses", number>;
+export type PurgeCounts = Record<"notices" | "staffActions" | "feedbackReports" | "deletedAccountMarkers" | "registrations" | "blockedAddresses" | "departures", number>;
 
 export interface NotificationsRepositories {
   notices: Notices;
   deliveries: Deliveries;
   omissions: { add(omission: PlanningOmission): Promise<void> };
   deletedAccounts: DeletedAccounts;
+  departures: Departures;
   mutes: Mutes;
   registrations: PushRegistrations;
   blockedAddresses: BlockedAddresses;

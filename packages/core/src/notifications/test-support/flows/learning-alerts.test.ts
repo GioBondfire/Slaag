@@ -156,7 +156,7 @@ describe("phones (N13, N33)", () => {
     const due = async (childId: string, sessionId: string) => t.happened("SessionScheduled", { ...about, childId, sessionId, revision: 1, scheduledAt: t.clock.now() });
     await due(CHILD, "s1");
     t.push.answer(async () => {
-      await t.phone(childOn("ld_1"), "shared-phone", "new");
+      await t.phone(childOn("ld_1"), "shared-phone", "new", true, "old");
       return { kind: "addressGone" };
     });
     await t.work();
@@ -169,6 +169,19 @@ describe("phones (N13, N33)", () => {
     await due(sibling, "s2");
     await t.work();
     expect(t.push.calls).toHaveLength(4);
+  });
+
+  it("a renewal reaches nobody in another brand, and nobody on a phone the caller can't show to be theirs", async () => {
+    const t = notificationsHarness();
+    const token = async (who: UserId, brandId = BRAND) => (await t.deps.uow.run(({ repos }) => repos.notifications.registrations.ofUsers([who], brandId))).map((p) => `${p.token}:${p.allowed}`);
+    await t.phone(childOn("ld_1"), "same-id", "slaag-1");
+    await t.phone(childOn("ld_2", sibling), "same-id", "slaag-1");
+    await t.phone({ ...childOn("ld_3"), brandId: "ander" }, "same-id", "ander-1");
+    // Somebody who only knows the installation ID gets a registration of their own, and touches nobody's.
+    await t.phone(parent(PARTNER), "same-id", "stranger", false, "a guess");
+    expect([await token(CHILD), await token(sibling), await token(CHILD, "ander")]).toEqual([["slaag-1:true"], ["slaag-1:true"], ["ander-1:true"]]);
+    await t.phone(childOn("ld_1"), "same-id", "slaag-2", false, "slaag-1");
+    expect([await token(CHILD), await token(sibling), await token(CHILD, "ander"), await token(PARTNER)]).toEqual([["slaag-2:false"], ["slaag-2:false"], ["ander-1:true"], ["stranger:false"]]);
   });
 
   it("a gone token is forgotten, an ended sign-in hears nothing more, and blocked notifications count as no phone", async () => {
@@ -257,6 +270,51 @@ describe("the weekly digest (N28, N32)", () => {
     await start(t);
     await t.work();
     expect(t.email.calls.slice(2).map((c) => c.recipient)).toEqual(["partner@example.test"]);
+  });
+});
+
+describe("an old digest link after its User has gone (N27, N32)", () => {
+  const claim = { userId: OWNER, brandId: BRAND, alertType: "weeklyDigest" as const };
+  const mutes = (t: ReturnType<typeof notificationsHarness>) => t.deps.uow.run(({ repos }) => repos.notifications.mutes.ofUsers([OWNER], BRAND));
+  const paths = {
+    "erased everywhere": (t: ReturnType<typeof notificationsHarness>) => t.app.forWorker.eraseUserNotifications({ actor: system, userId: OWNER }),
+    "left the brand": (t: ReturnType<typeof notificationsHarness>) => t.app.forWorker.eraseNotificationData({ actor: system, accountId: ACCOUNT, brandId: BRAND, membersLeavingBrand: [OWNER] }),
+  };
+
+  it.each(Object.entries(paths))("%s: the same answer, and nothing is stored", async (name, remove) => {
+    const t = notificationsHarness();
+    const token = t.deps.unsubscribeTokens.sign(claim);
+    expect(await t.app.forEmailLinks.muteFromEmail(token)).toBe("muted");
+    expect(await mutes(t)).toHaveLength(1);
+    // Each context alone is enough to know.
+    if (name === "erased everywhere") t.identity.addresses.delete(OWNER);
+    else t.account.families[0]!.parents = [PARTNER];
+    await remove(t);
+    t.clock.advance(400 * DAY);
+    await t.app.forWorker.purgeOldRecords({ actor: system });
+    expect(await t.app.forEmailLinks.muteFromEmail(token)).toBe("muted");
+    expect(await mutes(t)).toEqual([]);
+  });
+
+  it.each(Object.entries(paths))("%s while the request is under way: nothing is stored", async (_, remove) => {
+    const t = notificationsHarness();
+    // Account still answers as it was: the removal lands between the answer and the write.
+    t.account.onRead = () => remove(t);
+    expect(await t.app.forEmailLinks.muteFromEmail(t.deps.unsubscribeTokens.sign(claim))).toBe("muted");
+    expect(await mutes(t)).toEqual([]);
+  });
+
+  it("works again for somebody who came back to the brand", async () => {
+    const t = notificationsHarness();
+    await paths["left the brand"](t);
+    expect(await t.app.forEmailLinks.muteFromEmail(t.deps.unsubscribeTokens.sign(claim))).toBe("muted");
+    expect(await mutes(t)).toHaveLength(1);
+  });
+
+  it("isn't answered on a guess while Account is out of reach", async () => {
+    const t = notificationsHarness();
+    t.account.unreachable = true;
+    await expect(t.app.forEmailLinks.muteFromEmail(t.deps.unsubscribeTokens.sign(claim))).rejects.toThrow();
   });
 });
 

@@ -73,6 +73,11 @@ export class FakeAccountReads extends Reachable implements AccountReads {
     return this.family(accountId, brandId);
   }
   parentsOf = async (accountId: string, brandId: string) => [...((await this.read(accountId, brandId))?.parents ?? [])];
+  async isParentInBrand(userId: string, brandId: string): Promise<boolean> {
+    await this.onRead();
+    this.check();
+    return this.families.some((f) => f.brandId === brandId && f.parents.includes(userId));
+  }
   ownerOf = async (accountId: string, brandId: string) => (await this.read(accountId, brandId))?.owner ?? null;
   isChildOf = async (childId: string, accountId: string, brandId: string) => (await this.read(accountId, brandId))?.children.includes(childId) ?? false;
   languageOf = async (accountId: string, brandId: string) => (await this.read(accountId, brandId))?.language ?? "af";

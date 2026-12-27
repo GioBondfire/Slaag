@@ -12,13 +12,15 @@ export const eraseNotificationData =
     const { actor, accountId, brandId, membersLeavingBrand } = input;
     requireSystem(actor);
     await deps.uow.run(async ({ repos }) => {
-      const { deletedAccounts, erase, mutes, registrations } = repos.notifications;
+      const { deletedAccounts, departures, erase, mutes, registrations } = repos.notifications;
       await deletedAccounts.lock(accountId, brandId);
       await deletedAccounts.mark(accountId, brandId, deps.clock.now());
-      await erase.account(accountId, brandId);
-      await inSequence(membersLeavingBrand, async (userId) => {
+      await inSequence([...membersLeavingBrand].sort(), async (userId) => {
+        await departures.lock(userId);
+        await departures.mark(userId, brandId, deps.ids.next("dep"), deps.clock.now());
         await mutes.removeUser(userId, brandId);
         await registrations.removeUser(userId, brandId);
       });
+      await erase.account(accountId, brandId);
     });
   };
