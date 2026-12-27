@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N25), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N26), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -113,7 +113,7 @@ notifications/
 │   │   ├── content-loader.ts                ← the shape every loader has; the map type → loader is complete
 │   │   │                                      by type, so a missing one doesn't compile ①
 │   │   ├── held-delivery-content.ts         ← Identity's takeDelivery / finishDelivery ①
-│   │   ├── deletion-content.ts              ← same address, two emails; finishes only after the last (N18)
+│   │   ├── deletion-content.ts              ← same address, two emails; in order; finishes only after the last (N18, N26)
 │   │   ├── invitation-content.ts, billing-content.ts
 │   │   ├── session-content.ts, assessment-content.ts, digest-content.ts
 │   │   └── staff-content.ts                 ← IDs and back-office links only
@@ -323,6 +323,8 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | Reset link replaced by a newer one while the first is retried | Only the newest link is sent (I63) |
 | Search of every table, the outbox and the logs for the address and link | Nothing stored in plain text, with no exceptions |
 | The same report twice, then a bounce for the same email after the User changed address; the same with a complaint | One effect per report; only the address that bounced is blocked; essential email still goes out after a complaint (N21) |
+| Deletion finishes before the first email runs; the two events arrive in reverse order; a crash during clean-up | First, then last, or only the last; never "being deleted" after "deleted"; the address goes only after the last (N26) |
+| A deletion step stuck past day 7, and past day 30 | The last email still goes out; after day 30 it is recorded as not sendable and the address is gone (N26) |
 | Account deleted, then a late Prep event | Nothing is created; both deletion emails go out |
 | Contract suite per port, fake and real (provider sandbox) | TESTING.md › Adapter contract tests |
 

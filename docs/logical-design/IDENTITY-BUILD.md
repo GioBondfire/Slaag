@@ -171,7 +171,7 @@ The same cases then ran through the web app's cookie routes and Android's token 
 - **The first administrator** comes from a command that refuses once one is active. The link prints only with `--print-link`, because whoever holds it becomes administrator.
 - **Permissions are read on every request**, so a removal applies to the next click.
 - **Looking up a family by email** is a POST, so addresses don't land in web-server logs.
-- **The final "your account was deleted" email** stays encrypted for at most 7 days, then goes.
+- **The final "your account was deleted" email** stays encrypted for at most 7 days, then goes. **To change to 30 days** when the deletion emails are built (`finalDeliveryLifetime`; NOTIFICATIONS-CONTEXT.md N26).
 
 ### Changes outside Identity
 

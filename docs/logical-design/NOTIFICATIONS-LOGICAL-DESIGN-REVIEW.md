@@ -85,6 +85,8 @@ Have Account define the start signal, ordering, completion evidence from each pa
 
 **Acceptance test.** Complete deletion before the first worker runs, reverse event order, crash during cleanup and delay audience removal beyond day seven. Check message order, staff visibility, eventual disposal and no premature release of the address.
 
+**Settled 2026-12-27 (N26):** accepted, with the address kept for at most 30 days. Identity's built 7-day setting changes when the deletion emails are built.
+
 ### 7. Erasure can recreate account data or remove another account's settings
 
 Context 216, 239–240 and 352 assume no remaining audience stops late events. RecordNotice writes before resolving the audience, so it can recreate the identifiers that Module 304 expects to be absent. Invitations use held addresses outside normal parent membership checks. Mutes and registrations are keyed by User and brand (Module 234–236). AC-A17 also allows a parent to remain on another account.

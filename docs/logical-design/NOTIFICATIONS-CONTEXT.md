@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N25 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N26 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -137,8 +137,8 @@ The one place that knows which event leads to which message. **Mutable** types f
 | `verifyEmail`, `existingSignIn`, `googleSignIn`, `resetPassword`, `staffInvitation`, `staffInvitationExisting` | Identity's six email events, each with a `deliveryId` | The address Identity holds | Email, urgent lane | When Identity says so (`send: false`) |
 | `parentInvited` | *New:* `ParentInvited { invitationId }` (AC-A1c) | The invited address, held by Account | Email, urgent lane | When the invitation ends (7 days) |
 | `paymentOverdue`, `subscriptionSuspended`, `subscriptionReactivated`, `cancellationConfirmed`, `feeChanging`, `refundIssued` | `BillingNoticeDue { kind }` | **Account owner** (N8) | Email | 72 h |
-| `accountDeletionStarted` | `IdentityErasureCompleted { finalDeliveryId }` | The address Identity keeps for this | Email | 7 days |
-| `accountDeleted` | *New:* `AccountDeletionCompleted { finalDeliveryId }`, once every step is done (AC-A17) | The same address | Email | 7 days |
+| `accountDeletionStarted` | `IdentityErasureCompleted { finalDeliveryId }` | The address Identity keeps for this | Email | 24 h after the deletion is complete; until then as long as the address is kept (N26) |
+| `accountDeleted` | *New:* `AccountDeletionCompleted { finalDeliveryId }`, once every step is done (AC-A17) | The same address | Email | When Identity deletes the address (30 days, N26) |
 
 **Staff: essential, email, brand-neutral**
 
@@ -316,7 +316,7 @@ These are **requests to those contexts**, to settle when each is built.
 | **Identity** | In `IdentityForNotifications`, next to `takeDelivery` and `finishDelivery`: `getEmailAddress(user)` (only a proven address), `isPushHolderLive(signIn \| linkedDevice)`, `getStaffWith(permission)` (active staff only) | Small addition to built code |
 | **Usage Limits** | Publish `UsageLimitReached` on the first breach. The design promises it; the code doesn't publish it yet | Gap in built code |
 | **Content** | An event at 80% and 100% of the monthly AI budget | Small addition |
-| **Account** | `AccountForNotifications` (reads in section 7); `ParentInvited { invitationId, brand, language }`, with the address collected at send time as for Identity; `AccountDeletionCompleted { deletionId, finalDeliveryId, brand, language }` | Account not designed yet |
+| **Account** | `AccountForNotifications` (reads in section 7); `ParentInvited { invitationId, brand, language }`, with the address collected at send time as for Identity; `AccountDeletionCompleted { deletionId, finalDeliveryId, brand, language }`, published only once every participant (Identity, Billing, Marketing and the others) has reported its part done; staff warnings on day 7 and 21 of an unfinished deletion (N26) | Account not designed yet |
 | **Prep** | `PrepForNotifications` (reads in section 7); events `StrategySwitchSuggested` and `NotEnoughTime`; `SessionScheduled { session, child, account, brand, scheduledAt }` again whenever the time changes | Prep not designed yet |
 | **Billing** | `BillingNoticeDue` with `noticeId` (the same for the same failure episode and kind) and, for a payment problem, `deadline`; `isNoticeStillTrue(noticeId)` (N25); handles `FeeChangeNoticeOutcome` (N24) | Designed; Billing isn't built |
 
@@ -359,9 +359,9 @@ NotificationsForWorker          the loops, jobs and event handlers
 
 **An account is deleted**
 1. `AccountErasureDue` → everything held for that account and brand is deleted. Memberships ended first, so a late Prep event finds no recipients.
-2. `IdentityErasureCompleted { finalDeliveryId }` → "your account is being deleted" to the address Identity kept. `finishDelivery` is **not** called: the address is still needed.
-3. When every step is done, including Marketing's audience removal, Account publishes `AccountDeletionCompleted` → "your account has been deleted" → `finishDelivery`, and the last copy of the address goes.
-4. If the steps take longer than 7 days, Identity has already deleted the address. The last email can't be sent, and Account's staff flag covers it.
+2. `IdentityErasureCompleted { finalDeliveryId }` → "your account is being deleted" to the address Identity kept. `finishDelivery` is **not** called, whether it was sent or failed: the address is still needed.
+3. When every step is done, including Marketing's audience removal, Account publishes `AccountDeletionCompleted` → the last email waits until the first is sent or has failed for good, at most 24 h; after that the first is dropped and never sent (also if its event arrives later) → "your account has been deleted" → `finishDelivery`, and the last copy of the address goes.
+4. If a step is stuck, Account warns staff on day 7 and day 21. On day 30 Identity deletes the address regardless; the last email then can't be sent, and that is recorded (N26).
 
 ---
 
@@ -416,6 +416,7 @@ All accepted by the owner, 2026-12-27.
 | N23 | **Prepare first, then mark "dispatching", then send**; the mark needs a live claim with enough time left. **Accepted remainder:** a worker frozen between its last check and the send can still cause a duplicate; no call to an outside service can rule that out ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 3; owner, 2026-12-27) | Tells "certainly not sent" from "maybe sent", so only real doubts wait for a report or for staff | One lease over the whole attempt |
 | N24 | **Billing emails are measured from the right moment, and a fee change needs proof.** The payment problem deadline counts from the failed payment. Notifications reports every fee change email's outcome to Billing; "sent" means accepted by the email provider and not bounced ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 4; owner, 2026-12-27) | AC-A39 promises 30 days counted from the email, and only Notifications knows when, or whether, it went out | Billing assuming the email went out when it scheduled the change |
 | N25 | **One billing email per failure episode and kind; asked again before sending; never repeated automatically when unsure.** An administrator may send it again after a warning, with a reason. The reactivation button is a plain link to the account page, behind sign-in, so no secret link exists. **Accepted remainder:** that choice can cause a duplicate ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 5; owner, 2026-12-27) | An event ID can't tell that two events are about one problem, and access alone can't tell Overdue from recovered | Never allowing a resend: a parent could then miss the suspension email for good |
+| N26 | **The deletion emails keep their order, and the address lives as long as the deletion needs, 30 days at most.** The last email waits for the first, up to 24 h; the address goes after the last email, never after the first; staff are warned on day 7 and 21 ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 6; owner, 2026-12-27) | Separate deliveries could arrive reversed or wipe the address too early, and a stuck step can outlast 7 days | 7 days; keeping the address without a limit |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
