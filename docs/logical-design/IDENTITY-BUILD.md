@@ -9,7 +9,7 @@ Built December 2026.
 - Identity's rules, storage, sign-in and background jobs are built, and run against real Better Auth and PostgreSQL.
 - Staff can sign in to the back office. The development sign-in (`STAFF_AUTH_DEV`) is gone.
 - The web app has Identity's server side and the browser logic for child mode, but **no screens** beyond a placeholder. Android has a published contract but **no app code**.
-- **Not ready for families yet:** nothing sends email (Notifications), nobody belongs to an account (Account), and access can't be checked (Billing). Until those exist, parents have no membership and child sign-ins answer "unavailable", which keeps everything on the device.
+- **Not ready for families yet:** there is no email account to send from yet ([Notifications](NOTIFICATIONS-IMPLEMENTATION.md) is built), nobody belongs to an account (Account), and access can't be checked (Billing). Until those exist, parents have no membership and child sign-ins answer "unavailable", which keeps everything on the device.
 - **Needs a real check by the owner:** Google sign-in was tested only against a stand-in for Google. See [Google](#google-check-with-a-real-client).
 
 ## Status
@@ -29,7 +29,7 @@ Built December 2026.
 | Back office: staff management and support lookup | Server functions only; screens **left** |
 | Worker: hourly clean-up, daily signing-key check, handlers for Account's events | Done |
 | Android: Kotlin client, Keystore signing | **Left**: starts with the first Android app module |
-| Account, Billing, Prep, Notifications | **Stand-ins** (see [What used stand-ins](#what-used-stand-ins)) |
+| Account, Billing, Prep | **Stand-ins** (see [What used stand-ins](#what-used-stand-ins)) |
 
 ## How to run
 
@@ -132,7 +132,7 @@ The same cases then ran through the web app's cookie routes and Android's token 
 - **Account:** membership, children, parents and its events.
 - **Billing:** active or suspended.
 - **Prep:** only the "is this sign-in still live" call.
-- **Notifications:** the test takes the email itself.
+- **Notifications:** the test takes the email itself. Notifications' own test now follows the real email.
 - **Google.**
 
 **Repeat these checks against each real context when it exists.**
@@ -171,7 +171,7 @@ The same cases then ran through the web app's cookie routes and Android's token 
 - **The first administrator** comes from a command that refuses once one is active. The link prints only with `--print-link`, because whoever holds it becomes administrator.
 - **Permissions are read on every request**, so a removal applies to the next click.
 - **Looking up a family by email** is a POST, so addresses don't land in web-server logs.
-- **The final "your account was deleted" email** stays encrypted for at most 7 days, then goes. **To change to 30 days** when the deletion emails are built (`finalDeliveryLifetime`; NOTIFICATIONS-CONTEXT.md N26).
+- **The final "your account was deleted" email** stays encrypted for at most 30 days, then goes (`finalDeliveryLifetime`; NOTIFICATIONS-CONTEXT.md N26).
 
 ### Changes outside Identity
 
@@ -205,7 +205,7 @@ Without the time from Google, Slaag plays it safe: a Google sign-in on the web n
 
 ## Left to do
 
-1. Account, Billing and Notifications, wired in at `apps/web/src/server/composition.ts`. Notifications comes first: without it no parent can verify an address.
+1. Account and Billing, wired in at `apps/web/src/server/composition.ts`. Notifications is [built](NOTIFICATIONS-IMPLEMENTATION.md) but needs a real email account.
 2. Web screens: sign up, verify, reset, link a device, profile picker, child mode. Call `retryCleanups()` at start. Add browser tests for the key store and the hand-over across tabs with them.
 3. Back-office screens for staff and support lookup.
 4. The Android client, tested against the shared signing samples.

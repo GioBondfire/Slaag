@@ -12,3 +12,9 @@ export const isEmailVerified = (deps: Deps) => async (userId: UserId): Promise<b
 
 /** Null for a child and for an erased User. */
 export const getEmailAddress = (deps: Deps) => async (userId: UserId): Promise<string | null> => (await profileOf(deps, userId))?.email ?? null;
+
+/** Notifications sends alerts only to an address its owner has proven. */
+export const getProvenEmailAddress = (deps: Deps) => async (userId: UserId): Promise<string | null> => {
+  const profile = await profileOf(deps, userId);
+  return profile?.emailVerified ? profile.email : null;
+};

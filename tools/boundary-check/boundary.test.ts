@@ -8,7 +8,7 @@ const ROOT = join(import.meta.dirname, "../..");
 /** Runs a checker whose exit code says "found something" and returns its output. */
 function output(command: string, args: string[]): string {
   try {
-    return execFileSync("npx", [command, ...args], { cwd: ROOT, encoding: "utf8", stdio: "pipe" });
+    return execFileSync("npx", [command, ...args], { cwd: ROOT, encoding: "utf8", stdio: "pipe", maxBuffer: 64 * 1024 * 1024 });
   } catch (e) {
     return (e as { stdout: string }).stdout;
   }
@@ -35,6 +35,13 @@ describe("the contexts' outer boundaries", () => {
     "uses-identity-internals.ts:only-public-identity-outside-the-context",
     "uses-better-auth.ts:better-auth-only-in-the-sign-in-provider",
     "uses-identity.ts:shared-depends-on-no-context",
+    "uses-notifications.ts:no-context-imports-notifications",
+    "uses-notifications.ts:shared-depends-on-no-context",
+    "uses-notifications-server.ts:notifications-server-only-in-composition-roots",
+    "uses-notifications-worker.ts:notifications-worker-only-in-apps-worker",
+    "uses-notifications-internals.ts:only-public-notifications-outside-the-context",
+    "uses-email-provider.ts:email-provider-only-in-the-email-sender",
+    "uses-react.ts:no-react-in-core",
   ])("rejects %s", (violation) => expect(violations).toContain(violation));
 
   it("accepts the published entries", () => {
@@ -58,4 +65,13 @@ describe("@slaag/core/identity", () => {
     const { exports } = JSON.parse(readFileSync(join(ROOT, "packages/core/package.json"), "utf8")) as { exports: Record<string, string> };
     expect(Object.keys(exports).filter((k) => k.startsWith("./identity"))).toEqual(["./identity", "./identity/server", "./identity/testing", "./identity/worker"]);
   });
+});
+
+describe("@slaag/core/notifications", () => {
+  it("pulls in no library, database, template or adapter", () => {
+    const out = output("depcruise", ["packages/core/src/notifications/index.ts", "--config", ".dependency-cruiser.cjs", "--output-type", "json"]);
+    const reached = (JSON.parse(out).modules as { source: string }[]).map((m) => m.source);
+    expect(reached.length).toBeGreaterThan(3);
+    expect(reached.filter((s) => !/^packages\/core\/src\/(notifications\/(index\.ts|public\/|domain\/)|shared\/(kernel|ports)\/)/.test(s))).toEqual([]);
+  }, 60_000);
 });

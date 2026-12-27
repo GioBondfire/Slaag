@@ -1,5 +1,5 @@
-import { InMemoryUnitOfWork } from "../../../../shared/adapters/fakes/in-memory-unit-of-work.js";
-import type { UnitOfWorkContext } from "../../../../shared/ports/unit-of-work.js";
+import { InMemoryUnitOfWork } from "./in-memory-unit-of-work.js";
+import type { UnitOfWorkContext } from "../../ports/unit-of-work.js";
 
 /** The in-memory unit of work, one run at a time: what the row locks give on PostgreSQL. */
 export class SerialUnitOfWork<Repos> extends InMemoryUnitOfWork<Repos> {

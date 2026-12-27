@@ -56,6 +56,16 @@ describe.skipIf(!process.env.DATABASE_URL)("sign-in provider on Better Auth", ()
       expect(h.logged.join()).not.toContain("example.test");
     });
 
+    it("a sign-up on Android verifies on the web page, its own brand's only, and then signs in on Android", async () => {
+      const app = h.client(ANDROID);
+      await app.post("/sign-up/email", { name: "Ouer", email: "droid@example.test", password: PASSWORD });
+      const { token } = (await h.email("EmailVerificationRequested")) ?? {};
+      expect(await h.client(OTHER_WEB).post("/verify-email", { token })).toMatchObject({ key: "error.auth.link_not_valid" });
+      expect(await h.client(WEB).post("/verify-email", { token })).toMatchObject({ status: "ok" });
+      expect(await app.post("/sign-in/email", { email: "droid@example.test", password: PASSWORD })).toMatchObject({ status: "ok" });
+      expect(await app.principal()).toMatchObject({ kind: "user", signIn: { scope: ANDROID } });
+    });
+
     it("a second sign-up answers exactly the same; the owner of a proven address gets a notice", async () => {
       const first = await h.client(WEB).post("/sign-up/email", { name: "A", email: "a@example.test", password: PASSWORD });
       const unproven = await h.client(WEB).post("/sign-up/email", { name: "B", email: "a@example.test", password: `${PASSWORD} x` });

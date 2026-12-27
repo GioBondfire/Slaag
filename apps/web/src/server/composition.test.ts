@@ -15,6 +15,8 @@ describe("the web app's composition", () => {
     ["IDENTITY_SIGNING_KEYS", "[]", "exactly one"],
     ["IDENTITY_SIGNING_KEYS", "{oops", "not JSON"],
     ["IDENTITY_SITES", "", "IDENTITY_SITES is missing"],
+    ["NOTIFICATIONS_HASH_KEY", "short", "NOTIFICATIONS_HASH_KEY"],
+    ["NOTIFICATIONS_FEEDBACK_TOPICS", "someone-elses-topic", "NOTIFICATIONS_FEEDBACK_TOPICS"],
   ])("refuses to start with a bad %s and never prints its value", async (name, value, message) => {
     const err = await compose(testEnv({ [name]: value })).catch((e: Error) => e);
     expect(String(err)).toContain(message);

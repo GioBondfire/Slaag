@@ -12,6 +12,10 @@
     "./identity/server": "./src/identity/server.ts",
     "./identity/testing": "./src/identity/adapters/outbound/fakes/index.ts",
     "./identity/worker": "./src/identity/worker.ts",
+    "./notifications": "./src/notifications/index.ts",
+    "./notifications/server": "./src/notifications/server.ts",
+    "./notifications/testing": "./src/notifications/adapters/outbound/fakes/index.ts",
+    "./notifications/worker": "./src/notifications/worker.ts",
     "./shared": "./src/shared/index.ts",
     "./shared/adapters": "./src/shared/adapters/index.ts",
     "./shared/testing": "./src/shared/adapters/fakes/index.ts"
@@ -20,7 +24,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.1197.0",
     "@slaag/db": "workspace:*",
+    "@slaag/notification-templates": "workspace:*",
     "better-auth": "^1.7.32",
     "jose": "^6.3.1",
     "pg": "^8.23.1",

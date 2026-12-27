@@ -1,5 +1,6 @@
 import { AnthropicContentAI, type ContentApplication, createContentApplication, DEFAULT_TYPICAL_USAGE, Pricing, createContentAdapters } from "@slaag/core/content/server";
 import { createIdentityAdapters, createIdentityApplication, type IdentityApplication, readIdentitySecrets, readIdentitySites } from "@slaag/core/identity/server";
+import { createNotificationsAdapters, createNotificationsApplication, type NotificationsApplication, readNotificationsSecrets, readSendingSettings } from "@slaag/core/notifications/server";
 import { type Db, PgBossJobQueue } from "@slaag/core/shared/adapters";
 import { drizzle } from "@slaag/db/orm";
 import { Pool } from "pg";
@@ -16,6 +17,8 @@ export interface WorkerDeps {
   jobs: PgBossJobQueue;
   content: ContentApplication;
   identity: IdentityApplication;
+  /** Built last: it reads the other contexts, and none of them calls it. */
+  notifications: NotificationsApplication["forWorker"];
 }
 
 /** Identity alone, for the operator's commands: no pg-boss and no other context. */
@@ -35,6 +38,8 @@ export function openDatabase(env: NodeJS.ProcessEnv): { db: Db; pool: Pool; url:
 }
 
 export async function compose(env: NodeJS.ProcessEnv = process.env): Promise<WorkerDeps> {
+  // Read first: a wrong setting stops the start before anything connects.
+  const notificationsSettings = { secrets: readNotificationsSecrets(env), sending: readSendingSettings(env) };
   const { db, pool, url } = openDatabase(env);
   const identity = await composeIdentity(db, env);
   const boss = new PgBoss(url);
@@ -48,5 +53,7 @@ export async function compose(env: NodeJS.ProcessEnv = process.env): Promise<Wor
       pricing: new Pricing({}, DEFAULT_TYPICAL_USAGE),
     }),
   );
-  return { db, pool, boss, jobs: new PgBossJobQueue(boss), content, identity };
+  // Account, Prep and Billing aren't built: the alerts that need them stay switched off.
+  const notifications = createNotificationsApplication(await createNotificationsAdapters({ db, ...notificationsSettings, identity: identity.forNotifications }));
+  return { db, pool, boss, jobs: new PgBossJobQueue(boss), content, identity, notifications: notifications.forWorker };
 }

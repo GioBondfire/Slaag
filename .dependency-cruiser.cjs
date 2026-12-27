@@ -3,10 +3,12 @@
  * domain imports nothing outside domain (plus the catalogue contract and the shared kernel/ports);
  * application imports domain; adapters import application and domain. Only a context's public/ (and
  * its entry points index.ts, server.ts and worker.ts) is visible outside it. The same for Identity
- * (IDENTITY-MODULE-STRUCTURE.md › Enforcing the boundaries in CI).
+ * (IDENTITY-MODULE-STRUCTURE.md › Enforcing the boundaries in CI) and for Notifications
+ * (NOTIFICATIONS-MODULE-STRUCTURE.md).
  */
 const CONTENT = "^packages/core/src/content/";
 const IDENTITY = "^packages/core/src/identity/";
+const NOTIFICATIONS = "^packages/core/src/notifications/";
 const TESTS = ["\\.test\\.ts$", "/test-support/", "\\.contract\\.ts$"];
 module.exports = {
   forbidden: [
@@ -45,7 +47,7 @@ module.exports = {
       name: "shared-depends-on-no-context",
       severity: "error",
       from: { path: ["^packages/core/src/shared/", "^packages/core/src/usage-limits/", "/fixtures/shared/"] },
-      to: { path: [CONTENT, IDENTITY] },
+      to: { path: [CONTENT, IDENTITY, NOTIFICATIONS] },
     },
     {
       name: "identity-domain-is-pure",
@@ -63,8 +65,8 @@ module.exports = {
     {
       name: "only-public-identity-outside-the-context",
       severity: "error",
-      comment: "Outside packages/core/src/identity, import only @slaag/core/identity (and, where allowed, /server, /worker, /testing).",
-      from: { pathNot: [IDENTITY] },
+      comment: "Outside packages/core/src/identity, import only @slaag/core/identity (and, where allowed, /server, /worker, /testing). One test follows a sign-in email through both contexts and uses Identity's PostgreSQL harness.",
+      from: { pathNot: [IDENTITY, `${NOTIFICATIONS}test-support/sign-in-emails\\.db\\.test\\.ts$`] },
       to: { path: IDENTITY, pathNot: [`${IDENTITY}(index|server|worker)\\.ts$`, `${IDENTITY}adapters/outbound/fakes/index\\.ts$`] },
     },
     {
@@ -86,6 +88,65 @@ module.exports = {
       comment: "One folder knows which sign-in library Slaag uses.",
       from: { pathNot: `${IDENTITY}adapters/outbound/sign-in-provider/` },
       to: { path: ["(^|/)node_modules/@?better-auth/", "^@?better-auth(/|$)"] },
+    },
+    {
+      name: "notifications-domain-is-pure",
+      severity: "error",
+      comment: "Notifications' domain imports only itself and the shared kernel.",
+      from: { path: `${NOTIFICATIONS}domain/`, pathNot: TESTS },
+      to: { pathNot: [`${NOTIFICATIONS}domain/`, "^packages/core/src/shared/kernel/"] },
+    },
+    {
+      name: "notifications-application-does-not-import-adapters",
+      severity: "error",
+      from: { path: `${NOTIFICATIONS}(application|public)/`, pathNot: TESTS },
+      to: { path: ["/adapters/", "^packages/(db|notification-templates)/", "(^|/)node_modules/(@aws-sdk/|drizzle-orm/|jose/|pg/|pg-boss/)", "^(@aws-sdk/|drizzle-orm|jose|pg|pg-boss)"] },
+    },
+    {
+      name: "only-public-notifications-outside-the-context",
+      severity: "error",
+      comment: "Outside packages/core/src/notifications, import only @slaag/core/notifications (and, where allowed, /server, /worker, /testing).",
+      from: { pathNot: [NOTIFICATIONS] },
+      to: { path: NOTIFICATIONS, pathNot: [`${NOTIFICATIONS}(index|server|worker)\\.ts$`, `${NOTIFICATIONS}adapters/outbound/fakes/index\\.ts$`] },
+    },
+    {
+      name: "no-context-imports-notifications",
+      severity: "error",
+      comment: "The other contexts publish events; they never call Notifications.",
+      from: { path: ["^packages/core/src/", "/fixtures/(prep|shared)/"], pathNot: [NOTIFICATIONS] },
+      to: { path: NOTIFICATIONS },
+    },
+    {
+      name: "notifications-server-only-in-composition-roots",
+      severity: "error",
+      from: { pathNot: [NOTIFICATIONS, "^apps/(web|backoffice)/src/server/composition\\.ts$", "^apps/worker/src/composition\\.ts$", "\\.test\\.ts$"] },
+      to: { path: `${NOTIFICATIONS}server\\.ts$`, dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "notifications-worker-only-in-apps-worker",
+      severity: "error",
+      from: { pathNot: [NOTIFICATIONS, "^apps/worker/", "\\.test\\.ts$"] },
+      to: { path: `${NOTIFICATIONS}worker\\.ts$` },
+    },
+    {
+      name: "email-provider-only-in-the-email-sender",
+      severity: "error",
+      comment: "One folder knows which service sends Slaag's email.",
+      from: { pathNot: `${NOTIFICATIONS}adapters/outbound/(email-sender/|provider-adapters\\.test\\.ts$)` },
+      to: { path: ["(^|/)node_modules/@aws-sdk/client-(ses|sns)", "^@aws-sdk/client-(ses|sns)"] },
+    },
+    {
+      name: "no-react-in-core",
+      severity: "error",
+      comment: "Emails are drawn in packages/notification-templates.",
+      from: { path: ["^packages/core/", "/fixtures/prep/"] },
+      to: { path: ["(^|/)node_modules/(react|react-dom|@react-email)/", "^(react|react-dom|@react-email)(/|$)"] },
+    },
+    {
+      name: "templates-know-no-context",
+      severity: "error",
+      from: { path: "^packages/notification-templates/" },
+      to: { path: ["^packages/(core|db)/"] },
     },
     {
       name: "no-fakes-in-production",

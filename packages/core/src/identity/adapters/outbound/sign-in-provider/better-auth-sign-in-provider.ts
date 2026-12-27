@@ -226,6 +226,7 @@ export class BetterAuthSignInProvider implements SignInProvider {
         scope,
         ...this.site(scope),
         secret: this.derived(`scope:${key}`),
+        verificationLinkSecret: this.derived(`scope:${scope.app === "backOffice" ? key : `web:${scope.brand}`}`),
         hooks: () => {
           if (!this.hooks) throw new Error("identity: sign-in hooks are not connected (handlerFor was never called)");
           return this.hooks;

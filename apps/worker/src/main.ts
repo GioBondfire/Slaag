@@ -3,6 +3,7 @@ import { compose } from "./composition.js";
 import { registerContent } from "./content/register.js";
 import { registerIdentity } from "./identity/register.js";
 import { mergeHandlers } from "./merge-handlers.js";
+import { registerNotifications, startNotifications } from "./notifications/register.js";
 
 /** How often AI results are collected (a pg-boss schedule can run at most once a minute). */
 const COLLECT_EVERY_MS = Number(process.env.AI_COLLECT_EVERY_MS ?? 5_000);
@@ -22,14 +23,17 @@ const sleep = (ms: number) =>
 
 /**
  * The worker container: registers each context's jobs, relays the outbox, and collects AI results.
- * The relay and the collector run in two loops, so a slow provider call never holds up events.
+ * The relay, the collector and Notifications' sending each run in loops of their own, so a slow
+ * provider call never holds up events.
  */
 async function main(): Promise<void> {
   const deps = await compose();
   const content = await registerContent(deps);
   const identity = await registerIdentity(deps);
+  const notifications = await registerNotifications(deps);
+  const messages = startNotifications(deps);
   // v1: one relay in-process for every context's handlers (fan-out through pg-boss is left).
-  const relay = new OutboxRelay(deps.db, mergeHandlers(content.handlers, identity.handlers));
+  const relay = new OutboxRelay(deps.db, mergeHandlers(content.handlers, identity.handlers, notifications.handlers));
   let stopping = false;
 
   // Outbox relay: poll quickly while events flow, back off when idle.
@@ -62,7 +66,7 @@ async function main(): Promise<void> {
     if (stopping) return;
     stopping = true;
     for (const wake of [...sleepers]) wake();
-    await Promise.all([relayLoop, collectLoop]);
+    await Promise.all([relayLoop, collectLoop, messages.stop()]);
     await deps.boss.stop({ graceful: true });
     await deps.pool.end();
   };

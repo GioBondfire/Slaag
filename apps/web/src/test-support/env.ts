@@ -12,6 +12,7 @@ export function testEnv(over: Record<string, string> = {}): NodeJS.ProcessEnv {
     IDENTITY_SIGN_IN_SECRET: randomBytes(32).toString("base64"),
     IDENTITY_SIGNING_KEYS: JSON.stringify([key]),
     IDENTITY_SITES: JSON.stringify({ brands: { slaag: { origin: ORIGIN }, ander: { origin: "https://ander.test" } }, backOffice: { origin: "https://office.test" } }),
+    NOTIFICATIONS_HASH_KEY: randomBytes(32).toString("base64"),
     ...over,
   } as NodeJS.ProcessEnv;
 }

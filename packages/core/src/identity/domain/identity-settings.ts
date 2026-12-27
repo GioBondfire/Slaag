@@ -21,8 +21,8 @@ export const IdentitySettings = {
   setPasswordLinkLifetime: 7 * DAY,
   /** How long an email without a link (a notice) may still be sent. */
   noticeLifetime: 1 * DAY,
-  /** The final copy of the address after an account deletion (I60). */
-  finalDeliveryLifetime: 7 * DAY,
+  /** The final copy of the address after an account deletion (I60): the last email waits for every step (NOTIFICATIONS-CONTEXT.md N26). */
+  finalDeliveryLifetime: 30 * DAY,
   /** Ended link codes are kept this long past their expiry. */
   linkCodeRetention: 1 * DAY,
   signingKeyRotationPeriod: 180 * DAY,
