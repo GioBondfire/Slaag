@@ -4,7 +4,7 @@ Logical design only: technology-neutral. Components are named by role; technolog
 
 This document is the **inventory** of the Notifications context: from something happening in another context to the right person getting one email or push about it, in the right brand and language, or a recorded reason why not.
 
-**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N21 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
+**Status: accepted by the owner (2026-12-27); not built.** Decisions N1–N22 and O-N1–O-N4 are in [section 11](#11-decisions-and-open-points). O-N5 and O-N6 are still open and hold nothing up.
 
 ---
 
@@ -91,7 +91,7 @@ notifications/
 | Aggregate | Identity | Holds | Invariants |
 |---|---|---|---|
 | **Notice** | `NoticeId`; unique on **source key** (event ID + alert type, or digest week + account) | Alert type, brand (none for staff), account, subject IDs (child, prep session, assessment, …), due at, stale after, state | One source key gives one Notice, however often the event is delivered; planned at most once; holds IDs and plain values only, never a name, address, link or result |
-| **Delivery** | `DeliveryId`; unique on (notice, recipient, channel, address reference) | Recipient (User, invitation or sealed delivery), channel, push registration, lane, state, attempts, next attempt, why it was dropped | At most **one email per notice and recipient**; Sent, Dropped and Failed are final (only a system administrator can send a Failed one again); only one worker sends it at a time; never sent after its notice is stale |
+| **Delivery** | `DeliveryId`; unique on (notice, recipient, channel, address reference) | Recipient (User, invitation or sealed delivery), channel, push registration, lane, state, attempts, next attempt, why it was dropped | At most **one email per notice and recipient**; Sent and Dropped are final; a Failed one changes only when the provider turns out to have accepted it (→ Sent) or a system administrator sends it again; a delivery known to be accepted is never sent again (N22); only one worker sends it at a time; never sent after its notice is stale |
 | **NotificationPreferences** | (User, brand) | Muted (alert type, channel) pairs | Only mutable types can be muted; no record means nothing is muted; belongs to the parent, not to the account |
 | **PushRegistration** | `PushRegistrationId`; unique on (installation, User, brand) | Provider address (token), the sign-in or linked device it came through, whether the phone allows notifications, last refreshed | Belongs to one User through one live sign-in or linked device; a phone used by a parent and two children holds three; a token moves with the installation when the provider replaces it |
 | **BlockedAddress** | Keyed hash of the email address | Reason (does not exist, complaint), since when | An address that does not exist gets nothing more until unblocked; after a complaint only essential emails are sent; removed 12 months after the last report (N21) |
@@ -195,7 +195,9 @@ Notifications is the end of the line: **nothing outside consumes its events in v
 ```
 A claim is a lease. If a worker dies, the lease ends and the delivery counts as **Unconfirmed**, never as Pending.
 
-**Sent** means the provider accepted it. Later feedback is recorded beside it (delivered, bounced, complaint) and doesn't change the state.
+**Sent** means the provider accepted it. **Acceptance and non-delivery are separate facts**, each kept on the delivery with the attempt it belongs to: an email can be accepted now and bounce later, and staff see both.
+
+**Acceptance counts whenever it arrives** (N22), also while the delivery is still Sending or already Failed. It is looked up when a lease ends, before every retry and before a staff resend; if it is there, the delivery becomes Sent and nothing is sent.
 
 **Push registration**
 ```
@@ -221,9 +223,9 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | Use case | Actor | Does |
 |---|---|---|
 | `SendDueDeliveries(lane)` | Scheduler, one loop per lane | Claims a few due deliveries → for each: still worth sending? → load the content → render → send → record the outcome. Claims and outcomes are short transactions of their own |
-| `ResolveUnconfirmed` | Scheduler, each minute | Applies the unknown-outcome rule |
+| `ResolveUnconfirmed` | Scheduler, each minute | Looks for a saved acceptance first, then applies the unknown-outcome rule |
 | `ReceiveEmailFeedback(raw)` | Email provider | Checks the signature and topic on the original bytes → keeps only our delivery ID, the kind, time and reason, and, for a permanent bounce or a complaint, the **keyed hash of the address the report names** → stores them → acknowledges. The original report is never stored or logged. A repeated report is recognised by the report's own ID, never by the email's, so a "sent" report can't hide a later bounce (N21) |
-| `RecordEmailFeedback(entry)` | Job, from the feedback inbox | Picks up every unprocessed entry, also after a crash. Matches the report by **our** delivery ID; confirms Unconfirmed deliveries; blocks an address after a permanent bounce or a complaint |
+| `RecordEmailFeedback(entry)` | Job, from the feedback inbox | Picks up every unprocessed entry, also after a crash. Matches the report by **our** delivery ID; saves acceptance or non-delivery **whatever state the delivery is in**, and moves Unconfirmed or Failed to Sent on acceptance (N22); blocks an address after a permanent bounce or a complaint |
 
 ### 6.3 Parents and devices
 | Use case | Actor | Does |
@@ -244,7 +246,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 ### 6.5 Staff
 | Use case | Actor | Does |
 |---|---|---|
-| `SendAgain(delivery, reason)` | System administrator | A Failed essential delivery → Pending, after checking with the family that it never arrived |
+| `SendAgain(delivery, reason)` | System administrator | Refused if the provider is known to have accepted it. Otherwise a Failed essential delivery → Pending, after checking with the family that it never arrived |
 | `UnblockAddress(user, reason)` | System administrator | Lets email through again, after the parent confirms the address works |
 
 ### 6.6 Queries
@@ -404,6 +406,7 @@ All accepted by the owner, 2026-12-27.
 | N19 | **Email templates in their own package**, with their own gallery | Emails can't use CSS variables or Mantine; the core stays free of React | Templates inside `packages/core` |
 | N20 | **Staff alerts for business events only**; technical alarms stay with monitoring | An alarm about failing email can't depend on email | Everything through Notifications |
 | N21 | **Provider reports are reduced to the fields we need on arrival**; a blocked address is hashed from the address in the report, not the User's current one; repeats are recognised by report ID; hashes go after 12 months ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 1; owner, 2026-12-27) | Keeping the full report would store addresses past an account deletion (AC-A17) and break N12 | Keeping the raw report for 30 days |
+| N22 | **A provider's acceptance is saved whenever it arrives and checked before any repeat**; acceptance and non-delivery are separate facts; Identity's `finishDelivery` also runs when the outcome is learned from a report, except after the first deletion email (N18) ([review](NOTIFICATIONS-LOGICAL-DESIGN-REVIEW.md) finding 2; owner, 2026-12-27) | A report can overtake the worker's own result; ignoring it would send a billing email twice | Using reports only for Unconfirmed deliveries |
 
 ### No-race rules (for ARCHITECTURE › Paths that must not race)
 
@@ -412,7 +415,7 @@ All accepted by the owner, 2026-12-27.
 | One Notice per event and alert type | The event is delivered twice | Unique source key |
 | One email per notice and recipient | A crash or a second worker plans the same notice again | Unique (notice, recipient, channel, address reference) |
 | A delivery is sent by one worker at a time | Two workers pick the same row | Conditional claim with a lease; the outcome is accepted only from the lease holder |
-| A finished delivery never changes | Late feedback after a retry | Conditional update from Unconfirmed only |
+| A known acceptance is never lost and never followed by another send | A report arrives before the worker saves its result, or after the delivery was marked Failed | The report and the worker's outcome both update the delivery under its row lock, through one shared rule; every claim, retry and resend checks acceptance in the same transaction |
 
 ---
 

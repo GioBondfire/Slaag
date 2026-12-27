@@ -43,6 +43,8 @@ Persist acceptance evidence by delivery and attempt. Reconcile it on lease expir
 
 **Acceptance test.** Deliver feedback before the send returns, kill the worker before its second transaction, then expire the lease. Require one provider call, a confirmed delivery and completed Identity cleanup. Repeat with feedback after the billing timeout and ensure staff cannot resend a known acceptance.
 
+**Settled 2026-12-27 (N22):** accepted.
+
 ### 3. A lease covers more than the provider call
 
 Module 180–191 compares the 60-second lease with a 15-second send. Reads, rendering and process pauses also consume the lease. The conditional outcome write cannot stop an expired worker calling SES. Conversely, a crash immediately after claim can put an unsent billing email into manual review. Context 196, 274 and 412 leave these cases indistinguishable.

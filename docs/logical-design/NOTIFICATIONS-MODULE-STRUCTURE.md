@@ -1,6 +1,6 @@
 # Notifications Module: Folders and Files
 
-The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N21), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
+The planned source layout for the Notifications context, file by file. It follows the inventory in [NOTIFICATIONS-CONTEXT.md](NOTIFICATIONS-CONTEXT.md) (decisions N1–N22), the repository layout in [../TECH-STACK.md](../TECH-STACK.md), and the conventions the Content and Identity code already use ([CONTENT-MODULE-STRUCTURE.md](CONTENT-MODULE-STRUCTURE.md), [IDENTITY-MODULE-STRUCTURE.md](IDENTITY-MODULE-STRUCTURE.md)).
 
 **Status: accepted by the owner (2026-12-27); nothing is built.** Names may change, but the **rings, the dependency direction and the boundaries must not**. The tree is a target map, not a scaffold: create a file when its build step needs it ([build order](NOTIFICATIONS-CONTEXT.md#12-build-order)). Files marked **①** belong to step 1, the sign-in emails.
 
@@ -76,6 +76,7 @@ notifications/
 │   │   ├── send-outcome.ts                  ← accepted | tryAgain | refused | addressGone | unknown ①
 │   │   ├── retry-policy.ts                  ← per lane: delays, attempts, stop when stale ①
 │   │   ├── unknown-outcome-rule.ts          ← send again, or wait for feedback (N6) ①
+│   │   ├── acceptance-rule.ts               ← merges the worker's outcome and the provider's report (N22) ①
 │   │   ├── drop-reason.ts ①
 │   │   └── *.test.ts
 │   ├── preferences/notification-preferences.ts
@@ -182,12 +183,13 @@ tx 1   claim as many due rows as the lane has free slots: Pending → Sending, l
        still worth sending?  → no: Dropped(reason)
        load content          → { send: false }: Dropped · a read failed: Pending
        render → send         → SendOutcome
-tx 2   record the outcome, only if this worker still holds the lease
+tx 2   record the outcome, only if this worker still holds the lease;
+       a report that arrived meanwhile wins (accepted-or-not is one shared rule, N22)
        after commit: finishDelivery(…) for addresses Identity holds
 ```
 
 - The lease (60 s) is longer than the longest send (15 s by the RELIABILITY limits), and every claimed row starts at once, so a second worker never picks up a send that is still running.
-- **A crash between "send" and "tx 2"** leaves Sending with an ended lease → Unconfirmed → the rule for that alert type.
+- **A crash between "send" and "tx 2"** leaves Sending with an ended lease. If a report says it was accepted → Sent, and `finishDelivery` runs. Otherwise → Unconfirmed → the rule for that alert type.
 - **A crash after "tx 2"** but before `finishDelivery`: `purge-old-records` repeats it for finished deliveries, and Identity deletes expired ones itself.
 - Each lane has its own loop and its own limit on sends at once, and stops claiming while its provider's circuit breaker is open.
 
@@ -227,7 +229,8 @@ notifications/
 │                              gives it, data for billing figures (amount in cents, date), due_at, stale_after, state ①
 ├── deliveries.ts            ← deliveries: notice_id, recipient_kind + recipient_ref (user | heldDelivery |
 │                              invitation), channel, push_registration_id, lane, state, attempts, next_attempt_at,
-│                              lease_until, lease_token, drop_reason, sent_at, feedback, feedback_at ①
+│                              lease_until, lease_token, drop_reason, sent_at, accepted_at + accepted_attempt,
+│                              not_delivered_at + reason (separate facts, N22) ①
 │                              UNIQUE NULLS NOT DISTINCT (notice_id, recipient_kind, recipient_ref, channel,
 │                              push_registration_id)
 │                              partial index (lane, next_attempt_at) WHERE state = 'pending'
@@ -297,6 +300,8 @@ Added to `.dependency-cruiser.cjs` with the first code, plus fixtures in `tools/
 | Same event delivered twice; two planners at once (PostgreSQL) | One notice, one set of deliveries |
 | Two workers, one lane, 500 rows (PostgreSQL) | Each sent once |
 | Crash before the send, after the send, after recording | The unknown-outcome rule, per type |
+| The report arrives before the send returns, then the worker dies before tx 2 | One provider call, Sent, Identity's copy cleaned up (N22) |
+| The report arrives after the billing wait ended | Failed → Sent; a staff resend is refused (N22) |
 | Billing notice with a timeout: feedback arrives, or doesn't | Never a second email (AC-A15) |
 | Prep session done, moved or account suspended before the reminder | Dropped with the right reason (AC-O3) |
 | Sibling unlinked on a shared phone | Only that child's push stops |
