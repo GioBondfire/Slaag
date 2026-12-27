@@ -54,6 +54,14 @@ export class DeviceLinkCode extends AggregateRoot<DeviceLinkCodeState> {
     return this.state.state === "issued" && this.state.brandId === brandId && now < this.state.expiresAt;
   }
 
+  /**
+   * Whether its issuer has been a parent of the account, without a break, since before issuing it
+   * (I54). Leaving and joining again doesn't revive a code, as with a hand-over.
+   */
+  isIssuerStillParent(parentOfAccountSince: Date | null): boolean {
+    return parentOfAccountSince !== null && parentOfAccountSince <= this.state.issuedAt;
+  }
+
   /** Whether a repeat of the redemption that already happened may still be answered (I58). */
   mayRetry(brandId: string, now: Date): boolean {
     return this.state.state === "redeemed" && this.state.brandId === brandId && now < this.state.expiresAt;

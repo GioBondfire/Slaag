@@ -237,6 +237,55 @@ describe.skipIf(!process.env.DATABASE_URL)("Identity at the edge", () => {
     expect((await pool.query("select 1 from identity.sign_in")).rowCount).toBe(0);
   });
 
+  it("one child leaving the account doesn't end child mode, or the sibling's turn, in a shared browser (I55, I64)", async () => {
+    const f = await signUp("a@example.test");
+    const [a, b] = f.children as [UserId, UserId];
+    await f.browser.op("hand-over", {});
+    await f.browser.op("renew-hand-over", { childId: b });
+    accounts.removeChild(a, "slaag");
+    // Another tab renews for the child who left, while the sibling is busy.
+    expect(await f.browser.op("renew-hand-over", { childId: a })).toEqual({ outcome: "notLinked", localDataAction: "clearChildData" });
+    expect(await f.browser.who()).toMatchObject({ kind: "actor", actor: { kind: "child", userId: b } });
+    expect(await f.browser.op("renew-hand-over", { childId: b })).toMatchObject({ outcome: "renewed" });
+    // Child mode itself over: now everything of it goes.
+    accounts.removeParent([...families.keys()][0] as UserId, f.accountId);
+    expect(await f.browser.op("renew-hand-over", { childId: b })).toMatchObject({ outcome: "notLinked" });
+    expect(f.browser.jar.size).toBe(0);
+  });
+
+  it("the turn of the child who left does end", async () => {
+    const f = await signUp("a@example.test");
+    await f.browser.op("hand-over", {});
+    await f.browser.op("renew-hand-over", { childId: f.child });
+    accounts.removeChild(f.child as UserId, "slaag");
+    await f.browser.op("renew-hand-over", { childId: f.child });
+    expect([...f.browser.jar.keys()]).toEqual(["__Host-slaag-hand-over"]);
+  });
+
+  it("a refused link leaves the cookie of the linked sibling who is busy (I64)", async () => {
+    const f = await signUp("a@example.test");
+    const parent = device("android");
+    await parent.auth("/sign-in/email", { email: f.email, password: PASSWORD });
+    const shared = device("web");
+    const links = [];
+    for (const childId of f.children) {
+      const keys = new Keys();
+      const { code } = await parent.op("issue-link-code", { childId });
+      links.push({ keys, ...(await shared.op("redeem-link-code", { code, label: "x", installationId: keys.installationId, deviceKey: keys.deviceKey })) });
+    }
+    const [first, second] = links as [(typeof links)[0], (typeof links)[0]];
+    const signIn = async (l: typeof first) => {
+      const c = await shared.op("sign-in-challenge", { linkId: l.linkId });
+      return shared.op("device-sign-in", { linkId: l.linkId, challenge: c.challenge, payloadVersion: c.payloadVersion, signature: l.keys.sign(c.challenge, l.linkId) });
+    };
+    await parent.op("unlink-device", { linkId: first.linkId });
+    expect((await signIn(first)).outcome).toBe("notLinked");
+    expect(await shared.who()).toMatchObject({ kind: "actor", actor: { kind: "child", userId: second.childId } });
+    await parent.op("unlink-device", { linkId: second.linkId });
+    expect((await signIn(second)).outcome).toBe("notLinked");
+    expect(shared.jar.size).toBe(0);
+  });
+
   it("another brand's site knows none of it", async () => {
     const f = await signUp("a@example.test");
     const other = device("web", "https://ander.test");

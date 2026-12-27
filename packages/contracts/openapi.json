@@ -609,7 +609,8 @@
                       "required": [
                         "outcome",
                         "localDataAction"
-                      ]
+                      ],
+                      "description": "For this child only. Keep the hand-over token and the other children's data: each child is renewed or refused on their own"
                     },
                     {
                       "type": "object",

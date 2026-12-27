@@ -33,7 +33,7 @@ describe("child mode on a parent's app (AC-A11, I41, I55)", () => {
       expect(await h.identity.forPrep.isSignInMethodLive(h.childActor(principal.userId, f.accountId, principal.via))).toBe(true);
     }
     const stranger = await h.family({ name: "stranger" });
-    expect(await f.renew(undefined, stranger.child)).toEqual({ outcome: "notLinked" });
+    expect(await f.renew(undefined, stranger.child)).toEqual({ outcome: "notLinked", handOverGoesOn: true });
   });
 
   it("Android: the parent's sign-in stays, unless the phone can't lock it away", async () => {
@@ -84,7 +84,7 @@ describe("child mode on a parent's app (AC-A11, I41, I55)", () => {
     h.clock.advance(1000);
     expect((await f.renew()).outcome).toBe("renewed");
     await act(h, f);
-    expect((await f.renew()).outcome).toBe("notLinked");
+    expect(await f.renew()).toEqual({ outcome: "notLinked", handOverGoesOn: false });
     expect(await h.identity.forPrep.isSignInMethodLive(child)).toBe(false);
   });
 
@@ -92,7 +92,7 @@ describe("child mode on a parent's app (AC-A11, I41, I55)", () => {
     const h = await identityHarness();
     const f = await handedOver(h);
     h.accounts.removeChild(f.child, BRAND);
-    expect((await f.renew()).outcome).toBe("notLinked");
+    expect(await f.renew()).toEqual({ outcome: "notLinked", handOverGoesOn: true });
     expect((await f.renew(undefined, f.children[1])).outcome).toBe("renewed");
   });
 

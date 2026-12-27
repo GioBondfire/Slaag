@@ -12,11 +12,16 @@ export interface HandOverFacts {
   childInAccount: boolean;
 }
 
-/** Child mode ends with anything that ends the issuing parent's authority (I41, I54). */
-export function isHandOverLive(issue: HandOverIssue, facts: HandOverFacts): boolean {
-  const { parent, child } = facts;
-  if (!parent || parent.erased || !child || child.erased || !facts.childInAccount) return false;
+/** Child mode ends, for every child, with anything that ends the issuing parent's authority (I41, I54). */
+export function isIssuerStanding(issue: HandOverIssue, facts: HandOverFacts): boolean {
+  const { parent } = facts;
+  if (!parent || parent.erased) return false;
   if (!facts.parentSignInExists) return false;
   if (parent.signInsEndedAt !== null && issue.issuedAt <= parent.signInsEndedAt) return false;
   return facts.parentOfAccountSince !== null && facts.parentOfAccountSince <= issue.issuedAt;
+}
+
+/** Whether this child may use it: a child who left the account may not, and their siblings still may. */
+export function isHandOverLive(issue: HandOverIssue, facts: HandOverFacts): boolean {
+  return isIssuerStanding(issue, facts) && facts.child !== null && !facts.child.erased && facts.childInAccount;
 }
