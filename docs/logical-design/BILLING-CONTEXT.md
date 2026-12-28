@@ -132,7 +132,7 @@ Two sources feed **provider-neutral facts** into the aggregates (consolidation S
 | `PaymentSucceeded { mandateRef, paymentId, amount, date }` | Later `COMPLETE` ITN for the same token; or the collection check (collections completed went up) | A collection succeeded |
 | `PaymentFailed { mandateRef, runDate, providerStillActive: true }` | Collection check: run date passed, collections completed unchanged, status active | A collection failed and the provider will retry |
 | `MandatePaused { mandateRef }` | Collection check: status **2 (PAUSED)** that Slaag didn't request | The provider stopped collecting |
-| `MandateEndedByProvider { mandateRef }` | `CANCELLED` ITN, or collection check status **4 (CANCELLED)**, that Slaag didn't request | Ended outside Slaag (payer, bank or provider) |
+| `MandateEndedByPaymentProvider { mandateRef }` | `CANCELLED` ITN, or collection check status **4 (CANCELLED)**, that Slaag didn't request | Ended outside Slaag (payer, bank or provider) |
 | `MandateEndConfirmed { mandateRef }` | `CANCELLED` ITN or status 4 after Slaag's own `endMandate` | Slaag's cancellation took effect |
 | `AmountConfirmed { mandateRef, amount }` | Collection check shows the new amount (the provider sends **no** ITN for amount changes) | An amount change took effect |
 
