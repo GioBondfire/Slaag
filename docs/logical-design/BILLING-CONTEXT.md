@@ -66,9 +66,9 @@ billing/
   application/            ← ring 2
     use-cases/            one file per command (section 6)
     queries/              billingOverview, access, back-office queries
-    ports/                PaymentGateway, ProviderNotificationTranslator, repositories, … (section 7)
+    ports/                PaymentGateway, PaymentNotificationTranslator, repositories, … (section 7)
   adapters/               ← ring 3
-    inbound/              parent server functions, provider-notification route, job and event handlers, back office
+    inbound/              parent server functions, payment-notification route, job and event handlers, back office
     outbound/             payment provider (gateway + translator), repositories
 ```
 
@@ -83,7 +83,7 @@ The **published contract** (`Access`, lifecycle events, billing-notice events) i
 | Aggregate | Identity | Holds | Invariants |
 |---|---|---|---|
 | **Product** | `ProductId` (stable key, e.g. `prep`) per brand | Name message key, **standard fee history** (amount, currency, effective from billing date), active flag | At most one standard fee in force on any date; a new fee is scheduled at least 37 days before the billing date it starts on; an account pays it only once its own notice is proven (B15), so accounts can move on different dates |
-| **BillingAccount** | `BillingAccountId`; unique on (account, brand) | Account, brand, billing day (setting, the **2nd**), **mandates** (one live at most, plus past ones), **payment standing**, the open **failure episode**, pending **amount change**, staff flags | At most one live mandate (a second activation is ended and refunded and staff are flagged); standing moves only through the rules in section 5; at most **one overdue notice and one suspension notice per failure episode**; each provider fact applied at most once (fact ID recorded in the same transaction) and a fact older than the last one applied for the same mandate and cycle never moves the state backwards |
+| **BillingAccount** | `BillingAccountId`; unique on (account, brand) | Account, brand, billing day (setting, the **2nd**), **mandates** (one live at most, plus past ones), **payment standing**, the open **failure episode**, pending **amount change**, staff flags | At most one live mandate (a second activation is ended and refunded and staff are flagged); standing moves only through the rules in section 5; at most **one overdue notice and one suspension notice per failure episode**; each payment fact applied at most once (fact ID recorded in the same transaction) and a fact older than the last one applied for the same mandate and cycle never moves the state backwards |
 | **PaymentMandate** *(entity inside BillingAccount)* | `PaymentMandateId` | Opaque provider reference (the provider's own token lives only in the adapter's mapping table), checkout reference, state (Pending → Live → Paused → Ended, or Pending → Abandoned), initial amount, **recurring amount**, next collection date and **collections completed** as last seen at the provider, created/ended reasons. No card details: the provider doesn't share them (spike, 2026-12-01) | Ended and Abandoned are final; only a Live or Paused mandate can be charged, updated or ended at the provider; Slaag never pauses a mandate itself (a provider pause skips a collection) |
 | **Subscription** | `SubscriptionId`; unique on (billing account, product) | Product, status (section 5), **fee terms** (standard fee or, after launch, offer discount with months remaining), **paid-through date**, "has started" flag, status history with triggering fact or actor and reason, cancellation reason, suspension and cancellation dates (retention, D4) | One per billing account and product, for ever; `SubscriptionStarted` published **once** (first activation), later activations publish `SubscriptionReactivated`; Access only in Active or Cancelling; at most one offer discount per account, brand and product (after launch) |
 | **Charge** | `ChargeId`; unique on the provider's payment ID | Billing account, mandate, amount, currency, date, kind (first, recurring, reactivation), **lines** (subscription, period, amount), refunds | Append-only; lines add up to the amount (otherwise an **unallocated** line and a staff flag); refunds never exceed the charge |
@@ -104,7 +104,7 @@ The **published contract** (`Access`, lifecycle events, billing-notice events) i
 | `FeeTerms` | Standard (follows the product's fee) or discounted (offer, discount, months remaining; after launch) |
 | `AmountChange` | New recurring amount, effective billing date, for a fee change its `noticeId` and the notice's outcome, reason (fee change, offer ended, subscription added or ended), state (Scheduled → Requested → Confirmed, or Unconfirmed → flagged) |
 | `CancellationReason` | Not being used · not getting the benefit I expected · can't afford it · other (free text) · cooling-off refund · account deleted · provider cancelled |
-| `ProviderFact` | Provider-neutral fact from the translator (section 4.4) |
+| `PaymentFact` | Provider-neutral fact from the translator (section 4.4) |
 | `CollectionCheck` | What the provider reports for a mandate after its run date: collections completed, next run date, status. Compared with the last values seen to tell a successful, failed or skipped collection |
 
 ### 4.3 Domain policies and rules
@@ -122,7 +122,7 @@ The **published contract** (`Access`, lifecycle events, billing-notice events) i
 | **Allocation** | A charge is split into lines per subscription by each subscription's fee for that period; a difference becomes an unallocated line and a staff flag |
 | `BillingSettings` | Decided defaults in one place: billing day 2; cooling-off 7 days; fee-change notice 30 days, scheduled at least 37 days ahead; checkout expiry 60 min; amount-change lead time 5 days before the billing date; reconciliation daily at 03:00 (Africa/Johannesburg); retention 12 months; provider minimum amount |
 
-### 4.4 Provider facts (the translator's only output)
+### 4.4 Payment facts (the translator's only output)
 
 Two sources feed **provider-neutral facts** into the aggregates (consolidation S8): the **notification translator** (ITNs) and the **collection check** (the provider's status for a mandate, `fetch`). Every lifecycle decision lives in the aggregates.
 
@@ -206,7 +206,7 @@ Further failures while Overdue are logged only. Suspended → Good only through 
 
 **Checkout**
 ```
- Started (mandate Pending, CheckoutStarted) ─┬─► provider notification: MandateActivated → Live → subscription Active
+ Started (mandate Pending, CheckoutStarted) ─┬─► payment notification: MandateActivated → Live → subscription Active
                                              └─► 60 min without activation → Abandoned (a late activation is still accepted if no other mandate is live)
 ```
 The return from the provider's page never changes state; the page shows "confirming your payment" and polls `billingOverview` until the notification has been applied.
@@ -225,11 +225,11 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | `StartResume(account, brand, product)` | Parent (while Cancelling) | Pending mandate with first collection on the next billing date |
 | `ExpireCheckouts` | Scheduler | Pending mandates older than 60 min → Abandoned |
 
-### 6.2 Provider facts
+### 6.2 Payment notifications and collection checks
 | Use case | Actor | Does |
 |---|---|---|
-| `ReceiveProviderNotification(raw)` | Provider (inbound route) | Verify → store in the **inbox** with its idempotency key → acknowledge. Nothing else in the request |
-| `ApplyProviderFacts(inboxEntry)` | Job | Translate → for each fact, apply to the billing account (deduplicated, ordered) → record charges → publish internal and published events |
+| `ReceivePaymentNotification(raw)` | Provider (inbound route) | Verify → store in the **inbox** with its idempotency key → acknowledge. Nothing else in the request |
+| `ProcessPaymentNotification(inboxEntry)` | Job | Translate → for each fact, apply to the billing account (deduplicated, ordered) → record charges → publish internal and published events |
 | `ApplyStandingToSubscriptions(StandingChanged)` | Internal event | Suspend or reactivate each subscription of the billing account; publish lifecycle events and `BillingNoticeDue` |
 | `CheckCollections` | Scheduler: on each billing day + 1, then daily while any mandate is Overdue; also daily for every Live or Paused mandate | `PaymentGateway.fetchStatus` → `CollectionCheck` → facts through the same path as ITNs (section 4.4). This is the **primary** way failures and pauses are detected; unexplained differences → staff flag |
 
@@ -277,8 +277,8 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 | Port | Operations (in short) | Boundary |
 |---|---|---|
 | `PaymentGateway` | `startCheckout(brand, mandateSpec {initialAmount (R0 or ≥ R5), recurringAmount (≥ R5), firstBillingDate, checkoutRef, returnUrls}) → CheckoutSession`; `startCardUpdate(mandateRef) → url`; `changeAmount(mandateRef, amount)`; `endMandate(mandateRef)`; `fetchStatus(mandateRef) → CollectionCheck`; later `refund(paymentId, amount)` | Full + anti-corruption |
-| `ProviderNotificationTranslator` | `verify(raw, brand) → Verified \| Rejected`; `translate(raw) → ProviderFact[]` | Full + anti-corruption |
-| Repositories | `Products`, `BillingAccounts` (with mandates), `Subscriptions`, `Charges`, `ProviderInbox`, `Offers` (D8); optimistic version checks; writes per billing account and per subscription serialized | Full |
+| `PaymentNotificationTranslator` | `verify(raw, brand) → Verified \| Rejected`; `translate(raw) → PaymentFact[]` | Full + anti-corruption |
+| Repositories | `Products`, `BillingAccounts` (with mandates), `Subscriptions`, `Charges`, `PaymentNotificationInbox`, `Offers` (D8); optimistic version checks; writes per billing account and per subscription serialized | Full |
 | `JobQueue` | `enqueue(job, key)`, `schedule(job, when)`; billing jobs in their own lane | Shared job service |
 | `EventPublisher` | `publish(event)` in the same transaction (outbox) | Shared |
 | `Clock` | `now()`, platform time zone | Partial |
@@ -290,8 +290,8 @@ The merchant credentials per brand, the provider's tokens, field names and statu
 | Inbound adapter | Driven by | Calls |
 |---|---|---|
 | **Parent web server functions** (web only; the Android app never calls checkout, AC-A13) | Parents | 6.1 starts, 6.3 actions, `billingOverview` |
-| **Provider-notification route** | Payment provider | `ReceiveProviderNotification` |
-| **Job handlers** | Job queue | `ApplyProviderFacts`, `ExpireCheckouts`, `CheckCollections`, `CompleteCancellations`, `EndMandate`, `PostponeUnprovenFeeChanges`, `RequestAmountChanges`, `FlagUnconfirmedAmountChanges` |
+| **Payment-notification route** | Payment provider | `ReceivePaymentNotification` |
+| **Job handlers** | Job queue | `ProcessPaymentNotification`, `ExpireCheckouts`, `CheckCollections`, `CompleteCancellations`, `EndMandate`, `PostponeUnprovenFeeChanges`, `RequestAmountChanges`, `FlagUnconfirmedAmountChanges` |
 | **Domain event handlers** | Outbox events | `ApplyStandingToSubscriptions`, `RecordFeeChangeNoticeOutcome`, `EraseBillingData` |
 | **Back-office server functions** | System administrators | 6.5, fee schedule, timelines |
 | **Published interface** (in-process) | Request-context resolver, Account, Notifications, read models | `access`, `billingOverview`, `isNoticeStillTrue` |
@@ -300,7 +300,7 @@ The merchant credentials per brand, the provider's tokens, field names and statu
 
 | Port | Adapter role | Current choice ([TECH-STACK.md](../TECH-STACK.md)) |
 |---|---|---|
-| `PaymentGateway`, `ProviderNotificationTranslator` | Payment provider: onsite checkout, recurring billing, subscription API, ITN notifications | PayFast, one merchant account per brand |
+| `PaymentGateway`, `PaymentNotificationTranslator` | Payment provider: onsite checkout, recurring billing, subscription API, ITN notifications | PayFast, one merchant account per brand |
 | Repositories, inbox | System of record | PostgreSQL (`webhook_events` inbox) |
 | `JobQueue` | Queue and scheduler | pg-boss, billing lane |
 | `EventPublisher` | Transactional outbox | PostgreSQL outbox |
