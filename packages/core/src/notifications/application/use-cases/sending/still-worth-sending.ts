@@ -3,7 +3,7 @@ import type { DropReason } from "../../../domain/deliveries/drop-reason.js";
 import { mayEmail } from "../../../domain/email-addresses/feedback-rule.js";
 import type { Notice } from "../../../domain/notices/notice.js";
 import type { PushRegistration } from "../../../domain/push/push-registration.js";
-import { emailOf, hasAccess, recipientsOf, stillInAudience } from "../../audience-reads.js";
+import { emailOf, hasSubscriptionAccess, recipientsOf, stillInAudience } from "../../audience-reads.js";
 import { CONTENT_LOADERS } from "../../content/index.js";
 import type { LoadContent, Loaded } from "../../content/content-loader.js";
 import type { Deps } from "../../deps.js";
@@ -31,7 +31,7 @@ export async function stillWorthSending(deps: Deps, notice: Notice, delivery: De
     if (definition.audience.kind !== "owner") return drop("recipientGone");
     return { kind: "ownerChanged", newOwner: (await recipientsOf(deps, notice))[0]?.ref ?? null };
   }
-  if (!(await hasAccess(deps, notice))) return drop("noAccess");
+  if (!(await hasSubscriptionAccess(deps, notice))) return drop("noAccess");
 
   if (definition.mutable && brandId !== null) {
     const mutes = await deps.uow.run(({ repos }) => repos.notifications.mutes.ofUsers([recipient.ref], brandId));

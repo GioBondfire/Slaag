@@ -7,7 +7,7 @@ import { Delivery } from "../../../domain/deliveries/delivery.js";
 import { nextReadAt } from "../../../domain/deliveries/retry-policy.js";
 import { NotificationSettings } from "../../../domain/notification-settings.js";
 import type { Notice, NoticeDropReason } from "../../../domain/notices/notice.js";
-import { hasAccess, recipientsOf } from "../../audience-reads.js";
+import { hasSubscriptionAccess, recipientsOf } from "../../audience-reads.js";
 import type { Ctx, Deps } from "../../deps.js";
 import { errorName } from "../../ports/operations.js";
 
@@ -34,7 +34,7 @@ async function planOne(deps: Deps, noticeId: string): Promise<void> {
     const seen = await deps.uow.run(({ repos }) => repos.notifications.notices.find(noticeId));
     if (!seen?.isWaiting) return;
     if (!seen.isStale(deps.clock.now())) {
-      const access = await hasAccess(deps, seen);
+      const access = await hasSubscriptionAccess(deps, seen);
       audience = { access, recipients: access ? await recipientsOf(deps, seen) : [] };
     }
     await deps.uow.run((ctx) => savePlan(deps, ctx, noticeId, seen, audience));

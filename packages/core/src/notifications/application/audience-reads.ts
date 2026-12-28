@@ -44,10 +44,10 @@ export async function stillInAudience(deps: Deps, notice: Notice, recipient: Rec
   return (await recipientsOf(deps, notice)).some((r) => r.ref === recipient.ref);
 }
 
-export async function hasAccess(deps: Deps, notice: Notice): Promise<boolean> {
+export async function hasSubscriptionAccess(deps: Deps, notice: Notice): Promise<boolean> {
   if (!notice.definition.needsAccess) return true;
   const { accountId, brandId } = family(notice);
-  return deps.billing.hasAccess(accountId, brandId, "prep");
+  return deps.billing.hasSubscriptionAccess(accountId, brandId, "prep");
 }
 
 export const emailOf = (deps: Deps, userId: string): Promise<string | null> => deps.identity.getEmailAddress(userId as UserId);

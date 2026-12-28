@@ -23,7 +23,7 @@ export const startWeeklyDigest =
       const page: { accountId: string; brandId: string }[] = await deps.account.memberships(after, NotificationSettings.digestPageSize);
       const seeds: NoticeSeed[] = [];
       for (const { accountId, brandId } of page) {
-        if (!(await deps.billing.hasAccess(accountId, brandId, "prep"))) continue;
+        if (!(await deps.billing.hasSubscriptionAccess(accountId, brandId, "prep"))) continue;
         seeds.push({
           alertType: "weeklyDigest",
           sourceKey: sourceKey.digest(week.name, accountId, brandId),

@@ -265,7 +265,7 @@ One use case per operation. Each loads aggregates, calls domain behaviour, saves
 ### 6.7 Queries
 | Query | Used by | Returns |
 |---|---|---|
-| `access(account, brand, product)` | Request-context resolver (every request), Account (adding a child needs an active subscription, AC-A5) | `Granted` · `NotActive { reason: pending, suspended, cancelled, none }` |
+| `getSubscriptionAccess(account, brand, product)` | Request-context resolver (every request), Account (adding a child needs an active subscription, AC-A5) | `Granted` · `NotActive { reason: pending, suspended, cancelled, none }` |
 | `isNoticeStillTrue(noticeId)` | Notifications, just before sending | Yes or no, never the standing itself. Payment overdue: the episode is open and the account still Overdue. Suspended: still Suspended. Fee changing: the change with this notice is still planned for that date. Others: yes (B16) |
 | `billingOverview(account, brand)` | Account & subscription page | Per subscription: product, **status as shown** (Active / Overdue / Suspended / Cancelling / Cancelled), fee, discount and its end (D8); next billing date and amount; pending fee change; available actions (update card always offered while a mandate is live). No card details |
 | Back office: billing account timeline, flags, charges and refunds, fee schedule | System administrator | Status and standing history with triggering facts, mandates, charges, notices sent |
@@ -308,7 +308,7 @@ The merchant credentials per brand, the provider's tokens, field names and statu
 ### 9.1 The published interface
 
 ```
-access(account, brand, product) → Granted | NotActive { reason }
+getSubscriptionAccess(account, brand, product) → Granted | NotActive { reason }
 billingOverview(account, brand) → BillingOverview
 isNoticeStillTrue(noticeId) → yes | no        (Notifications, just before sending)
 ```

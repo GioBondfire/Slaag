@@ -277,7 +277,7 @@ Each loads aggregates, calls domain behaviour and saves. No provider is ever cal
 | `IdentityReads` | `takeDelivery`, `finishDelivery` (exist); `getEmailAddress`, `isPushHolderLive`, `getStaffWith(permission)` (new, section 9.2) | In-process |
 | `AccountReads` | Parents and owner of an account in a brand; is this child still in it; a child's first name; language; `takeInvitation` | In-process; Account isn't built |
 | `PrepReads` | `isSessionDue(session, revision)` (N31); facts for each alert type; digest figures for an account, **brand** and week | In-process; Prep isn't built |
-| `BillingReads` | `access(account, brand, product)`; `isNoticeStillTrue(noticeId)` (N25) | In-process; Billing isn't built |
+| `BillingReads` | `getSubscriptionAccess(account, brand, product)`; `isNoticeStillTrue(noticeId)` (N25) | In-process; Billing isn't built |
 | Repositories | Notices, deliveries, preferences, registrations, blocked addresses, feedback inbox | Full |
 | `AddressHasher`, `UnsubscribeTokens` | Keyed hash of an address; signed token naming User, brand and type | Partial |
 | `Clock`, `FeatureFlags`, `JobQueue` | As elsewhere; flags switch off a lane or an alert type | Shared |

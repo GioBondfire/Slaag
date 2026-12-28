@@ -15,4 +15,4 @@ const billing = fail("Billing");
 
 export const unconfiguredAccountReads: AccountReads = { parentsOf: account, isParentInBrand: account, ownerOf: account, isChildOf: account, firstNameOf: account, languageOf: account, takeInvitation: account, memberships: account };
 export const unconfiguredPrepReads: PrepReads = { isSessionDue: prep, sessionFacts: prep, testFacts: prep, portionFacts: prep, strategyFacts: prep, digestFigures: prep };
-export const unconfiguredBillingReads: BillingReads = { hasAccess: billing, isNoticeStillTrue: billing };
+export const unconfiguredBillingReads: BillingReads = { hasSubscriptionAccess: billing, isNoticeStillTrue: billing };

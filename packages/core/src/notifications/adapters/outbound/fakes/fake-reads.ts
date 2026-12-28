@@ -139,7 +139,7 @@ export class FakeBillingReads extends Reachable implements BillingReads {
   /** `account|brand` pairs without access. */
   readonly suspended = new Set<string>();
   readonly untrue = new Set<string>();
-  async hasAccess(accountId: string, brandId: string): Promise<boolean> {
+  async hasSubscriptionAccess(accountId: string, brandId: string): Promise<boolean> {
     this.check();
     return !this.suspended.has(`${accountId}|${brandId}`);
   }
