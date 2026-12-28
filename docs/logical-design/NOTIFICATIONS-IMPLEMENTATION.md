@@ -61,7 +61,15 @@ A missing or malformed value stops the app. The message names the variable, neve
 1. Verify the sending domain of each brand, and of staff.
 2. Create a configuration set that publishes send, delivery, bounce, complaint and reject events to an SNS topic.
 3. Subscribe `https://<site>/api/email-feedback` to the topic. The app confirms the subscription itself. **Raw message delivery must stay off**, or the signature is lost and every report is refused.
-4. Turn off SES's open and click tracking. Click tracking would send links with their tokens through Amazon.
+4. **Give SNS longer to retry.** By default it tries only 3 more times, about 20 seconds apart, so a site that is down for a few minutes loses reports. Set this delivery policy on the subscription. It retries for just under an hour, the most Amazon allows:
+
+   ```json
+   {"healthyRetryPolicy": {"numRetries": 31, "numNoDelayRetries": 0, "minDelayTarget": 20, "numMinDelayRetries": 3, "maxDelayTarget": 120, "numMaxDelayRetries": 26, "backoffFunction": "linear"}}
+   ```
+5. **Add a dead-letter queue** to the subscription, for reports SNS gives up on: a standard SQS queue in the same account and region, which lets SNS from our topic send to it. Keep messages for 14 days. They contain email addresses, so only administrators may read the queue. Alarm when it isn't empty.
+   - **Refused reports (403) land here at once,** because SNS retries only 429 and 5xx answers. A wrong `NOTIFICATIONS_FEEDBACK_TOPICS` shows up this way.
+   - **Not checked yet:** whether a queued report can be posted to `/api/email-feedback` again unchanged. Try it during setup. Repeating a report is harmless.
+6. Turn off SES's open and click tracking. Click tracking would send links with their tokens through Amazon.
 
 ## Where things are
 
@@ -167,7 +175,7 @@ Finding 5 needs one new read from Account: `isParentInBrand(userId, brandId)`.
 
 1. **An SES account with production access.** Request it early. Then check that our delivery ID comes back in every report, and how fast.
 2. **Web screens for sign-up and verification** (Identity's list). The links in the emails open pages that don't exist yet.
-3. **Alarms** on the health line.
+3. **Alarms** on the health line and on the dead-letter queue of the email reports.
 
 ### Later
 

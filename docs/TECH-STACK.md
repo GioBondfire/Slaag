@@ -105,7 +105,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Integrations | AI: content pipeline ◆ | Candidate extraction: Claude Sonnet 5.5 (`claude-sonnet-5-5`), semantic analysis once per unit; question generation: Claude Opus 5.5 (`claude-opus-5-5`); Batch API, real-time for curator-initiated runs | decided |
 | Integrations | AI: content providers | Multi-provider behind one `ContentAI` routing adapter; route per task kind (provider, model, prompt version) switched freely by a system administrator and judged by people from production signals (no evaluation gate, 2026-12-10); optional side-by-side samples from a second route. Anthropic is the initial route for every task; other providers are added as needed, each first added to the processor list | decided |
 | Integrations | AI: grader | Claude Haiku 5.5 (`claude-haiku-5-5`) primary, Claude Sonnet 5.5 (`claude-sonnet-5-5`) escalation, real-time | decided |
-| Integrations | Transactional email | Amazon SES (EU region) + React Email templates, rendered and sent by the worker from Notifications' own queue; per-brand verified domains | decided |
+| Integrations | Transactional email | Amazon SES (EU region), with **Amazon SNS** (same region) bringing back its delivery reports + React Email templates, rendered and sent by the worker from Notifications' own queue; per-brand verified domains | decided |
 | Integrations | Payments | PayFast (fixed by PRD) | decided |
 | Back office | Approach | Separate TanStack Start + Mantine app `apps/backoffice` on its own subdomain; staff sign-in with the same methods as parents (Google or email/password), allowed only by invitation-based staff permissions | decided |
 | Hosting | Provider & region ◆ | Hetzner Cloud, EU (Germany; Helsinki fallback) | decided |
@@ -496,7 +496,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 - **Status:** decided
 
 #### Transactional email
-- **Choice:** Amazon SES in an EU region, sending from per-brand verified domains (SPF, DKIM, DMARC). Templates written with React Email (TSX) using Paraglide messages, rendered and sent by the worker from Notifications' own delivery table (2026-12-27, NOTIFICATIONS-CONTEXT.md N4). Send, delivery, bounce and complaint events come back through SNS to a webhook inbox.
+- **Choice:** Amazon SES in an EU region, sending from per-brand verified domains (SPF, DKIM, DMARC). Templates written with React Email (TSX) using Paraglide messages, rendered and sent by the worker from Notifications' own delivery table (2026-12-27, NOTIFICATIONS-CONTEXT.md N4). Send, delivery, bounce, complaint and reject events come back through **Amazon SNS** to a webhook inbox: SES can't call our site itself, and SNS is the simplest AWS service that can. Reports SNS can't deliver wait in an Amazon SQS queue (dead-letter queue). Same AWS account and EU region (confirmed by the owner, 2026-12-28).
 - **Category:** Buy
 - **Why:** lowest cost at volume (about $0.10 per 1,000 emails); EU region consistent with EU hosting; templates stay in TypeScript.
 - **Alternatives rejected:** Postmark — better out-of-the-box deliverability but costs more; Resend — younger company, data region to verify.
@@ -637,6 +637,7 @@ The user's standing preferences for Slaag (2026-11-16). The decisions below star
 | Google | Sign-in, FCM push, Drive (sources), Play | Parent identity, device push tokens, push text (including a child's first name and score), textbook sources | Global |
 | PayFast | Payments | Parent billing details | South Africa |
 | Amazon SES | Email | Parent email addresses, email content | EU region |
+| Amazon SNS and SQS | Delivery reports about emails, from SES to Slaag; undelivered reports kept for up to 14 days | Email addresses of parents and staff, subject lines, time and result of delivery. Never the email's text | Same EU region as SES |
 | Anthropic | Content pipeline, fallback grading | Textbook content; answer text without identifiers | US (check inference location options) |
 | Sentry | Error tracking | Technical errors, scrubbed of names/answers | EU region |
 | Better Stack | Logs, uptime | Server logs (avoid personal data in logs) | EU region |
